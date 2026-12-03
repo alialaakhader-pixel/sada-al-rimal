@@ -1,0 +1,11 @@
+Model Information:
+* title:	Giza+plateau
+* source:	https://sketchfab.com/3d-models/gizaplateau-59cc88bb6d78424ca69e38a9bab7f614
+* author:	andreysouzanascimento692 (https://sketchfab.com/andreysouzanascimento692)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Giza+plateau" (https://sketchfab.com/3d-models/gizaplateau-59cc88bb6d78424ca69e38a9bab7f614) by andreysouzanascimento692 (https://sketchfab.com/andreysouzanascimento692) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

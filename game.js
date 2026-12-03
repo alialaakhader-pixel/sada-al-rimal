@@ -1,0 +1,382 @@
+import * as THREE from 'three';
+import { GLTFLoader } from './lib/GLTFLoader.js';
+import { RoomEnvironment } from './lib/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id);
+const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+if (isTouch) document.body.classList.add('touch');
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: !isTouch });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = !isTouch;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55; }
+const SUNSET = new THREE.Color(0xd9824a);
+scene.background = SUNSET;
+scene.fog = new THREE.FogExp2(0xc98a58, 0.0065);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 900);
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// sky gradient dome
+{
+  const g = new THREE.SphereGeometry(500, 24, 16);
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'varying vec3 p;void main(){float h=normalize(p).y;vec3 a=vec3(.95,.55,.28),b=vec3(.35,.22,.38),c=vec3(.08,.07,.17);vec3 col=mix(a,b,smoothstep(0.,.25,h));col=mix(col,c,smoothstep(.2,.8,h));gl_FragColor=vec4(col,1.);}' });
+  scene.add(new THREE.Mesh(g, m));
+}
+const sun = new THREE.DirectionalLight(0xffb070, 2.2);
+sun.position.set(-60, 28, -40);
+sun.castShadow = !isTouch; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 200 });
+scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight(0xffc89a, 0x5a3a24, 1.0);
+scene.add(hemi);
+
+// ---------- procedural textures ----------
+function canvasTex(w, h, draw, rep = [1, 1]) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const noise = (ctx, w, h, n, a) => { for (let i = 0; i < n; i++) { ctx.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); } };
+const sandTex = canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#c99a5f'; x.fillRect(0, 0, w, h); noise(x, w, h, 9000, .12); for (let i = 0; i < 30; i++) { x.strokeStyle = 'rgba(120,80,40,.12)'; x.beginPath(); const y = Math.random() * h; x.moveTo(0, y); x.bezierCurveTo(w / 3, y + 12, 2 * w / 3, y - 12, w, y); x.stroke(); } }, [60, 60]);
+const wallTex = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#b9a07c'; x.fillRect(0, 0, w, h); noise(x, w, h, 5000, .1); x.strokeStyle = 'rgba(70,50,30,.25)'; for (let i = 0; i < 6; i++) { x.beginPath(); x.moveTo(0, i * 43); x.lineTo(w, i * 43); x.stroke(); } }, [3, 1]);
+const floorTex = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#6b4a30'; x.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#7a5638' : '#5e4029'; x.fillRect(0, i * 32, w, 30); } noise(x, w, h, 3000, .12); }, [6, 6]);
+const woodTex = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#4a2f1b'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.strokeStyle = `rgba(0,0,0,${Math.random() * .25})`; x.beginPath(); x.moveTo(0, Math.random() * h); x.lineTo(w, Math.random() * h); x.stroke(); } });
+
+// ---------- ground + desert ----------
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+// dunes
+for (let i = 0; i < 26; i++) {
+  const r = 30 + Math.random() * 60;
+  const d = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1, color: 0xe0b078 }));
+  const a = Math.random() * Math.PI * 2, dist = 90 + Math.random() * 260;
+  d.position.set(Math.cos(a) * dist, -r * .78, Math.sin(a) * dist);
+  d.scale.y = .38; scene.add(d);
+}
+// pyramid (user-supplied, CC-BY 4.0, credits in credits.html)
+const loader = new GLTFLoader();
+loader.load('assets/pyramid/scene.gltf', gltf => {
+  const m = gltf.scene;
+  const box = new THREE.Box3().setFromObject(m); const size = box.getSize(new THREE.Vector3());
+  const s = 90 / Math.max(size.x, size.z);
+  m.scale.setScalar(s);
+  const b2 = new THREE.Box3().setFromObject(m);
+  m.position.set(-110, -b2.min.y, -170);
+  m.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = !isTouch; if (o.material) o.material.fog = true; } });
+  scene.add(m);
+  const m2 = m.clone(); m2.scale.multiplyScalar(.7); m2.position.set(-30, -b2.min.y * .7, -230); scene.add(m2);
+  pyramidLoaded = true;
+}, undefined, e => console.warn('pyramid failed', e));
+let pyramidLoaded = false;
+const bigAssets = {};
+function loadBig(name, url, place) {
+  loader.load(url, gltf => {
+    const m = gltf.scene; m.traverse(o => { if (o.isMesh) { o.frustumCulled = true; if (o.material) o.material.fog = true; } });
+    const b = new THREE.Box3().setFromObject(m); const sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+    console.log(name, 'bounds', sz.x.toFixed(1), sz.y.toFixed(1), sz.z.toFixed(1), 'min.y', b.min.y.toFixed(1));
+    place(m, b, sz, c); scene.add(m); bigAssets[name] = m;
+  }, undefined, e => console.warn(name, 'failed', e));
+}
+function loadWorld() {
+  loadBig('desert', 'assets/desert/scene.gltf', (m, b, sz, c) => { const s = 900 / Math.max(sz.x, sz.z); m.scale.setScalar(s); m.position.set(-c.x * s + 0, -b.max.y * s * .0 - b.min.y * s - 3, -c.z * s - 80); });
+  loadBig('giza', 'assets/giza/scene.gltf', (m, b, sz, c) => { const s = 420 / Math.max(sz.x, sz.z); m.scale.setScalar(s); m.position.set(-c.x * s + 40, -b.min.y * s, -c.z * s - 520); });
+}
+
+
+// ---------- user-supplied models (all CC0 / CC-BY / CC-BY-SA, see credits.html) ----------
+function placeModel(url, { size, along = 'max', x, y = 0, z, ry = 0, rx = 0, rz = 0, solid = 0, name }) {
+  loader.load(url, gltf => {
+    const m = gltf.scene; m.updateMatrixWorld(true);
+    let b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3());
+    const dim = along === 'y' ? sz.y : Math.max(sz.x, sz.y, sz.z);
+    const s = size / dim; m.scale.setScalar(s);
+    const g = new THREE.Group(); g.add(m);
+    g.rotation.set(rx, ry, rz); g.updateMatrixWorld(true);
+    b = new THREE.Box3().setFromObject(g); const c = b.getCenter(new THREE.Vector3());
+    m.position.set(-c.x, -b.min.y, -c.z); g.position.set(x, y, z);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.receiveShadow = !isTouch; if (o.material) o.material.envMapIntensity = .6; } });
+    scene.add(g); models[name] = g;
+    if (solid) walls.push({ minX: x - solid, maxX: x + solid, minZ: z - solid, maxZ: z + solid, id: name });
+    console.log('model', name, 'ok');
+  }, undefined, e => console.warn(name, 'failed', e));
+}
+const models = {};
+function loadModels() {
+  placeModel('assets/scarab/scene.gltf', { size: .16, x: -9.3, y: .8, z: -6.7, name: 'scarab' });
+  placeModel('assets/cat/scene.gltf', { size: .55, along: 'y', x: -1.8, y: 1.8, z: 7.2, ry: Math.PI, name: 'cat' });
+  placeModel('assets/khopesh/scene.gltf', { size: 1.3, x: -9.82, y: 1.5, z: -3.6, ry: Math.PI / 2, rz: Math.PI / 2, name: 'khopesh' });
+  placeModel('assets/pillars/scene.gltf', { size: 2.9, along: 'y', x: 14.3, y: 0, z: -5, ry: -Math.PI / 2, solid: .7, name: 'pillars' });
+}
+
+// ---------- house ----------
+const walls = []; // AABBs {minX,maxX,minZ,maxZ, id}
+const WALL_H = 3, T = 0.25;
+const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: .95 });
+const doorFrameMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
+function wall(x1, z1, x2, z2, id) {
+  const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, w = Math.abs(x2 - x1) + (x1 === x2 ? T : 0), d = Math.abs(z2 - z1) + (z1 === z2 ? T : 0);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, WALL_H, d), wallMat.clone());
+  m.material.map = wallTex.clone(); m.material.map.repeat.set(Math.max(w, d) / 3, 1); m.material.map.needsUpdate = true;
+  m.position.set(cx, WALL_H / 2, cz); m.castShadow = m.receiveShadow = !isTouch; scene.add(m);
+  const bb = { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, id, mesh: m };
+  walls.push(bb); return bb;
+}
+// outer: x -10..10, z -8..8, front door gap on z=8 at x 1..3
+wall(-10, -8, 10, -8); wall(-10, -8, -10, 8); wall(10, 8, 10, -2);          // east wall: storeroom side gap handled below
+wall(-10, 8, 0.6, 8); wall(3.4, 8, 10, 8);
+// interior: Karim room x<-3,z>0 | living x>-3,z>0 | father x<-1,z<0 | kitchen x>-1,z<0
+wall(-10, 0, -6.2, 0); wall(-4.8, 0, -1, 0);           // karim/father wall gap -6.2..-4.8 (door)
+wall(-1, 0, -1, -3.2); wall(-1, -4.6, -1, -8);         // father/kitchen gap door -3.2..-4.6
+wall(-3, 8, -3, 5.4); wall(-3, 3.8, -3, 0);            // karim/living gap door
+wall(-1, 0, 3.6, 0); wall(5.0, 0, 10, 0);              // living/kitchen gap door 3.6..5
+wall(10, -2, 10, 8 - 16 + 6 + 0 === 0 ? -2 : -2.001);  // tiny filler
+// storeroom behind kitchen (x 10..15, z -8..-2), secret door in kitchen east wall z -6.2..-4.6
+wall(10, -2, 15, -2); wall(15, -2, 15, -8); wall(10, -8, 15, -8);
+wall(10, -4.6, 10, -2); wall(10, -8, 10, -6.2);
+const secret = wall(10, -6.2, 10, -4.6, 'secret');
+secret.mesh.material = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
+const stoneKey = { open: false };
+// floors / ceilings
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 16), new THREE.MeshStandardMaterial({ map: floorTex, roughness: .8 }));
+floor.rotation.x = -Math.PI / 2; floor.position.set(0, .01, 0); floor.receiveShadow = true; scene.add(floor);
+const floor2 = new THREE.Mesh(new THREE.PlaneGeometry(5, 6), new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 1 }));
+floor2.rotation.x = -Math.PI / 2; floor2.position.set(12.5, .01, -5); scene.add(floor2);
+const roofMat = new THREE.MeshStandardMaterial({ color: 0x7a6a56, roughness: 1, side: THREE.BackSide });
+const roof = new THREE.Mesh(new THREE.BoxGeometry(20.4, .3, 16.4), roofMat); roof.position.set(0, WALL_H + .15, 0); scene.add(roof);
+const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof2.position.set(12.5, WALL_H + .15, -5); scene.add(roof2);
+
+// front door frame + rug
+{
+  const d = new THREE.Mesh(new THREE.BoxGeometry(2.8, .2, .3), doorFrameMat); d.position.set(2, 2.5, 8); scene.add(d);
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(4, 3), new THREE.MeshStandardMaterial({ color: 0x7a2a22, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(4, .02, 4); scene.add(rug);
+}
+// furniture (box props, with collision)
+const props = [];
+function prop(x, z, w, h, d, mat, solid = true, y0 = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y0 + h / 2, z); m.castShadow = m.receiveShadow = !isTouch; scene.add(m);
+  if (solid) walls.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, id: 'prop' });
+  return m;
+}
+const wood = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 });
+const cloth = c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
+// living room
+prop(6, 6.8, 3.2, .9, .9, wood); prop(6, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(7.8, 3.6, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
+// karim room
+prop(-8.8, 6.6, 1.6, .6, 2.4, cloth(0x3e5a4a)); prop(-5.2, 7.2, 1.8, 1.0, .7, wood); prop(-8.8, 2.2, 2.2, .9, .8, wood);
+// father room
+prop(-8.6, -6.9, 2.6, .8, 1.0, wood); prop(-3.2, -7.2, 3.0, 2.2, .8, wood); prop(-7, -2.2, 1.8, .6, 2.0, cloth(0x5a3a3a));
+// kitchen
+prop(3, -7.2, 6, .95, .9, cloth(0x8a7a64)); prop(7, -3, 2.0, .9, 1.4, wood);
+// storeroom crates
+prop(13.8, -7, 1.3, 1.3, 1.3, wood); prop(14.2, -3, 1.0, 1.0, 1.0, wood); prop(11.4, -7.2, 1.1, .8, 1.1, wood);
+
+// interior lights
+const lights = [];
+function room(x, z, col, int, dist = 12) { const l = new THREE.PointLight(col, int, dist, 1.6); l.position.set(x, 2.4, z); scene.add(l); lights.push({ l, base: int }); const bulb = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), new THREE.MeshBasicMaterial({ color: col })); bulb.position.copy(l.position); scene.add(bulb); return l; }
+room(4, 4, 0xffc27a, 14); room(-6.5, 4, 0xffc27a, 9); room(-5.5, -4, 0xffb060, 9); room(4.5, -4, 0xffc27a, 12);
+const storeLight = room(12.5, -5, 0x8fb0ff, 0, 8);
+
+// ---------- player ----------
+const player = new THREE.Group();
+{
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc08a60, roughness: .8 });
+  const shirt = new THREE.MeshStandardMaterial({ color: 0x2c3e55, roughness: .9 });
+  const pants = new THREE.MeshStandardMaterial({ color: 0x3a3028, roughness: .9 });
+  const hair = new THREE.MeshStandardMaterial({ color: 0x151010, roughness: .9 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.28, .55, 6, 12), shirt); torso.position.y = 1.2;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.22, 16, 12), skin); head.position.y = 1.85;
+  const hr = new THREE.Mesh(new THREE.SphereGeometry(.23, 16, 12, 0, Math.PI * 2, 0, Math.PI / 1.9), hair); hr.position.y = 1.9;
+  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(.11, .6, 4, 8), pants), legR = legL.clone(); legL.position.set(-.13, .45, 0); legR.position.set(.13, .45, 0);
+  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(.08, .55, 4, 8), shirt), armR = armL.clone(); armL.position.set(-.38, 1.2, 0); armR.position.set(.38, 1.2, 0);
+  [torso, head, hr, legL, legR, armL, armR].forEach(m => { m.castShadow = !isTouch; player.add(m); });
+  player.userData = { legL, legR, armL, armR };
+}
+player.position.set(2, 0, 11); scene.add(player);
+const flash = new THREE.SpotLight(0xfff0c8, 0, 18, .55, .5, 1.2); flash.position.set(0, 1.5, 0); player.add(flash); flash.target.position.set(0, 1.2, 5); player.add(flash.target);
+const R = .35;
+function collide(x, z) {
+  for (const w of walls) {
+    if (w.open) continue;
+    const cx = Math.max(w.minX, Math.min(x, w.maxX)), cz = Math.max(w.minZ, Math.min(z, w.maxZ));
+    const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
+    if (d2 < R * R) { if (d2 < 1e-6) return true; return true; }
+  }
+  return false;
+}
+
+// ---------- input ----------
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Space') interact(); });
+addEventListener('keyup', e => keys[e.code] = false);
+let yaw = Math.PI, pitch = .35, uiOpen = false, started = false;
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', e => { if (e.clientX < 160 && e.clientY > innerHeight - 170 && isTouch) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; yaw -= (e.clientX - drag.x) * .006; pitch = Math.max(.05, Math.min(1.0, pitch + (e.clientY - drag.y) * .004)); drag.x = e.clientX; drag.y = e.clientY; });
+addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) drag = null; });
+const joy = { x: 0, y: 0, id: null };
+$('joy').addEventListener('pointerdown', e => { joy.id = e.pointerId; $('joy').setPointerCapture(e.pointerId); moveJoy(e); });
+$('joy').addEventListener('pointermove', e => { if (e.pointerId === joy.id) moveJoy(e); });
+const endJoy = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; } };
+$('joy').addEventListener('pointerup', endJoy); $('joy').addEventListener('pointercancel', endJoy);
+function moveJoy(e) { const r = $('joy').getBoundingClientRect(); let dx = (e.clientX - r.left - 60) / 50, dy = (e.clientY - r.top - 60) / 50; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } joy.x = dx; joy.y = dy; $('knob').style.transform = `translate(${dx * 35}px,${dy * 35}px)`; }
+$('act').addEventListener('pointerdown', e => { e.stopPropagation(); interact(); });
+
+// ---------- audio ----------
+let actx, master, droneGain;
+function initAudio() {
+  if (actx) return; actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = .6; master.connect(actx.destination);
+  droneGain = actx.createGain(); droneGain.gain.value = .05; droneGain.connect(master);
+  [55, 82.4, 110.3].forEach((f, i) => { const o = actx.createOscillator(); o.type = i ? 'sine' : 'sawtooth'; o.frequency.value = f; const lf = actx.createBiquadFilter(); lf.type = 'lowpass'; lf.frequency.value = 220; o.connect(lf); lf.connect(droneGain); o.start(); });
+  // wind
+  const b = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const n = actx.createBufferSource(); n.buffer = b; n.loop = true; const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = .6; const wg = actx.createGain(); wg.gain.value = .05; n.connect(bp); bp.connect(wg); wg.connect(master); n.start();
+  const lfo = actx.createOscillator(); lfo.frequency.value = .12; const lg = actx.createGain(); lg.gain.value = .04; lfo.connect(lg); lg.connect(wg.gain); lfo.start();
+}
+function thump(freq = 60, len = .4, vol = .8) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.setValueAtTime(freq, actx.currentTime); o.frequency.exponentialRampToValueAtTime(freq / 3, actx.currentTime + len); g.gain.setValueAtTime(vol, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + len); o.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + len); }
+function creak() { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(90, actx.currentTime); o.frequency.linearRampToValueAtTime(140, actx.currentTime + .8); f.type = 'bandpass'; f.frequency.value = 300; g.gain.setValueAtTime(.0, actx.currentTime); g.gain.linearRampToValueAtTime(.2, actx.currentTime + .1); g.gain.linearRampToValueAtTime(0, actx.currentTime + .9); o.connect(f); f.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + 1); }
+function beep(f = 660) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.12, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .15); o.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + .16); }
+let stepT = 0; function step() { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = 'triangle'; o.frequency.value = 70 + Math.random() * 20; g.gain.setValueAtTime(.15, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .09); o.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + .1); }
+
+// ---------- story state ----------
+const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, map: false, done: false };
+const inv = [];
+function objective() {
+  let t;
+  if (!S.photo) t = 'استكشف البيت. دور على <b>صورة العيلة</b> في الصالة.';
+  else if (!S.key) t = 'الصورة فيها سر. دور على <b>المفتاح القديم</b> في أوضتك.';
+  else if (!S.heard) t = 'افتح درج المكتب في <b>أوضة أبوك</b> وشغل جهاز التسجيل.';
+  else if (!S.codeOk) t = 'في صوت فوق. دور على <b>الباب السري</b> في المطبخ واكتب الكود.';
+  else if (!S.map) t = 'ادخل المخزن وخد <b>خريطة أبوك</b>.';
+  else t = 'تمام. الفصل الأول خلص.';
+  $('obj').innerHTML = '<span style="color:#e8b85c">المهمة</span><br>' + t;
+  const L = []; if (S.photo) L.push('📷 صورة العيلة'); if (S.key) L.push('🗝️ مفتاح قديم'); if (S.map) L.push('🗺️ خريطة الأب');
+  $('items').style.display = L.length ? 'block' : 'none'; $('items').innerHTML = L.join('<br>');
+}
+let subTimer;
+function sub(text, ms = 4500) { $('sub').innerHTML = '<span>' + text + '</span>'; clearTimeout(subTimer); subTimer = setTimeout(() => $('sub').innerHTML = '', ms); }
+function panel(html, buttons) {
+  uiOpen = true; $('panel').style.display = 'flex'; $('pbox').innerHTML = html;
+  const row = document.createElement('div'); buttons.forEach(([label, fn]) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { fn && fn(); }; row.appendChild(b); }); $('pbox').appendChild(row);
+}
+function closePanel() { uiOpen = false; $('panel').style.display = 'none'; }
+
+// interactables
+const things = [];
+function thing(x, z, label, fn, mesh, cond = () => true) { things.push({ x, z, label, fn, mesh, cond }); }
+// photo
+const photoM = new THREE.Mesh(new THREE.BoxGeometry(.4, .04, .3), new THREE.MeshStandardMaterial({ color: 0xe8d8b8, emissive: 0x3a2a10 })); photoM.position.set(6, .92, 6.8); photoM.rotation.y = .4; scene.add(photoM);
+thing(6, 6.8, 'التقط صورة العيلة', () => {
+  S.photo = true; photoM.visible = false; objective();
+  panel('<h3>صورة العيلة</h3>أبوك وأمك وكريم الصغير قدام البيت. وراها مكتوب بخط أبوك:<br><b>«المفتاح مستني في مكان نمت فيه كتير. والباب بيسمع الأرقام اللي بتفتكرها: <span style="color:#ffd98a;font-size:26px">٧ - ٢ - ٤</span>»</b>', [['تمام', closePanel]]); beep(880);
+}, photoM, () => !S.photo);
+// key
+const keyM = new THREE.Group(); { const m = new THREE.MeshStandardMaterial({ color: 0xd4a640, metalness: .8, roughness: .35, emissive: 0x332200 }); const a = new THREE.Mesh(new THREE.TorusGeometry(.07, .02, 8, 16), m), b = new THREE.Mesh(new THREE.BoxGeometry(.04, .04, .22), m); b.position.z = .17; keyM.add(a, b); keyM.position.set(-8.8, 1.0, 6.6); keyM.rotation.x = -Math.PI / 2; scene.add(keyM); }
+thing(-8.8, 6.6, 'خد المفتاح القديم من تحت المخدة', () => { S.key = true; keyM.visible = false; objective(); sub('مفتاح نحاس قديم. شكله لدرج مكتب.'); beep(990); }, keyM, () => S.photo && !S.key);
+// recorder + drawer
+const recM = prop(-8.6, -6.9, .5, .15, .3, new THREE.MeshStandardMaterial({ color: 0x222, metalness: .5, roughness: .5 }), false, .8); recM.visible = true;
+const recLed = new THREE.Mesh(new THREE.SphereGeometry(.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0x550000 })); recLed.position.set(-8.4, .98, -6.75); scene.add(recLed);
+thing(-8.6, -6.2, 'افتح الدرج وشغل جهاز التسجيل', () => {
+  if (!S.key) { sub('الدرج مقفول. محتاج مفتاح.'); creak(); return; }
+  S.drawer = true; playMessage();
+}, recM, () => !S.heard);
+const MSG = 'لو الرسالة دي وصلتلك، يبقى أنا فشلت في إني أقفل الباب... متثقش في أي حد يقولك إنه عارف الحقيقة.';
+function playMessage() {
+  recLed.material.color.set(0xff2200);
+  sub('🎙️ <b>صوت الأب:</b> «' + MSG + '»', 12000);
+  try { if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(MSG); u.lang = 'ar-EG'; u.rate = .82; u.pitch = .7; u.volume = .9; speechSynthesis.cancel(); speechSynthesis.speak(u); } } catch (e) {}
+  if (actx) { droneGain.gain.linearRampToValueAtTime(.12, actx.currentTime + 2); }
+  setTimeout(() => { S.heard = true; startBlackout(); }, 11000);
+}
+function startBlackout() {
+  recLed.material.color.set(0x550000); S.blackout = true; objective();
+  let n = 0; const iv = setInterval(() => { lights.forEach(o => o.l.intensity = Math.random() < .5 ? 0 : o.base * .6); n++; if (n > 12) { clearInterval(iv); lights.forEach(o => o.l.intensity = 0); thump(50, .6, 1); } }, 110);
+  setTimeout(() => { sub('...<b>(صوت خطوات في الطابق العلوي)</b>', 5000); thump(80, .25, .9); setTimeout(() => thump(70, .25, .9), 600); setTimeout(() => thump(65, .3, 1), 1200); }, 2500);
+  setTimeout(() => { sub('شغل كشاف الموبايل. الصوت جاي ناحية المطبخ.', 5000); }, 8000);
+}
+// keypad
+const doorThing = { x: 8.9, z: -5.4 };
+thing(9.1, -5.4, 'اكتب كود الباب السري', () => {
+  if (S.codeOk) return;
+  if (!S.blackout) { sub('المطبخ عادي. في حاجة لسه مش واضحة.'); return; }
+  keypad();
+}, null, () => !S.codeOk && S.heard);
+function keypad() {
+  let v = '';
+  const draw = () => {
+    panel('<h3>قفل الباب السري</h3><div id="code">' + v.padEnd(3, '_').split('').join(' ') + '</div><div class="keys" id="kk"></div>', [['إغلاق', closePanel]]);
+    const kk = $('kk'); '123456789C0⌫'.split('').forEach(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = () => { beep(500 + (+k || 0) * 30); if (k === 'C' || k === '⌫') v = v.slice(0, -1); else if (v.length < 3) v += k; if (v.length === 3) { if (v === '724') { S.codeOk = true; closePanel(); openSecret(); } else { sub('الكود غلط.'); thump(90, .3, .6); v = ''; draw(); return; } } draw(); }; kk.appendChild(b); });
+  };
+  draw();
+}
+function openSecret() {
+  creak(); sub('الباب السري اتفتح...', 4000); secret.open = true;
+  const m = secret.mesh; let t = 0; const iv = setInterval(() => { t += .03; m.position.z -= .05; m.material.opacity = 1; if (t > 1.4) { clearInterval(iv); m.visible = false; } }, 30);
+  storeLight.intensity = 10; objective(); thing(13.5, -5, 'خد خريطة أبوك', () => { S.map = true; mapM.visible = false; objective(); finish(); }, mapM, () => S.codeOk && !S.map);
+}
+const mapM = new THREE.Mesh(new THREE.PlaneGeometry(.7, .5), new THREE.MeshStandardMaterial({ color: 0xd8c08a, emissive: 0x4a3510, side: THREE.DoubleSide })); mapM.rotation.x = -Math.PI / 2; mapM.position.set(13.5, 1.0, -5); scene.add(mapM);
+const mapMarker = prop(13.5, -5, 1.2, .8, 1.2, wood, false);
+function finish() {
+  S.done = true; beep(440); setTimeout(() => beep(660), 160);
+  panel('<h3>نهاية الفصل الأول: العودة</h3>الخريطة مرسوم عليها طريق للقرية المهجورة وعلامة تحت الهضبة. وفي زاوية الورقة اسم مش بتاعه... «الظل».<br><br><small>ده الجزء التجريبي. الفصل التاني (القرية الصامتة) جاي في التحديث الجاي.</small>', [['العب من جديد', () => location.reload()], ['كمل استكشاف', closePanel]]);
+}
+let near = null;
+function interact() { if (!started || uiOpen) return; initAudio(); if (near) near.fn(); }
+
+// ---------- loop ----------
+const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(); let intro = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), .05); const t = clock.elapsedTime;
+  if (started && !uiOpen) {
+    let fx = 0, fz = 0;
+    if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
+    fx += joy.x; fz += joy.y; const L = Math.hypot(fx, fz); if (L > 1) { fx /= L; fz /= L; }
+    if (L > .08) {
+      const sp = (keys.ShiftLeft ? 5.5 : 3.2) * dt;
+      const dx = (fx * Math.cos(yaw) + fz * Math.sin(yaw)), dz = (-fx * Math.sin(yaw) + fz * Math.cos(yaw));
+      const nx = player.position.x + dx * sp, nz = player.position.z + dz * sp;
+      if (!collide(nx, player.position.z)) player.position.x = nx;
+      if (!collide(player.position.x, nz)) player.position.z = nz;
+      const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 12);
+      walkPhase += dt * 8; stepT += dt; if (stepT > .42) { stepT = 0; step(); }
+    }
+    const u = player.userData, sw = L > .08 ? Math.sin(walkPhase) * .6 : 0;
+    u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * .7; u.armR.rotation.x = sw * .7;
+    // front door: player can't leave far
+    player.position.x = Math.max(-60, Math.min(60, player.position.x)); player.position.z = Math.max(-60, Math.min(40, player.position.z));
+    // interact prompt
+    near = null; let bd = 1.9;
+    for (const th of things) { if (!th.cond()) continue; const d = Math.hypot(th.x - player.position.x, th.z - player.position.z); if (d < bd) { bd = d; near = th; } }
+    $('prompt').textContent = near ? (isTouch ? '' : '[E] ') + near.label : '';
+  }
+  flash.intensity = S.blackout && !S.codeOk ? 40 : (S.codeOk ? 25 : 0);
+  if (!S.blackout || S.codeOk) { /* lights normal */ }
+  // camera
+  const dist = 4.2, cx = player.position.x + Math.sin(yaw) * Math.cos(pitch) * dist, cz = player.position.z + Math.cos(yaw) * Math.cos(pitch) * dist, cy = 1.5 + Math.sin(pitch) * dist;
+  let want = new THREE.Vector3(cx, Math.min(cy, WALL_H + .1 > cy ? cy : cy), cz);
+  camPos.lerp(want, 1 - Math.pow(.0005, dt)); camera.position.copy(camPos);
+  camera.lookAt(player.position.x, 1.5, player.position.z);
+  // flashlight direction follows facing
+  flash.target.position.set(0, 1.2, 6);
+  renderer.render(scene, camera);
+}
+camPos.set(2, 3, 16);
+objective(); frame();
+
+$('go').onclick = () => {
+  initAudio(); $('start').style.display = 'none'; started = true; if (!window.__noWorld) { loadWorld(); } loadModels();
+  sub('بعد المغرب. العربية وقفت قدام بيت أبوك، والريح بتصفّر...', 6000);
+  if (window.matchMedia && isTouch) { try { document.documentElement.requestFullscreen?.(); } catch (e) {} }
+};
+// debug hook for testing
+window.__game = { models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z) => player.position.set(x, 0, z), things, interact, setYaw: v => yaw = v, get pyramid() { return pyramidLoaded; } };

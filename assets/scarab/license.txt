@@ -1,0 +1,8 @@
+Model Information:
+* title:	1914.748 Scarab
+* source:	https://sketchfab.com/3d-models/1914748-scarab-3c65b1b714eb4dcbb4fa973d992db67c
+* author:	Cleveland Museum of Art (https://sketchfab.com/clevelandart)
+
+Model License:
+* license type:	CC0-1.0 (http://creativecommons.org/publicdomain/zero/1.0/)
+* requirements:	Credit is not mandatory. Commercial use is allowed.

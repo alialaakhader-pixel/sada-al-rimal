@@ -1,0 +1,11 @@
+Model Information:
+* title:	Egyptian Pyramid
+* source:	https://sketchfab.com/3d-models/egyptian-pyramid-96668e1fd39f49e09bad2eba075820fa
+* author:	Matias.Benjamin.Errazti.Lopez (https://sketchfab.com/Matias.Benjamin.Errazti.Lopez)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Egyptian Pyramid" (https://sketchfab.com/3d-models/egyptian-pyramid-96668e1fd39f49e09bad2eba075820fa) by Matias.Benjamin.Errazti.Lopez (https://sketchfab.com/Matias.Benjamin.Errazti.Lopez) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

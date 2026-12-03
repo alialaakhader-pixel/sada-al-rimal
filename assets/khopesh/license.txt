@@ -1,0 +1,11 @@
+Model Information:
+* title:	Egyptian Khopesh
+* source:	https://sketchfab.com/3d-models/egyptian-khopesh-9614bd1bf6fa47f4bbb024acc13ac1a2
+* author:	Chronic (https://sketchfab.com/chronicgerman)
+
+Model License:
+* license type:	CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)
+* requirements:	Author must be credited. Modified versions must have the same license. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Egyptian Khopesh" (https://sketchfab.com/3d-models/egyptian-khopesh-9614bd1bf6fa47f4bbb024acc13ac1a2) by Chronic (https://sketchfab.com/chronicgerman) licensed under CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)
