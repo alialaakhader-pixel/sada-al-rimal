@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createAnubisGuardian, createMummyGuardian, createKareemFieldGear } from './models-pro.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { EffectComposer } from './lib/postprocessing/EffectComposer.js';
@@ -309,6 +310,7 @@ function playAct(name, fade = .25) {
     m.traverse(o => { if (hide.test(o.name) && !/arm|hand|wrist|upper|lower|slot/i.test(o.name)) { if (o.isMesh || o.isGroup || o.type === 'Object3D' && o.children.length === 0) o.visible = false; } if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material && o.material.color) { o.material = o.material.clone(); o.material.roughness = .85; o.material.metalness = 0; o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .3) * vec3(1.0,.88,.75) * .85;'); }; } } });
     const bb = new THREE.Box3().setFromObject(m); const h = bb.getSize(new THREE.Vector3()).y; m.scale.setScalar(1.5 / (h || 1.5)); 
     player.add(m);
+    player.add(createKareemFieldGear(THREE));
     handBone = m.getObjectByName('handslot.r') || m.getObjectByName('hand.r'); setTimeout(() => equip(S.weapon), 0);
     mixer = new THREE.AnimationMixer(m);
     for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
@@ -933,30 +935,15 @@ function qTick(now) {
 const enemies = []; let priestSpawned = false;
 const eMat = (c, e = 0, ec = 0x000000, m = .3) => { const x = new THREE.MeshStandardMaterial({ color: c, roughness: .7, metalness: m, emissive: ec, emissiveIntensity: e }); x.userData.e = ec; x.userData.i = e; return x; };
 function makeAnubis() {
-  const g = new THREE.Group(), stone = eMat(0x15110e, 0, 0, .2), gold = eMat(0xc99a3a, .15, 0x6a4a10, .9), eye = eMat(0x22e0d0, 2.5, 0x22e0d0);
-  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
-  add(new THREE.BoxGeometry(.8, 1.1, .45), stone, 0, 1.0, 0); add(new THREE.BoxGeometry(.9, .14, .5), gold, 0, 1.5, 0);
-  add(new THREE.BoxGeometry(.28, 1.0, .3), stone, -.25, .5, 0); add(new THREE.BoxGeometry(.28, 1.0, .3), stone, .25, .5, 0);
-  const arm1 = add(new THREE.BoxGeometry(.2, .95, .22), stone, -.55, 1.0, 0), arm2 = add(new THREE.BoxGeometry(.2, .95, .22), stone, .55, 1.0, 0);
-  add(new THREE.BoxGeometry(.4, .42, .42), stone, 0, 1.85, 0); add(new THREE.BoxGeometry(.2, .2, .5), stone, 0, 1.8, .38);
-  add(new THREE.ConeGeometry(.09, .5, 4), stone, -.15, 2.25, 0); add(new THREE.ConeGeometry(.09, .5, 4), stone, .15, 2.25, 0);
-  add(new THREE.SphereGeometry(.05, 6, 4), eye, -.12, 1.92, .22); add(new THREE.SphereGeometry(.05, 6, 4), eye, .12, 1.92, .22);
-  const staff = add(new THREE.CylinderGeometry(.03, .03, 2.2, 6), gold, .62, 1.1, .1); add(new THREE.BoxGeometry(.18, .18, .06), gold, .62, 2.25, .1);
-  g.userData = { arm1, arm2 }; return g;
+  return createAnubisGuardian(THREE);
 }
 function makePriest() {
-  const g = new THREE.Group(), robe = eMat(0x050405, 0, 0, 0), eye = eMat(0xff2a1a, 3, 0xff2a1a), gold = eMat(0xc99a3a, .15, 0x6a4a10, .9);
-  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
-  add(new THREE.ConeGeometry(.62, 1.7, 10), robe, 0, .85, 0); add(new THREE.SphereGeometry(.28, 10, 8), robe, 0, 1.78, 0); add(new THREE.ConeGeometry(.3, .5, 8), robe, 0, 1.95, -.05);
-  add(new THREE.SphereGeometry(.04, 6, 4), eye, -.09, 1.78, .22); add(new THREE.SphereGeometry(.04, 6, 4), eye, .09, 1.78, .22);
-  add(new THREE.CylinderGeometry(.03, .03, 2.1, 6), gold, .5, 1.05, .2); add(new THREE.SphereGeometry(.12, 8, 6), eye, .5, 2.15, .2);
-  add(new THREE.TorusGeometry(.4, .03, 6, 16), gold, 0, 1.4, 0).rotation.x = Math.PI / 2;
-  g.userData = {}; return g;
+  return createMummyGuardian(THREE);
 }
 function spawnEnemy(kind, x, z) {
   const a = kind === 'anubis'; const g = a ? makeAnubis() : makePriest(); g.position.set(x, 0, z); scene.add(g);
   const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true })); bar.renderOrder = 9; bar.position.y = a ? 2.7 : 2.5; bar.visible = false; g.add(bar);
-  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : 4, max: a ? 5 : 4, dmg: a ? 28 : 16, speed: a ? 1.5 : 2.6, aggro: a ? 9 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, reward: a ? 200 : 350, name: a ? 'حارس أنوبيس' : 'الكاهن الأسود', R: a ? .6 : .45 };
+  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : 4, max: a ? 5 : 4, dmg: a ? 28 : 16, speed: a ? 1.5 : 2.6, aggro: a ? 9 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, reward: a ? 200 : 350, name: a ? 'حارس أنوبيس' : 'مومياء الكاهن الأسود', R: a ? .6 : .45 };
   enemies.push(e); return e;
 }
 function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); }
