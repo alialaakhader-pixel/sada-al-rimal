@@ -797,7 +797,7 @@ function buildCatacombs() {
   pressurePlate(188, -3, 0); pressurePlate(190, 3, 1); pressurePlate(189, -1, 2); pressurePlate(191.5, 1, 3);
   // Optional whip puzzle: three hanging stone glyphs conceal a bonus cache.
   {
-    const order=[1,0,2], glyphs=['الهلال','عين حورس','الجعران'];
+    const order=[1,0,2]; const localTargets=[];
     const positions=[[187.2,-3.72],[190,-3.72],[192.8,-3.72]];
     const gold=new THREE.MeshStandardMaterial({color:0xb98a42,metalness:.72,roughness:.3,emissive:0x241300});
     const dark=new THREE.MeshStandardMaterial({color:0x37332b,roughness:.9});
@@ -812,14 +812,14 @@ function buildCatacombs() {
       const plate=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.12,8),dark); plate.rotation.x=Math.PI/2; plate.position.set(0,2.22,0); g.add(plate);
       const mark=new THREE.Mesh(i===0?new THREE.TorusGeometry(.17,.045,6,14):i===1?new THREE.TorusGeometry(.18,.035,6,14):new THREE.OctahedronGeometry(.2,0),gold);
       mark.position.set(0,2.22,.08); g.add(mark); g.position.set(x,0,z); scene.add(g);
-      whipTargets.push({x,z,chapter:3,used:false,hit:()=>{
+      const targetData={x,z,chapter:3,used:false,mark,hit:()=>{
         if(whipPuzzleSolved)return;
         if(i===order[whipPuzzleIndex]){
-          whipTargets[whipTargets.length-3+i].used=true; whipPuzzleIndex++; mark.material=gold.clone(); mark.material.emissive.setHex(0x9b5b12); mark.material.emissiveIntensity=1.3;
+          targetData.used=true; whipPuzzleIndex++; mark.material=gold.clone(); mark.material.emissive.setHex(0x9b5b12); mark.material.emissiveIntensity=1.3;
           sfxPickup(); sub('رمز صحيح! '+whipPuzzleIndex+'/3',1600);
           if(whipPuzzleIndex===3){whipPuzzleSolved=true;chest.userData.open=true;chest.children[1].rotation.x=-1.05;chest.children[1].position.y=.72;S.money+=250;hudRPG();sfxWin();sub('الصندوق السري اتفتح! لقيت 250 جنيه وقطعة أثرية.',4200);}
-        }else{whipPuzzleIndex=0;for(const obj of whipTargets)obj.used=false;sfxWrong();sub('ترتيب غلط! الرموز رجعت تنطفي. اقرأ النقش تاني.',2400);}
-      }});
+        }else{whipPuzzleIndex=0;for(const obj of localTargets){obj.used=false;obj.mark.material.emissiveIntensity=0;}sfxWrong();sub('ترتيب غلط! الرموز رجعت تنطفي. اقرأ النقش تاني.',2400);}
+      }}; whipTargets.push(targetData); localTargets.push(targetData);
     });
     thing(185.4,-2.6,'اقرأ لغز الرموز المعلّقة',()=>{
       panel('<h3>لغز الكرباج</h3>«ابدأ بالعين التي ترى ما خفي، ثم الهلال الذي يضيء الليل، واختم بالجعران الذي يحمل سرّ الحياة.»<br><br>اضرب الرموز الثلاثة بالكرباج بالترتيب الصحيح. المسافة مهمة، فلا تضيّع وقتك قرب الفخاخ.',[['فهمت',closePanel]]);
