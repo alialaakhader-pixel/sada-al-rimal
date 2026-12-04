@@ -546,6 +546,12 @@ function loadFallbackHero() {
 window.__heroLoaded = true;
 window.__heroSource = 'local custom reference-inspired 80+ bone character';
 
+// Critical scene attachment: the player group must be in the active Three.js scene.
+// Keep the starting position aligned with the initial third-person camera.
+player.position.set(2, 0, 11);
+player.visible = true;
+scene.add(player);
+
 const flash = new THREE.SpotLight(0xfff0c8, 0, 18, .55, .5, 1.2); flash.position.set(0, 1.5, 0); player.add(flash); flash.target.position.set(0, 1.2, 5); player.add(flash.target);
 const R = .38;
 function resolve(p) {
