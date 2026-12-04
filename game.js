@@ -214,10 +214,24 @@ function prop(x, z, w, h, d, mat, solid = true, y0 = 0) {
   if (solid) walls.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, id: 'prop', lvl: LV });
   return m;
 }
+function tableProp(x, z, w, h, d, mat) {
+  const baseY = LV * FH, topT = .13, legW = .105;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w, topT, d), mat);
+  top.position.set(x, baseY + h - topT / 2, z);
+  top.castShadow = top.receiveShadow = !isTouch; scene.add(top);
+  const legMat = mat.clone();
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(legW, h - topT, legW), legMat);
+    leg.position.set(x + sx * (w / 2 - legW), baseY + (h - topT) / 2, z + sz * (d / 2 - legW));
+    leg.castShadow = leg.receiveShadow = !isTouch; scene.add(leg);
+  }
+  walls.push({ minX:x-w/2, maxX:x+w/2, minZ:z-d/2, maxZ:z+d/2, id:'table', lvl:LV });
+  return top;
+}
 const wood = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 });
 const cloth = c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
 // living room
-prop(5.0, 6.8, 2.4, .9, .9, wood); prop(5.4, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(-1.9, 3.0, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
+tableProp(5.0, 6.8, 2.4, .9, .9, wood); prop(5.4, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(-1.9, 3.0, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
 // karim room
 prop(-8.8, 6.6, 1.6, .6, 2.4, cloth(0x3e5a4a)); prop(-5.2, 7.2, 1.8, 1.0, .7, wood); prop(-8.8, 2.2, 2.2, .9, .8, wood);
 // father room
@@ -237,9 +251,23 @@ const storeLight = room(12.5, -5, 0x8fb0ff, 0, 8); lights.pop();
 const SX0 = 7.1, SX1 = 9.3, SZ0 = 1.4, SZ1 = 7.6, SZB = 6.4;
 const woodDark = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .65, color: 0xcaa07a });
 {
-  // stairs
-  const n = 16; for (let i = 0; i < n; i++) { const top = (i + 1) * FH / n, d = (SZB - SZ0) / n; const m = new THREE.Mesh(new THREE.BoxGeometry(2.0, top, d + .01), woodDark); m.position.set(8.2, top / 2, SZB - (i + .5) * d); m.castShadow = m.receiveShadow = !isTouch; scene.add(m); }
-  const sw1 = wall(7.0, SZ0, 7.0, 5.0, 'S'); sw1.lvl = 'S'; const sw2 = wall(9.4, SZ0, 9.4, SZ1, 'S'); sw2.lvl = 'S';
+  // Individually modeled treads + risers: no stacked solid blocks or hidden overlaps.
+  const n = 16, stairW = 2.0, d = (SZB - SZ0) / n;
+  const treadMat = woodDark.clone(); treadMat.color.setHex(0x9b7650);
+  const riserMat = woodDark.clone(); riserMat.color.setHex(0x765338);
+  for (let i = 0; i < n; i++) {
+    const top = (i + 1) * FH / n;
+    const zc = SZB - (i + .5) * d;
+    const tread = new THREE.Mesh(new THREE.BoxGeometry(stairW, .13, d + .015), treadMat);
+    tread.position.set(8.2, top - .065, zc);
+    tread.castShadow = tread.receiveShadow = !isTouch; scene.add(tread);
+    const riser = new THREE.Mesh(new THREE.BoxGeometry(stairW, top, .10), riserMat);
+    riser.position.set(8.2, top / 2, SZB - (i + 1) * d);
+    riser.castShadow = riser.receiveShadow = !isTouch; scene.add(riser);
+  }
+  // Wider clear passage prevents the player's collision capsule catching the side walls.
+  const sw1 = wall(6.75, SZ0, 6.75, 5.0, 'S'); sw1.lvl = 'S';
+  const sw2 = wall(9.65, SZ0, 9.65, SZ1, 'S'); sw2.lvl = 'S';
   LV = 1;
   // outer walls, upper floor (north wall has the annex opening x -5..-2.5)
   wall(-10, -8, -5, -8); wall(-2.5, -8, 10, -8); wall(-10, -8, -10, 8); wall(10, 8, 10, -8); wall(-10, 8, 10, 8);
@@ -251,7 +279,7 @@ const woodDark = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .65, 
   const annexFloor = new THREE.Mesh(new THREE.BoxGeometry(2.5, .2, 2.4), slabMat); annexFloor.position.set(-3.75, FH - .1 + .001, -9.2); scene.add(annexFloor);
   // library floor rug + furniture
   const rug = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.4), new THREE.MeshStandardMaterial({ color: 0x5a2a2a, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(-2.5, FH + .215, 2.2); scene.add(rug);
-  prop(-2.5, 2.2, 2.6, .8, 1.2, woodDark);                                       // reading table
+  tableProp(-2.5, 2.2, 2.6, .8, 1.2, woodDark);                                       // reading table
   prop(-4.6, 4.0, .9, .9, .9, cloth(0x4a2a1a)); prop(-0.4, 4.0, .9, .9, .9, cloth(0x4a2a1a));
   prop(-8.5, 5.4, 1.6, .5, 1.0, cloth(0x2a3a4a));
   // books
