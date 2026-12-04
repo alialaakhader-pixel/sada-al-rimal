@@ -294,21 +294,22 @@ room(-2.5, 2.2, 0xffc27a, 10, 12, 1); room(-6, -3, 0xffb060, 7, 10, 1); room(1, 
 
 // dust motes
 const dust = (() => { const n = 260, g = new THREE.BufferGeometry(), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = -9 + Math.random() * 19; a[i * 3 + 1] = Math.random() * 2.8; a[i * 3 + 2] = -7 + Math.random() * 14; } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffd9a0, size: .035, transparent: true, opacity: .5, depthWrite: false })); scene.add(p); return p; })();
-// ---------- player (KayKit Rogue_Hooded, CC0) ----------
+// ---------- hero: realistic Egyptian field operative (CC0 rigged human) ----------
 const player = new THREE.Group();
 let whipTool = null, whipTimer = 0, whipCooldown = 0;
 function attachWhip() {
   if (whipTool) whipTool.removeFromParent();
   whipTool = new THREE.Group();
-  const leather = new THREE.MeshStandardMaterial({color:0x59351f,roughness:.88});
-  const brass = new THREE.MeshStandardMaterial({color:0xb88a43,metalness:.72,roughness:.32});
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.32,9),leather);
+  const leather = new THREE.MeshStandardMaterial({color:0x241811,roughness:.9});
+  const brass = new THREE.MeshStandardMaterial({color:0xb88a43,metalness:.78,roughness:.28});
+  const turquoise = new THREE.MeshStandardMaterial({color:0x159c9b,metalness:.35,roughness:.22,emissive:0x075b58,emissiveIntensity:.45});
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.032,.042,.34,10),leather);
   handle.position.y=.02; whipTool.add(handle);
-  const grip = new THREE.Mesh(new THREE.TorusGeometry(.045,.012,5,12),brass);
-  grip.position.y=-.12; whipTool.add(grip);
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),brass); pommel.position.y=-.16; whipTool.add(pommel);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(.04,.012,6,14),turquoise); collar.position.y=-.1; whipTool.add(collar);
   const points=[];
-  for(let i=0;i<=12;i++){const t=i/12;points.push(new THREE.Vector3(.015*Math.sin(t*3),-.12-t*.95,.015+Math.sin(t*Math.PI)*.12));}
-  const rope = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),20,.012,5,false),leather);
+  for(let i=0;i<=16;i++){const t=i/16;points.push(new THREE.Vector3(.012*Math.sin(t*3),-.14-t*1.08,.012+Math.sin(t*Math.PI)*.1));}
+  const rope = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),28,.011,6,false),leather);
   whipTool.add(rope);
   whipTool.rotation.x=-.25; whipTool.rotation.z=-.18;
   if(handBone){handBone.add(whipTool);whipTool.position.set(0,0,0);whipTool.scale.setScalar(.82);}
@@ -319,48 +320,73 @@ function playAct(name, fade = .25) {
   const a = acts[name]; if (!a || a === curAct) return;
   a.reset().fadeIn(fade).play(); if (curAct) curAct.fadeOut(fade); curAct = a;
 }
-{
-  // Realistic human CC0 hero, with bundled KayKit retained only as an offline fallback.
-  const ph = new THREE.Mesh(new THREE.CapsuleGeometry(.28, 1.0, 4, 8), new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: .9 })); ph.position.y = .8; player.add(ph);
-  const legacyHero = 'assets/char/Rogue_Hooded.glb';
-  const realisticHero = 'https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb';
-  function installHero(gltf, isRealistic) {
-    const m = gltf.scene; player.remove(ph);
-    const hide = /knife|crossbow|1h_|2h_|dagger|bow|throwable/i;
-    m.traverse(o => {
-      if (hide.test(o.name) && !/arm|hand|wrist|upper|lower|slot/i.test(o.name)) {
-        if (o.isMesh || o.isGroup || (o.type === 'Object3D' && o.children.length === 0)) o.visible = false;
+function configureHero(gltf, sourceName) {
+  const m = gltf.scene;
+  m.updateMatrixWorld(true);
+  const before = new THREE.Box3().setFromObject(m), h = before.getSize(new THREE.Vector3()).y || 1.8;
+  m.scale.setScalar(1.8 / h);
+  m.position.y -= before.min.y * (1.8 / h);
+  m.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const mat of mats) {
+      if (!mat || !mat.color) continue;
+      const tag = (String(o.name||'')+' '+String(mat.name||'')).toLowerCase();
+      // Turn the neutral base outfit into a matte-black field uniform while preserving skin.
+      if (/shirt|top|short|trouser|pant|cloth|fabric|jacket|boot|shoe/i.test(tag)) {
+        mat.color.set(/short|trouser|pant/i.test(tag) ? 0x171a1d : 0x111518);
+        mat.roughness = .88; mat.metalness = .08;
       }
-      if (o.isMesh) { o.castShadow = !isTouch; o.receiveShadow = !isTouch; o.frustumCulled = false; }
-    });
-    const bb = new THREE.Box3().setFromObject(m), height = bb.getSize(new THREE.Vector3()).y;
-    m.scale.setScalar(1.8 / (height || 1.8));
-    const scaled = new THREE.Box3().setFromObject(m); m.position.y -= scaled.min.y;
-    player.add(m);
-    player.add(createKareemFieldGear(THREE));
-    const bones = []; m.traverse(o => { if (o.isBone) bones.push(o); });
-    const findBone = re => bones.find(b => re.test(b.name));
-    handBone = m.getObjectByName('handslot.r') || m.getObjectByName('hand.r') || findBone(/right.?hand|hand.?r|mixamorig:right.?hand/i);
-    attachWhip(); setTimeout(() => equip(S.weapon), 0);
-    mixer = new THREE.AnimationMixer(m);
-    for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
-    const walk = gltf.animations.find(c => /walk/i.test(c.name));
-    const run = gltf.animations.find(c => /run/i.test(c.name));
-    if (!acts.Walking_A && walk) acts.Walking_A = mixer.clipAction(walk);
-    if (!acts.Running_A && run) acts.Running_A = mixer.clipAction(run);
-    if (!acts.Unarmed_Idle && walk) { const idle = walk.clone(); idle.name = 'Unarmed_Idle'; acts.Unarmed_Idle = mixer.clipAction(idle); acts.Unarmed_Idle.timeScale = 0; }
-    ['Unarmed_Idle', 'Idle', 'Walking_A', 'Running_A'].forEach(n => { if (acts[n]) acts[n].setLoop(THREE.LoopRepeat); });
-    for (const n of ['Interact', 'PickUp', 'Use_Item']) if (acts[n]) { acts[n].setLoop(THREE.LoopOnce); acts[n].clampWhenFinished = false; }
-    playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', 0);
-    window.__charLoaded = gltf.animations.map(c => c.name);
-    window.__heroModel = isRealistic ? 'realistic-cc0' : 'legacy-fallback';
-    console.info('Hero model loaded:', window.__heroModel, window.__charLoaded);
-  }
-  loader.load(realisticHero, gltf => installHero(gltf, true), undefined, e => {
-    console.warn('Realistic hero unavailable; loading bundled fallback', e);
-    loader.load(legacyHero, gltf => installHero(gltf, false), undefined, err => console.warn('Character fallback failed', err));
+      mat.envMapIntensity = .72;
+    }
+  });
+  player.add(m);
+  // The gear is deliberately separate so the hero remains usable with alternate rigs.
+  const fieldGear = createKareemFieldGear(THREE);
+  fieldGear.scale.setScalar(.94);
+  player.add(fieldGear);
+  handBone = null;
+  m.traverse(o => {
+    if (!handBone && (o.isBone || /hand.*r|r.*hand|handslot\.r/i.test(o.name||''))) {
+      if (/hand.*r|r.*hand|handslot\.r/i.test(o.name||'')) handBone = o;
+    }
+  });
+  attachWhip();
+  setTimeout(() => equip(S.weapon), 0);
+  mixer = new THREE.AnimationMixer(m);
+  const clips = gltf.animations || [];
+  const pick = (re) => clips.find(c => re.test(c.name));
+  const idle = pick(/idle|stand|breath/i);
+  const walk = pick(/walk/i);
+  const run = pick(/run|sprint/i) || walk;
+  if (idle) { acts.Idle = mixer.clipAction(idle); acts.Unarmed_Idle = acts.Idle; acts.Idle.setLoop(THREE.LoopRepeat); }
+  if (walk) { acts.Walking_A = mixer.clipAction(walk); acts.Walking_A.setLoop(THREE.LoopRepeat); }
+  if (run) { acts.Running_A = mixer.clipAction(run); acts.Running_A.setLoop(THREE.LoopRepeat); }
+  if (idle) playAct('Idle',0); else if (walk) playAct('Walking_A',0);
+  window.__heroLoaded = true;
+  window.__heroSource = sourceName;
+  window.__charLoaded = clips.length;
+  console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
+}
+function loadFallbackHero() {
+  loader.load('assets/char/Rogue_Hooded.glb', gltf => {
+    // Offline fallback only; normal online play uses the realistic CC0 human.
+    configureHero(gltf,'KayKit offline fallback');
+  }, undefined, e => console.warn('fallback character failed',e));
+}
+{
+  const ph = new THREE.Mesh(new THREE.CapsuleGeometry(.25, 1.15, 5, 10), new THREE.MeshStandardMaterial({color:0x171a1d,roughness:.9,metalness:.08}));
+  ph.position.y=.9; player.add(ph);
+  loader.load('https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb', gltf => {
+    player.remove(ph);
+    configureHero(gltf,'Grab3D Man Base Mesh CC0 rigged');
+  }, undefined, e => {
+    console.warn('remote realistic hero unavailable; loading offline fallback',e);
+    player.remove(ph); loadFallbackHero();
   });
 }
+
 player.position.set(2, 0, 11); scene.add(player);
 const flash = new THREE.SpotLight(0xfff0c8, 0, 18, .55, .5, 1.2); flash.position.set(0, 1.5, 0); player.add(flash); flash.target.position.set(0, 1.2, 5); player.add(flash.target);
 const R = .38;
