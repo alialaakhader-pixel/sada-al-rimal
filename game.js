@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+import { clone as skClone } from './lib/SkeletonUtils.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { EffectComposer } from './lib/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/postprocessing/RenderPass.js';
@@ -129,6 +130,51 @@ function loadModels() {
   decorHouse();
 }
 
+const RIG_MAP = { pelvis: 'pelvis', spine: 'spine_01', chest: 'spine_03', neck: 'neck_01', head: 'head',
+  armL: 'upperarm_l', armR: 'upperarm_r', foreL: 'lowerarm_l', foreR: 'lowerarm_r',
+  thighL: 'thigh_l', thighR: 'thigh_r', calfL: 'calf_l', calfR: 'calf_r' };
+function rigBones(root) {
+  const bones = {}, rest = {};
+  root.traverse(o => {
+    const n = (o.name || '').toLowerCase(); if (!n) return;
+    for (const k in RIG_MAP) { if (bones[k]) continue; if (n.startsWith(RIG_MAP[k])) { bones[k] = o; rest[k] = o.quaternion.clone(); } }
+  });
+  return { bones, rest };
+}
+const _rq = new THREE.Quaternion(), _re = new THREE.Euler();
+function poseRig(rig, phase, amt) {
+  const b = rig.bones, r = rig.rest; if (!b.thighL || !b.armL) return;
+  const sw = Math.sin(phase), sw2 = Math.sin(phase * 2);
+  const put = (k, x, y, z) => { const o = b[k]; if (!o) return; _re.set(x, y, z); _rq.setFromEuler(_re); o.quaternion.copy(r[k]).multiply(_rq); };
+  put('thighL', sw * amt, 0, 0); put('thighR', -sw * amt, 0, 0);
+  put('calfL', Math.max(0, -sw) * amt * 1.1, 0, 0); put('calfR', Math.max(0, sw) * amt * 1.1, 0, 0);
+  put('armL', -sw * amt * .75, 0, 0); put('armR', sw * amt * .75, 0, 0);
+  put('spine', .06 * amt, 0, sw * .07 * amt); put('chest', .04 * amt, sw2 * .03 * amt, 0);
+  put('head', 0, 0, -sw * .08 * amt);
+}
+function groundChild(g, m, targetH) {
+  g.updateMatrixWorld(true);
+  let bb = new THREE.Box3().setFromObject(m);
+  const s = targetH / (bb.getSize(new THREE.Vector3()).y || targetH);
+  m.scale.multiplyScalar(s);
+  g.updateMatrixWorld(true);
+  bb = new THREE.Box3().setFromObject(m);
+  bb.applyMatrix4(new THREE.Matrix4().copy(g.matrixWorld).invert());
+  const c = bb.getCenter(new THREE.Vector3());
+  m.position.x -= c.x; m.position.z -= c.z; m.position.y -= bb.min.y;
+  g.updateMatrixWorld(true);
+  return bb;
+}
+function bakeStatics(root) {
+  const list = []; root.traverse(o => { if (o.isSkinnedMesh) list.push(o); });
+  for (const o of list) {
+    const mesh = new THREE.Mesh(o.geometry, o.material);
+    mesh.position.copy(o.position); mesh.quaternion.copy(o.quaternion); mesh.scale.copy(o.scale);
+    mesh.name = o.name; mesh.frustumCulled = false; mesh.castShadow = o.castShadow;
+    if (o.parent) { o.parent.add(mesh); o.parent.remove(o); }
+  }
+  return list.length;
+}
 // ---------- house ----------
 const walls = []; // AABBs {minX,maxX,minZ,maxZ, id}
 let LV = 0, level = 0; const FH = 3.2;
@@ -358,6 +404,8 @@ $('fl').addEventListener('pointerdown', e => { e.stopPropagation(); toggleFlash(
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); interact(); });
 $('jump').addEventListener('pointerdown', e => { e.stopPropagation(); doJump(); });
 $('atk').addEventListener('pointerdown', e => { e.stopPropagation(); attack(); });
+$('prone').addEventListener('pointerdown', e => { e.stopPropagation(); toggleProne(); });
+$('dodge').addEventListener('pointerdown', e => { e.stopPropagation(); doDodge(); });
 
 // ---------- audio ----------
 let actx, master, droneGain;
@@ -397,7 +445,7 @@ function sfxWin() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, .08, 'tr
 function sfxHeartbeat() { thumpAt(0); thumpAt(.28); }
 
 // ---------- story state ----------
-const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, plates: [false, false, false, false], plateIdx: 0, catdone: false };
+const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, advTalked: false, plates: [false, false, false, false], plateIdx: 0, catdone: false };
 let lightsOn = true, flickerMul = 1;
 function objective() {
   let t;
@@ -505,11 +553,29 @@ function interact() { if (!started || uiOpen) return; initAudio(); if (near) { s
 
 
 // ================= CHAPTER 2: the silent village =================
-const villageLights = []; let villageBuilt = false, shadowFig = null, guardNPC = null, guardDoor = null;
+const villageLights = []; let villageBuilt = false, shadowFig = null, guardNPC = null, guardDoor = null, adventurerNPC = null, advAct = null;
 const lanterns = [];
 function ruin(cx, cz, w, d) {
   const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
   wall(x0, z0, x1, z0); wall(x0, z0, x0, z1); wall(x1, z0, x1, z1); wall(x0, z1, cx - .8, z1); wall(cx + .8, z1, x1, z1);
+}
+const ADV_A = new THREE.Vector3(52, 0, 45), ADV_B = new THREE.Vector3(63.5, 0, 46.5);
+let advT = 0, advThing = null, advGLTF = null;
+const MUMMY_WALK_RETARGET = true;
+function npcTick(dt) {
+  if (!adventurerNPC) return;
+  const g = adventurerNPC;
+  const pd = Math.hypot(player.position.x - g.position.x, player.position.z - g.position.z);
+  const pause = S.ch === 2 && pd < 3.2;
+  if (advAct) advAct.timeScale = pause ? .3 : 1;
+  if (!pause) advT += dt * .16;
+  const k = Math.sin(advT) * .5 + .5;
+  const nx = ADV_A.x + (ADV_B.x - ADV_A.x) * k, nz = ADV_A.z + (ADV_B.z - ADV_A.z) * k;
+  const vx = nx - g.position.x, vz = nz - g.position.z;
+  g.position.set(nx, 0, nz);
+  if (pause) g.rotation.y = Math.atan2(player.position.x - nx, player.position.z - nz);
+  else if (Math.hypot(vx, vz) > .0015) g.rotation.y = Math.atan2(vx, vz);
+  if (advThing) { advThing.x = nx; advThing.z = nz; }
 }
 function shadowTick(dt) {
   if (!shadowFig || S.ch !== 2) return;
@@ -537,6 +603,33 @@ function buildVillage() {
     }, null, () => !(bulb.material.emissiveIntensity > 0 && S.lant > i));
   });
   buildDealer();
+  // adventurer boy: Sketchfab "Adventurer boy - Walking" by Mono Sapiens, CC-BY-4.0 (credit in credits.html)
+  loader.load('assets/char/Adventurer.glb', gltf => {
+    const m = gltf.scene;
+    m.traverse(o => {
+      if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
+      if (o.material) { o.material = o.material.clone(); o.material.roughness = .95; o.material.metalness = 0;
+        o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .4) * vec3(.9,.88,.86) * .8;'); }; }
+    });
+    const g = new THREE.Group(); g.add(m); g.position.copy(ADV_A); scene.add(g); adventurerNPC = g;
+    groundChild(g, m, 1.45);
+    advGLTF = gltf;
+    const clip = gltf.animations && gltf.animations[0];
+    if (clip) { const mx = new THREE.AnimationMixer(m); advAct = mx.clipAction(clip); advAct.play(); advAct.timeScale = 1; extraMixers.push(mx); }
+    const glow = new THREE.PointLight(0xffb066, 3.2, 9, 1.8); glow.position.set(0, 1.25, 0); g.add(glow);
+  }, undefined, e => console.warn('adventurer failed', e));
+  // obelisk landmark: model provided by the owner (credit in credits.html), textures downscaled for mobile
+  loader.load('assets/props/obelisk.glb', gltf => {
+    const m = gltf.scene;
+    m.traverse(o => { if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
+      if (o.material) { o.material.metalness = .08; o.material.roughness = .92; o.material.metalnessMap = null; o.material.envMapIntensity = .4; o.material.needsUpdate = true; } });
+    const g = new THREE.Group(); g.add(m); g.position.set(60, 0, 31); g.rotation.y = .42; scene.add(g);
+    groundChild(g, m, 9);
+    const ol = new THREE.PointLight(0xffbb66, 7, 17, 1.8); ol.position.set(0, 1.1, 0); g.add(ol);
+    walls.push({ minX: 58.85, maxX: 61.15, minZ: 29.85, maxZ: 32.15, id: 'obelisk', lvl: 0 });
+  }, undefined, e => console.warn('obelisk failed', e));
+  advThing = { x: ADV_A.x, z: ADV_A.z, label: 'كلّم الغلام', fn: talkAdventurer, cond: () => S.ch === 2 && !S.advTalked, lvl: 0 };
+  things.push(advThing);
   // diaries
   const dm = new THREE.MeshStandardMaterial({ color: 0x5a1a14, emissive: 0x220806 });
   [[46, 19.2, 'd1', 'الدفتر الأول', '«الحارس سابلنا ورقة قبل ما يختفي: النور لازم يمشي مع الشمس. يبدأ من الجهة اللي بتطلع منها...»'], [74, 19.2, 'd2', 'الدفتر التاني', '«...وبعدها الجنوب، وفي الآخر الجهة اللي بتغيب فيها. الحارس مش بيفتح لحد ما القرية تنور. والظل بيخاف من النور.»']].forEach(([x, z, k, ttl, txt]) => {
@@ -568,6 +661,14 @@ function talkGuard() {
   const lines = ['<b>الحارس:</b> «كنت مستنيك يا كريم. أبوك سابلك أمانة.»', '<b>الحارس:</b> «الباب اللي تحت الهضبة بيتفتح بالنور. بس اللي بيتبعك مش بشري... الظل شافك.»', '<b>الحارس:</b> «ما تثقش في أي حد، حتى فيا. روح للهضبة، وأنا هفضل أراقب.»'];
   let i = 0; const show = () => { if (i < lines.length) panel(lines[i], [['التالي', () => { i++; show(); }]]); else { S.talked = true; S.ch2done = true; objective(); sfxWin(); panel('<h3>نهاية الفصل التاني: القرية الصامتة</h3>الفصل التالت: <b>هضبة الجيزة</b> (قريبًا).', [['كمل استكشاف', closePanel], ['ارجع من الأول', () => location.reload()]]); } }; show();
 }
+function talkAdventurer() {
+  const lines = [
+    '<b>الغلام:</b> «انتَ من البيت الكبير؟ أنا كنت مع القافلة... قعدت هنا لوحدي لما نزلوا تحت البير.»',
+    '<b>الغلام:</b> «في السرداب بيت وزن. الترتيب مكتوب على الحيطة. اقرا الحيطة الأول قبل ما تدوس، وإلا الحجر بيرجعك من الأول.»',
+    '<b>الغلام:</b> «ولو خدت الجعران الدهب، الفخاخ هتسرع. اجرى وما تبصش ورا.»'
+  ];
+  let i = 0; const show = () => { if (i < lines.length) panel(lines[i], [['التالي', () => { i++; show(); }]]); else { S.advTalked = true; objective(); panel('<h3>الغلام</h3>«خد بالك من نفسك. أنا هستنى هنا... لو رجعت.»', [['تمام', closePanel]]); } }; show();
+}
 function startChapter2() {
   closePanel(); S.ch = 2; const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
@@ -584,7 +685,7 @@ const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vec
 function frame(now) {
   requestAnimationFrame(frame);
   now = now || performance.now(); if (capMs && now - lastRender < capMs - 2) return; lastRender = now; qTick(now);
-  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; hudRPG(); const t = clock.elapsedTime;
+  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; if (landT > 0) landT -= rdt; hudRPG(); const t = clock.elapsedTime;
   if (started && !uiOpen) {
     let fx = 0, fz = 0;
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
@@ -592,19 +693,19 @@ function frame(now) {
     let speed = 0;
     if (L > .08) {
       const run = keys.ShiftLeft || keys.ShiftRight || runHeld;
-      speed = (run ? 5.0 : 2.4) * Math.min(1, L * 1.15);
+      speed = (run ? 5.0 : 2.4) * Math.min(1, L * 1.15) * (prone ? .3 : 1);
       const dx = (fx * Math.cos(yaw) + fz * Math.sin(yaw)) / Math.max(L, .001), dz = (-fx * Math.sin(yaw) + fz * Math.cos(yaw)) / Math.max(L, .001);
       const p = { x: player.position.x + dx * speed * dt, z: player.position.z + dz * speed * dt }; resolve(p); player.position.x = p.x; player.position.z = p.z;
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
       stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
-      playAct(run ? (acts.Running_A ? 'Running_A' : 'Walking_A') : 'Walking_A', .2);
+      if (landT <= 0 && jy <= 0) playAct(prone ? 'Lie_Idle' : (run ? (acts.Running_A ? 'Running_A' : 'Walking_A') : 'Walking_A'), .2);
       if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4);
-    } else if (!actionBusy) playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', .3);
+    } else if (!actionBusy && landT <= 0 && jy <= 0) playAct(prone ? 'Lie_Idle' : (acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle'), .3);
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z; const onSt = px > SX0 && px < SX1 && pz > SZ0 && pz < SZ1;
       if (onSt) { player.position.y = THREE.MathUtils.clamp((SZB - pz) / (SZB - SZ0), 0, 1) * FH; wasSt = true; }
       else { if (wasSt) { level = pz < 4 ? 1 : 0; wasSt = false; } player.position.y += (level * FH - player.position.y) * Math.min(1, dt * 15); } }
-    if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; noiseBurst(.08, 300, 1, .1); } if (acts.Jump_Idle) playAct('Jump_Idle', .1); }
+    if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; landT = .3; noiseBurst(.08, 300, 1, .1); if (acts.Jump_Land) playAct('Jump_Land', .07); } if (jy > .4 && acts.Jump_Idle) playAct('Jump_Idle', .14); }
     player.position.y += jy; lastJy = jy;
     enemyTick(dt);
     const CXMIN = S.ch === 3 ? 144 : -100, CXMAX = S.ch === 3 ? 214 : 100; player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
@@ -621,10 +722,10 @@ function frame(now) {
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
   if (mixer) mixer.update(dt); for (const m of extraMixers) m.update(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); catTick(dt);
+  shadowTick(dt); catTick(dt); npcTick(dt);
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
-  const head = new THREE.Vector3(player.position.x, player.position.y + 1.55, player.position.z);
-  let dist = 3.6; const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) + .15, Math.cos(yaw) * Math.cos(pitch)).normalize();
+  const head = new THREE.Vector3(player.position.x, player.position.y + (prone ? .6 : 1.55), player.position.z);
+  let dist = prone ? 4.7 : 3.6; const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) + .15, Math.cos(yaw) * Math.cos(pitch)).normalize();
   camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.9, hits[0].distance - .35);
   const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, (player.position.y > 1.6 ? FH : 0) + 2.75); }
   camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false; camera.position.copy(camPos);
@@ -816,7 +917,7 @@ function enterCatacombs() {
 
 
 // ================= RPG: health, jump, loot, dealer, weapons =================
-let jy = 0, jv = 0, lastJy = 0, slowT = 0, slowMul = 1, hurtT = 0, catAlarm = false, atkCD = 0, handBone = null, weaponMesh = null;
+let jy = 0, jv = 0, lastJy = 0, slowT = 0, slowMul = 1, hurtT = 0, catAlarm = false, atkCD = 0, handBone = null, weaponMesh = null, landT = 0, prone = false;
 const urns = [];
 const WEAPONS = {
   dagger: { name: 'خنجر صدئ', price: 0, dmg: 1 },
@@ -837,7 +938,22 @@ function hudRPG() {
 }
 function sfxJump() { tone(300, .12, .08, 'sine', 0, 520); noiseBurst(.1, 900, 1, .05); }
 function sfxHurt() { noiseBurst(.25, 400, 1, .25, 'lowpass'); tone(110, .3, .2, 'sawtooth', 0, 55); }
-function doJump() { if (!started || uiOpen || jy > 0 || wasSt) return; initAudio(); jv = 6; jy = .001; slowT = .6; sfxJump(); }
+function doDodge() {
+  if (!started || uiOpen || jy > 0 || atkCD > 0 || prone) return;
+  atkCD = .5; actionBusy = true; setTimeout(() => { actionBusy = false; }, 450);
+  if (acts.Dodge_Backward) playAct('Dodge_Backward', .06);
+  const p = { x: player.position.x - Math.sin(player.rotation.y) * 1.7, z: player.position.z - Math.cos(player.rotation.y) * 1.7 };
+  resolve(p); player.position.x = p.x; player.position.z = p.z; noiseBurst(.06, 700, .6, .08);
+}
+addEventListener('keydown', e => { if (e.code === 'KeyV') doDodge(); });
+function toggleProne() {
+  if (!started || uiOpen || jy > 0) return;
+  prone = !prone;
+  if (prone) { if (acts.Lie_Down) playAct('Lie_Down', .12); }
+  else { if (acts.Lie_StandUp) playAct('Lie_StandUp', .12); }
+}
+addEventListener('keydown', e => { if (e.code === 'KeyC') toggleProne(); });
+function doJump() { if (!started || uiOpen || jy > 0 || wasSt) return; initAudio(); jv = 6; jy = .001; slowT = .22; sfxJump(); if (acts.Jump_Start) playAct('Jump_Start', .06); }
 function hurt(n) {
   if (hurtT > 0 || S.hp <= 0) return; hurtT = 1.2; S.hp -= n; sfxHurt();
   const hu = $('hurt'); hu.style.opacity = 1; setTimeout(() => hu.style.opacity = 0, 250);
@@ -953,13 +1069,81 @@ function makePriest() {
   add(new THREE.TorusGeometry(.4, .03, 6, 16), gold, 0, 1.4, 0).rotation.x = Math.PI / 2;
   g.userData = {}; return g;
 }
+function makeMummy() {
+  const g = new THREE.Group(), linen = eMat(0xc9bb9a, 0, 0, 0), wrap = eMat(0x8f8266, 0, 0, 0), eye = eMat(0xff3a1a, 2.5, 0xff3a1a), amulet = eMat(0xc99a3a, .15, 0x6a4a10, .9);
+  const add = (geo, mat, x, y, z, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.rotation.z = rz; g.add(m); return m; };
+  add(new THREE.CylinderGeometry(.3, .42, 1.2, 10), linen, 0, 1.05, 0);
+  for (let i = 0; i < 5; i++) add(new THREE.TorusGeometry(.34 + (i % 2) * .03, .035, 6, 14), wrap, 0, .58 + i * .23, 0, Math.PI / 2);
+  const arm1 = add(new THREE.CylinderGeometry(.1, .085, 1.05, 8), linen, -.44, 1.0, .04, 0, .16), arm2 = add(new THREE.CylinderGeometry(.1, .085, 1.05, 8), linen, .44, 1.0, .04, 0, -.16);
+  for (let i = 0; i < 3; i++) { add(new THREE.TorusGeometry(.105, .028, 6, 10), wrap, -.52 - i * .012, .78 + i * .3, .07, Math.PI / 2, .16); add(new THREE.TorusGeometry(.105, .028, 6, 10), wrap, .52 + i * .012, .78 + i * .3, .07, Math.PI / 2, -.16); }
+  add(new THREE.SphereGeometry(.24, 12, 10), linen, 0, 1.82, 0);
+  for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(.235 - i * .012, .03, 6, 12), wrap, 0, 1.7 + i * .085, 0, Math.PI / 2);
+  add(new THREE.SphereGeometry(.042, 6, 5), eye, -.085, 1.85, .2); add(new THREE.SphereGeometry(.042, 6, 5), eye, .085, 1.85, .2);
+  add(new THREE.BoxGeometry(.16, .16, .04), amulet, 0, 1.32, .3);
+  add(new THREE.CylinderGeometry(.11, .1, .95, 8), linen, -.17, .48, 0); add(new THREE.CylinderGeometry(.11, .1, .95, 8), linen, .17, .48, 0);
+  g.userData = { arm1, arm2 }; return g;
+}
+const RT_MAP = { Spine2: 'chest', Spine1: 'spine', Spine: 'spine', Hips: 'pelvis', Neck: 'neck', Head: 'head',
+  LeftArm: 'armL', LeftForeArm: 'foreL', RightArm: 'armR', RightForeArm: 'foreR',
+  LeftUpLeg: 'thighL', LeftLeg: 'calfL', RightUpLeg: 'thighR', RightLeg: 'calfR' };
+function retargetClip(clip, srcRoot, rig) {
+  const srest = {}; srcRoot.traverse(o => { if (o.isBone) srest[o.name] = o.quaternion.clone(); });
+  const keys = Object.keys(RT_MAP), tracks = [], used = {};
+  for (const t of clip.tracks) {
+    const m = /^([^.]+)\.quaternion$/.exec(t.name); if (!m) continue;
+    const sname = m[1];
+    const key = keys.find(k => sname.toLowerCase().includes(k.toLowerCase())); if (!key) continue;
+    const tb = rig.bones[RT_MAP[key]]; if (!tb || used[RT_MAP[key]]) continue;
+    const sq = srest[sname]; if (!sq) continue;
+    used[RT_MAP[key]] = 1;
+    const tr = rig.rest[RT_MAP[key]];
+    const v = t.values, out = new Float32Array(v.length);
+    const q = new THREE.Quaternion(), inv = sq.clone().invert(), tmp = new THREE.Quaternion();
+    for (let i = 0; i < v.length; i += 4) {
+      q.set(v[i], v[i + 1], v[i + 2], v[i + 3]);
+      tmp.copy(inv).multiply(q);
+      q.copy(tr).multiply(tmp);
+      out[i] = q.x; out[i + 1] = q.y; out[i + 2] = q.z; out[i + 3] = q.w;
+    }
+    tracks.push(new THREE.QuaternionKeyframeTrack(tb.uuid + '.quaternion', Array.from(t.times), Array.from(out)));
+  }
+  return tracks.length ? new THREE.AnimationClip('mummy_walk', clip.duration, tracks) : null;
+}
+let mummyGLB = null, mummyLoading = false;
+function loadMummyModel(g, bar) {
+  const apply = src => {
+    const m = skClone(src);
+    m.traverse(o => {
+      if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
+      if (o.material) { o.material = o.material.clone(); o.material.userData.e = 0x000000; o.material.userData.i = 0;
+        o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .55) * vec3(1.0,.95,.86) * .8;'); }; }
+    });
+    g.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(m);
+    m.scale.multiplyScalar(2.05 / ((bb.getSize(new THREE.Vector3()).y || 2.05) * 5.7));
+    m.position.set(0, 0.2, 0);
+    g.userData.rig = rigBones(m);
+    g.userData.dbg = { bones: Object.keys(g.userData.rig.bones) };
+    if (MUMMY_WALK_RETARGET && advGLTF && advGLTF.animations && advGLTF.animations[0]) {
+      const rc = retargetClip(advGLTF.animations[0], advGLTF.scene, g.userData.rig);
+      if (rc) { const mx = new THREE.AnimationMixer(m); const a = mx.clipAction(rc); a.play(); a.timeScale = .8; extraMixers.push(mx); g.userData.mix = mx; g.userData.act = a; g.userData.clip = rc; g.userData.dbg.src = advGLTF.animations[0].tracks.slice(0,8).map(t=>t.name); g.userData.dbg.matched = rc.tracks.length; g.userData.rig = null; }
+    }
+    g.children.slice().forEach(c => { if (c !== bar) g.remove(c); });
+    g.add(m);
+  };
+  if (mummyGLB) return apply(mummyGLB);
+  if (mummyLoading) { setTimeout(() => loadMummyModel(g, bar), 400); return; }
+  mummyLoading = true;
+  loader.load('assets/char/Mummy.glb', gltf => { mummyGLB = gltf.scene; mummyLoading = false; apply(mummyGLB); }, undefined, e => { mummyLoading = false; console.warn('mummy failed', e); });
+}
 function spawnEnemy(kind, x, z) {
-  const a = kind === 'anubis'; const g = a ? makeAnubis() : makePriest(); g.position.set(x, 0, z); scene.add(g);
-  const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true })); bar.renderOrder = 9; bar.position.y = a ? 2.7 : 2.5; bar.visible = false; g.add(bar);
-  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : 4, max: a ? 5 : 4, dmg: a ? 28 : 16, speed: a ? 1.5 : 2.6, aggro: a ? 9 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, reward: a ? 200 : 350, name: a ? 'حارس أنوبيس' : 'الكاهن الأسود', R: a ? .6 : .45 };
+  const a = kind === 'anubis', mu = kind === 'mummy'; const g = a ? makeAnubis() : mu ? makeMummy() : makePriest(); g.position.set(x, 0, z); scene.add(g);
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true })); bar.renderOrder = 9; bar.position.y = a ? 2.7 : mu ? 2.35 : 2.5; bar.visible = false; g.add(bar);
+  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : mu ? 3 : 4, max: a ? 5 : mu ? 3 : 4, dmg: a ? 28 : mu ? 14 : 16, speed: a ? 1.5 : mu ? 1.1 : 2.6, aggro: a ? 9 : mu ? 8 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, reward: a ? 200 : mu ? 150 : 350, name: a ? 'حارس أنوبيس' : mu ? 'مومياء' : 'الكاهن الأسود', R: a ? .6 : .5 };
+  if (mu) loadMummyModel(g, bar);
   enemies.push(e); return e;
 }
-function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); }
+function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); spawnEnemy('mummy', 168, -5.5); spawnEnemy('mummy', 186, 4.5); }
 function hitEnemy(e, d) {
   e.hp -= d; e.flash = .2; noiseBurst(.15, 700, 1, .15); const dx = e.x - player.position.x, dz = e.z - player.position.z, l = Math.hypot(dx, dz) || 1; e.x += dx / l * .7; e.z += dz / l * .7;
   e.bar.visible = true; e.bar.scale.x = Math.max(.01, e.hp / e.max);
@@ -973,6 +1157,7 @@ function enemyTick(dt) {
     if (e.dead) { if (e.deadT > 0) { e.deadT -= dt; g.position.y -= dt * 1.4; g.rotation.z += dt * .8; if (e.deadT <= 0) g.visible = false; } continue; }
     if (e.cd > 0) e.cd -= dt; if (e.flash > 0) { e.flash -= dt; g.traverse(o => { const m = o.material; if (o.isMesh && m && m.userData && m.userData.i !== undefined && o !== e.bar) { if (e.flash > 0) { m.emissive.setHex(0xaa2200); m.emissiveIntensity = 1.5; } else { m.emissive.setHex(m.userData.e); m.emissiveIntensity = m.userData.i; } } }); }
     const dx = player.position.x - e.x, dz = player.position.z - e.z, d = Math.hypot(dx, dz);
+    if (e.kind === 'mummy') g.visible = d < 34;
     const home = Math.hypot(e.hx - e.x, e.hz - e.z);
     let tx = null;
     if (S.hp > 0 && d < e.aggro && level === 0) tx = [player.position.x, player.position.z]; else if (home > .5) tx = [e.hx, e.hz];
@@ -980,10 +1165,11 @@ function enemyTick(dt) {
     if (d < 1.9 && S.hp > 0) { g.rotation.y = Math.atan2(dx, dz); if (e.cd <= 0) { e.cd = e.kind === 'anubis' ? 1.8 : 1.2; hurt(e.dmg); noiseBurst(.1, 300, 1, .15); e.lunge = .25; } }
     if (e.lunge > 0) { e.lunge -= dt; g.scale.setScalar(1 + e.lunge * .5); } else g.scale.setScalar(1);
     if (g.userData.arm1) { const s = Math.sin(e.t * 5) * (tx ? .6 : .05); g.userData.arm1.rotation.x = s; g.userData.arm2.rotation.x = -s; }
+    if (g.userData.rig) { e.ph = (e.ph || 0) + dt * (tx ? 4.4 : 1.2); poseRig(g.userData.rig, e.ph, tx ? .5 : .13); }
     g.position.x = e.x; g.position.z = e.z;
     if (e.bar.visible) e.bar.quaternion.copy(camera.quaternion);
   }
 }
 function resetEnemies() { for (const e of enemies) if (!e.dead) { e.x = e.hx; e.z = e.hz; e.hp = e.max; e.bar.visible = false; } }
 
-window.__game = { enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, enterCatacombs, hurt, doJump, attack, openDealer, equip, stealArtifact, catTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { toggleProne: () => toggleProne(), doDodge, isProne: () => prone, actName: () => (curAct && curAct.getClip ? curAct.getClip().name : null), enemies, spawnEnemy, enemyTick, adventurerNPC: () => adventurerNPC, advThing: () => advThing, npcTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, enterCatacombs, hurt, doJump, attack, openDealer, equip, stealArtifact, catTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
