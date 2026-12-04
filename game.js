@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createAnubisGuardian, createMummyGuardian, createKareemFieldGear } from './models-pro.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+import { clone as skClone } from './lib/SkeletonUtils.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
@@ -165,6 +166,168 @@ function loadModels() {
 }
 
 // ---------- house ----------
+
+// ================= shared humanoid clip library =================
+// KayKit Adventurers (CC0, Kay Lousberg) supplies the clip set: walk, run,
+// lie down / lie idle / stand up, jump start / air / land, dodge, interact.
+// Every clip is retargeted at runtime onto the active hero rig with
+// rest-relative deltas, so the hero keeps his own mesh and skeleton.
+const HERO_RETARGET = !/[?&]nort=1/.test(location.search);
+const KAYKIT_TO_HERO = {
+  hips: 'hips', spine: 'spine', chest: 'chest', head: 'head',
+  'upperarm.l': 'upperarm_L', 'lowerarm.l': 'forearm_L', 'hand.l': 'hand_L',
+  'upperarm.r': 'upperarm_R', 'lowerarm.r': 'forearm_R', 'hand.r': 'hand_R',
+  'upperleg.l': 'thigh_L', 'lowerleg.l': 'calf_L', 'foot.l': 'foot_L', 'toes.l': 'toe_L',
+  'upperleg.r': 'thigh_R', 'lowerleg.r': 'calf_R', 'foot.r': 'foot_R', 'toes.r': 'toe_R'
+};
+function boneIndex(root) {
+  const byName = {};
+  root.traverse(o => { if (o.isBone) { const n = (o.name || '').toLowerCase(); if (!byName[n]) byName[n] = o; } });
+  return byName;
+}
+function captureRest(root) {
+  root.traverse(o => { if (o.isBone && !o.userData.__rest) o.userData.__rest = o.quaternion.clone(); });
+}
+function retargetHumanoid(clip, srcRoot, dstRoot) {
+  const src = boneIndex(srcRoot), dst = boneIndex(dstRoot), tracks = [];
+  for (const t of clip.tracks) {
+    const m = /^([^.]+)\.quaternion$/.exec(t.name); if (!m) continue;
+    const sname = m[1].toLowerCase();
+    const dname = KAYKIT_TO_HERO[sname]; if (!dname) continue;
+    const sb = src[sname], db = dst[dname.toLowerCase()]; if (!sb || !db) continue;
+    const restS = sb.userData.__rest || sb.quaternion.clone();
+    const restD = db.userData.__rest || db.quaternion.clone();
+    const inv = restS.clone().invert(), q = new THREE.Quaternion(), tmp = new THREE.Quaternion();
+    const v = t.values, out = new Float32Array(v.length);
+    for (let i = 0; i < v.length; i += 4) {
+      q.set(v[i], v[i + 1], v[i + 2], v[i + 3]);
+      tmp.copy(inv).multiply(q);
+      q.copy(restD).multiply(tmp);
+      out[i] = q.x; out[i + 1] = q.y; out[i + 2] = q.z; out[i + 3] = q.w;
+    }
+    tracks.push(new THREE.QuaternionKeyframeTrack(db.uuid + '.quaternion', Array.from(t.times), Array.from(out)));
+  }
+  if (!tracks.length) return null;
+  return new THREE.AnimationClip('rt_' + clip.name, clip.duration, tracks);
+}
+function groundChild(g, m, targetH) {
+  g.updateMatrixWorld(true);
+  let bb = new THREE.Box3().setFromObject(m);
+  const s = targetH / (bb.getSize(new THREE.Vector3()).y || targetH);
+  m.scale.multiplyScalar(s);
+  g.updateMatrixWorld(true);
+  bb = new THREE.Box3().setFromObject(m);
+  bb.applyMatrix4(new THREE.Matrix4().copy(g.matrixWorld).invert());
+  const c = bb.getCenter(new THREE.Vector3());
+  m.position.x -= c.x; m.position.z -= c.z; m.position.y -= bb.min.y;
+  g.updateMatrixWorld(true);
+  return bb;
+}
+
+// ---- mummy: Sketchfab model retargeted from the boy's walk clip ----
+const RIG_MAP = { pelvis: 'pelvis', spine: 'spine_01', chest: 'spine_03', neck: 'neck_01', head: 'head',
+  armL: 'upperarm_l', armR: 'upperarm_r', foreL: 'lowerarm_l', foreR: 'lowerarm_r',
+  thighL: 'thigh_l', thighR: 'thigh_r', calfL: 'calf_l', calfR: 'calf_r' };
+function rigBones(root) {
+  const bones = {}, rest = {};
+  root.traverse(o => {
+    const n = (o.name || '').toLowerCase(); if (!n) return;
+    for (const k in RIG_MAP) { if (bones[k]) continue; if (n.startsWith(RIG_MAP[k])) { bones[k] = o; rest[k] = o.quaternion.clone(); } }
+  });
+  return { bones, rest };
+}
+const _rq = new THREE.Quaternion(), _re = new THREE.Euler();
+function poseRig(rig, phase, amt) {
+  const b = rig.bones, r = rig.rest; if (!b.thighL || !b.armL) return;
+  const sw = Math.sin(phase), sw2 = Math.sin(phase * 2);
+  const put = (k, x, y, z) => { const o = b[k]; if (!o) return; _re.set(x, y, z); _rq.setFromEuler(_re); o.quaternion.copy(r[k]).multiply(_rq); };
+  put('thighL', sw * amt, 0, 0); put('thighR', -sw * amt, 0, 0);
+  put('calfL', Math.max(0, -sw) * amt * 1.1, 0, 0); put('calfR', Math.max(0, sw) * amt * 1.1, 0, 0);
+  put('armL', -sw * amt * .75, 0, 0); put('armR', sw * amt * .75, 0, 0);
+  put('spine', .06 * amt, 0, sw * .07 * amt); put('chest', .04 * amt, sw2 * .03 * amt, 0);
+  put('head', 0, 0, -sw * .08 * amt);
+}
+const RT_MAP = { Spine2: 'chest', Spine1: 'spine', Spine: 'spine', Hips: 'pelvis', Neck: 'neck', Head: 'head',
+  LeftArm: 'armL', LeftForeArm: 'foreL', RightArm: 'armR', RightForeArm: 'foreR',
+  LeftUpLeg: 'thighL', LeftLeg: 'calfL', RightUpLeg: 'thighR', RightLeg: 'calfR' };
+function retargetClip(clip, srcRoot, rig) {
+  const srest = {}; srcRoot.traverse(o => { if (o.isBone) srest[o.name] = o.quaternion.clone(); });
+  const keys = Object.keys(RT_MAP), tracks = [], used = {};
+  for (const t of clip.tracks) {
+    const m = /^([^.]+)\.quaternion$/.exec(t.name); if (!m) continue;
+    const sname = m[1];
+    const key = keys.find(k => sname.toLowerCase().includes(k.toLowerCase())); if (!key) continue;
+    const tb = rig.bones[RT_MAP[key]]; if (!tb || used[RT_MAP[key]]) continue;
+    const sq = srest[sname]; if (!sq) continue;
+    used[RT_MAP[key]] = 1;
+    const tr = rig.rest[RT_MAP[key]];
+    const v = t.values, out = new Float32Array(v.length);
+    const q = new THREE.Quaternion(), inv = sq.clone().invert(), tmp = new THREE.Quaternion();
+    for (let i = 0; i < v.length; i += 4) {
+      q.set(v[i], v[i + 1], v[i + 2], v[i + 3]);
+      tmp.copy(inv).multiply(q);
+      q.copy(tr).multiply(tmp);
+      out[i] = q.x; out[i + 1] = q.y; out[i + 2] = q.z; out[i + 3] = q.w;
+    }
+    tracks.push(new THREE.QuaternionKeyframeTrack(tb.uuid + '.quaternion', Array.from(t.times), Array.from(out)));
+  }
+  return tracks.length ? new THREE.AnimationClip('mummy_walk', clip.duration, tracks) : null;
+}
+let mummyGLB = null, mummyLoading = false;
+function loadMummyModel(g, bar) {
+  const apply = src => {
+    const m = skClone(src);
+    m.traverse(o => {
+      if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
+      if (o.material) { o.material = o.material.clone(); o.material.userData.e = 0x000000; o.material.userData.i = 0;
+        o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .55) * vec3(1.0,.95,.86) * .8;'); }; }
+    });
+    g.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(m);
+    m.scale.multiplyScalar(2.05 / ((bb.getSize(new THREE.Vector3()).y || 2.05) * 5.7));
+    m.position.set(0, 0.2, 0);
+    g.userData.rig = rigBones(m);
+    const walkSrc = (kkLib && kkLib.animations.find(c => /^Walking_A$/.test(c.name))) || (advGLTF && advGLTF.animations && advGLTF.animations[0]);
+    if (walkSrc) {
+      const rc = retargetClip(walkSrc, (kkLib && /^Walking_A$/.test(walkSrc.name)) ? kkLib.scene : advGLTF.scene, g.userData.rig);
+      if (rc) { const mx = new THREE.AnimationMixer(m); const a = mx.clipAction(rc); a.play(); a.timeScale = .8; extraMixers.push(mx); g.userData.mix = mx; g.userData.act = a; g.userData.rig = null; }
+    }
+    g.children.slice().forEach(c => { if (c !== bar) g.remove(c); });
+    g.add(m);
+  };
+  if (mummyGLB) return apply(mummyGLB);
+  if (mummyLoading) { setTimeout(() => loadMummyModel(g, bar), 400); return; }
+  mummyLoading = true;
+  loader.load('assets/char/Mummy.glb', gltf => { mummyGLB = gltf.scene; mummyLoading = false; apply(mummyGLB); }, undefined, e => { mummyLoading = false; console.warn('mummy failed', e); });
+}
+
+// ---- village: walking boy NPC + owner-provided obelisk ----
+const ADV_A = new THREE.Vector3(52, 0, 45), ADV_B = new THREE.Vector3(63.5, 0, 46.5);
+let advT = 0, advThing = null, advGLTF = null;
+function npcTick(dt) {
+  if (!adventurerNPC) return;
+  const g = adventurerNPC;
+  const pd = Math.hypot(player.position.x - g.position.x, player.position.z - g.position.z);
+  const pause = S.ch === 2 && pd < 3.2;
+  if (advAct) advAct.timeScale = pause ? .3 : 1;
+  if (!pause) advT += dt * .16;
+  const k = Math.sin(advT) * .5 + .5;
+  const nx = ADV_A.x + (ADV_B.x - ADV_A.x) * k, nz = ADV_A.z + (ADV_B.z - ADV_A.z) * k;
+  const vx = nx - g.position.x, vz = nz - g.position.z;
+  g.position.set(nx, 0, nz);
+  if (pause) g.rotation.y = Math.atan2(player.position.x - nx, player.position.z - nz);
+  else if (Math.hypot(vx, vz) > .0015) g.rotation.y = Math.atan2(vx, vz);
+  if (advThing) { advThing.x = nx; advThing.z = nz; }
+}
+function talkAdventurer() {
+  const lines = [
+    '<b>الغلام:</b> «انتَ من البيت الكبير؟ أنا كنت مع القافلة... قعدت هنا لوحدي لما نزلوا تحت البير.»',
+    '<b>الغلام:</b> «في السرداب بيت وزن. الترتيب مكتوب على الحيطة. اقرا الحيطة الأول قبل ما تدوس، وإلا الحجر بيرجعك من الأول.»',
+    '<b>الغلام:</b> «ولو خدت الجعران الدهب، الفخاخ هتسرع. اجرى وما تبصش ورا.»'
+  ];
+  let i = 0; const show = () => { if (i < lines.length) panel(lines[i], [['التالي', () => { i++; show(); }]]); else { S.advTalked = true; objective(); panel('<h3>الغلام</h3>«خد بالك من نفسك. أنا هستنى هنا... لو رجعت.»', [['تمام', closePanel]]); } }; show();
+}
+
 const walls = []; // AABBs {minX,maxX,minZ,maxZ, id}
 let LV = 0, level = 0; const FH = 3.2;
 const WALL_H = 3, T = 0.25;
@@ -423,6 +586,8 @@ function configureHero(gltf, sourceName) {
   if (heroVisualRoot) heroVisualRoot.removeFromParent();
   const visualRoot = new THREE.Group();
   heroVisualRoot = visualRoot;
+  captureRest(m);
+  heroBones = boneIndex(m);
   visualRoot.visible = true;
   visualRoot.add(m);
   // Keep the reference character's original clothing silhouette; no floating
@@ -491,8 +656,31 @@ function configureHero(gltf, sourceName) {
   window.__heroSource = sourceName;
   window.__charLoaded = clips.length;
   console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
+  buildHeroClips();
 }
 let heroPriority = 0;
+// KayKit clip library (CC0) loaded once and retargeted onto whatever hero rig wins.
+let kkLib = null, heroBones = null;
+function buildHeroClips() {
+  if (!HERO_RETARGET || !kkLib || !heroVisualRoot || !mixer) return 0;
+  const find = re => (kkLib.animations || []).find(c => re.test(c.name));
+  const map = { Idle: /^Unarmed_Idle$/, Walk: /^Walking_A$/, Run: /^Running_A$/, JumpStart: /^Jump_Start$/,
+    JumpAir: /^Jump_Idle$/, JumpLand: /^Jump_Land$/, LieDown: /^Lie_Down$/, LieIdle: /^Lie_Idle$/,
+    LieStand: /^Lie_StandUp$/, Dodge: /^Dodge_Backward$/, Interact: /^Interact$/, PickUp: /^PickUp$/ };
+  let built = 0;
+  for (const key in map) {
+    const clip = find(map[key]); if (!clip) continue;
+    const rt = retargetHumanoid(clip, kkLib.scene, heroVisualRoot); if (!rt) continue;
+    const a = mixer.clipAction(rt); acts[key] = a; built++;
+  }
+  for (const k of ['LieDown', 'LieStand', 'Dodge', 'JumpStart', 'JumpLand', 'Interact', 'PickUp']) {
+    if (acts[k]) { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; }
+  }
+  if (acts.LieIdle) acts.Crawl = acts.LieIdle;
+  if (built) { window.__heroClips = Object.keys(acts); console.info('hero clips retargeted:', built, Object.keys(acts).join(',')); }
+  return built;
+}
+loader.load('assets/char/Rogue_Hooded.glb', g => { kkLib = g; buildHeroClips(); }, undefined, e => console.warn('clip library failed', e));
 
 // Replace the primitive placeholder only after a continuous, rigged human GLB loads.
 let fallbackHeroRequested = false;
@@ -507,20 +695,26 @@ function loadFallbackHero() {
 }
 // CC0 Casual Walker: textured, skinned human in a grey hoodie, dark trousers and light trainers.
 loadFallbackHero();
-const kareemAssetUrl = isTouch
-  ? 'https://tevy.dev/models/casual-walker/v1/lod1.glb'
-  : 'https://tevy.dev/models/casual-walker/v1/lod0.glb';
-loader.load(kareemAssetUrl, gltf => {
-  if (heroPriority >= 2) return;
-  try {
-    heroPriority = 2;
-    configureHero(gltf, 'Tevy Casual Walker CC0 1.0 — 56-bone skinned Kareem');
-    console.info('Kareem CC0 model loaded:', kareemAssetUrl);
-  } catch (e) {
-    heroPriority = Math.min(heroPriority, 1);
-    console.warn('CC0 Kareem model setup failed; keeping offline character.', e);
-  }
-}, undefined, e => console.warn('CC0 Kareem download failed; keeping offline character.', e));
+// Bundled copy first so the hero is there offline and inside the APK; the
+// publisher's CDN stays as a fallback for the web build.
+const kareemUrls = isTouch
+  ? ['assets/char/casual_walker_lod1.glb', 'https://tevy.dev/models/casual-walker/v1/lod1.glb']
+  : ['assets/char/casual_walker_lod0.glb', 'https://tevy.dev/models/casual-walker/v1/lod0.glb'];
+function loadKareem(i) {
+  const url = kareemUrls[i]; if (!url) return;
+  loader.load(url, gltf => {
+    if (heroPriority >= 2) return;
+    try {
+      heroPriority = 2;
+      configureHero(gltf, 'Tevy Casual Walker CC0 1.0 — 55-bone skinned Kareem');
+      console.info('Kareem CC0 model loaded:', url);
+    } catch (e) {
+      heroPriority = Math.min(heroPriority, 1);
+      console.warn('CC0 Kareem model setup failed; keeping offline character.', e);
+    }
+  }, undefined, e => { console.warn('Kareem source failed, trying next:', url, e); loadKareem(i + 1); });
+}
+loadKareem(0);
 
 
 // Critical scene attachment: the player group must be in the active Three.js scene.
@@ -575,6 +769,7 @@ $('jump').addEventListener('pointerdown', e => { e.stopPropagation(); doJump(); 
 $('atk').addEventListener('pointerdown', e => { e.stopPropagation(); attack(); });
 $('whip').addEventListener('pointerdown', e => { e.stopPropagation(); useWhip(); });
 $('prone').addEventListener('pointerdown', e => { e.stopPropagation(); toggleProne(); });
+$('dodge').addEventListener('pointerdown', e => { e.stopPropagation(); doDodge(); });
 
 // ---------- audio ----------
 let actx, master, droneGain;
@@ -614,7 +809,7 @@ function sfxWin() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, .08, 'tr
 function sfxHeartbeat() { thumpAt(0); thumpAt(.28); }
 
 // ---------- story state ----------
-const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, plates: [false, false, false, false], plateIdx: 0, catdone: false };
+const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, advTalked: false, plates: [false, false, false, false], plateIdx: 0, catdone: false };
 let lightsOn = true, flickerMul = 1;
 function objective() {
   let t;
@@ -726,7 +921,7 @@ thing(4.1,-4.2,'كل وجبة واستعد',()=>{if(S.hunger>88){sub('كريم �
 
 
 // ================= CHAPTER 2: the silent village =================
-const villageLights = []; let villageBuilt = false, shadowFig = null, guardNPC = null, guardDoor = null;
+const villageLights = []; let villageBuilt = false, shadowFig = null, guardNPC = null, guardDoor = null, adventurerNPC = null, advAct = null;
 const lanterns = [];
 function ruin(cx, cz, w, d) {
   const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
@@ -774,6 +969,33 @@ function buildVillage() {
     }, null, () => !(bulb.material.emissiveIntensity > 0 && S.lant > i));
   });
   buildDealer();
+  // adventurer boy: Sketchfab "Adventurer boy - Walking" by Mono Sapiens, CC-BY-4.0 (credit in credits.html)
+  loader.load('assets/char/Adventurer.glb', gltf => {
+    const m = gltf.scene;
+    m.traverse(o => {
+      if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
+      if (o.material) { o.material = o.material.clone(); o.material.roughness = .95; o.material.metalness = 0;
+        o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .4) * vec3(.9,.88,.86) * .8;'); }; }
+    });
+    const g = new THREE.Group(); g.add(m); g.position.copy(ADV_A); scene.add(g); adventurerNPC = g;
+    groundChild(g, m, 1.45);
+    advGLTF = gltf;
+    const clip = gltf.animations && gltf.animations[0];
+    if (clip) { const mx = new THREE.AnimationMixer(m); advAct = mx.clipAction(clip); advAct.play(); advAct.timeScale = 1; extraMixers.push(mx); }
+    const glow = new THREE.PointLight(0xffb066, 3.2, 9, 1.8); glow.position.set(0, 1.25, 0); g.add(glow);
+  }, undefined, e => console.warn('adventurer failed', e));
+  // obelisk landmark: model provided by the owner (credit in credits.html), textures downscaled for mobile
+  loader.load('assets/props/obelisk.glb', gltf => {
+    const m = gltf.scene;
+    m.traverse(o => { if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
+      if (o.material) { o.material.metalness = .08; o.material.roughness = .92; o.material.metalnessMap = null; o.material.envMapIntensity = .4; o.material.needsUpdate = true; } });
+    const g = new THREE.Group(); g.add(m); g.position.set(66, 0, 24); g.rotation.y = .42; scene.add(g);
+    groundChild(g, m, 9);
+    const ol = new THREE.PointLight(0xffbb66, 7, 17, 1.8); ol.position.set(0, 1.1, 0); g.add(ol);
+    walls.push({ minX: 64.85, maxX: 67.15, minZ: 22.85, maxZ: 25.15, id: 'obelisk', lvl: 0 });
+  }, undefined, e => console.warn('obelisk failed', e));
+  advThing = { x: ADV_A.x, z: ADV_A.z, label: 'كلّم الغلام', fn: talkAdventurer, cond: () => S.ch === 2 && !S.advTalked, lvl: 0 };
+  things.push(advThing);
   // diaries
   const dm = new THREE.MeshStandardMaterial({ color: 0x5a1a14, emissive: 0x220806 });
   [[46, 19.2, 'd1', 'الدفتر الأول', '«الحارس سابلنا ورقة قبل ما يختفي: النور لازم يمشي مع الشمس. يبدأ من الجهة اللي بتطلع منها...»'], [74, 19.2, 'd2', 'الدفتر التاني', '«...وبعدها الجنوب، وفي الآخر الجهة اللي بتغيب فيها. الحارس مش بيفتح لحد ما القرية تنور. والظل بيخاف من النور.»']].forEach(([x, z, k, ttl, txt]) => {
@@ -816,12 +1038,30 @@ function startChapter2() {
 
 // ---------- loop ----------
 let actionBusy = false, snapCam = false, flashOn = false, wasSt = false, isProne = false, proneBlend = 0; const extraMixers = [];
+// Crawl: prone clips only carry a still pose, so the limbs are driven on the
+// real skeleton while he moves. Arms and legs alternate, the spine counter-rotates.
+let crawlPh = 0;
+function crawlOverlay(dt) {
+  if (!isProne || !heroBones) return;
+  const moving = (window.__kareemWalkSpeed || 0) > .05;
+  crawlPh += dt * (moving ? 5.2 : 1.1);
+  const s = Math.sin(crawlPh), amp = moving ? 1 : .06;
+  const bump = (name, x, z) => {
+    const o = heroBones[name]; if (!o) return;
+    _re.set(x, 0, z || 0); _rq.setFromEuler(_re); o.quaternion.multiply(_rq);
+  };
+  bump('upperarm_l', s * .62 * amp, 0); bump('forearm_l', Math.max(0, s) * .55 * amp, 0);
+  bump('upperarm_r', -s * .62 * amp, 0); bump('forearm_r', Math.max(0, -s) * .55 * amp, 0);
+  bump('thigh_l', -s * .34 * amp, 0); bump('calf_l', Math.max(0, s) * .5 * amp, 0);
+  bump('thigh_r', s * .34 * amp, 0); bump('calf_r', Math.max(0, -s) * .5 * amp, 0);
+  bump('chest', 0, s * .06 * amp);
+}
 function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = !flashOn; sfxFlash(flashOn); $('fl').style.background = flashOn ? '#e8b85caa' : ''; }
 const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(); let intro = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   now = now || performance.now(); if (capMs && now - lastRender < capMs - 2) return; lastRender = now; qTick(now);
-  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(clock.elapsedTime*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;const nextX=Math.sin((phase-((i+2)/15)*.34)*Math.PI*2)*Math.max(0,1-(i+2)/15)*.48;const dir=new THREE.Vector3(nextX-wave,-.075,.01).normalize();link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);});} hudRPG(); const t = clock.elapsedTime;
+  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; if (landT > 0) landT -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(clock.elapsedTime*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;const nextX=Math.sin((phase-((i+2)/15)*.34)*Math.PI*2)*Math.max(0,1-(i+2)/15)*.48;const dir=new THREE.Vector3(nextX-wave,-.075,.01).normalize();link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);});} hudRPG(); const t = clock.elapsedTime;
   if (started && !uiOpen) {
     S.hunger=Math.max(0,S.hunger-rdt*.035); if(S.hunger<=0) S.hp=Math.max(1,S.hp-rdt*.7); if(!runHeld && S.energy<100) S.energy=Math.min(100,S.energy+rdt*.9);
     let fx = 0, fz = 0;
@@ -838,9 +1078,9 @@ function frame(now) {
       const moveDist=speed*dt,steps=Math.max(1,Math.ceil(moveDist/.16));for(let si=0;si<steps;si++){const p={x:player.position.x+dx*moveDist/steps,z:player.position.z+dz*moveDist/steps};resolve(p);player.position.x=p.x;player.position.z=p.z;}
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
       stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
-      playAct(run ? 'Run' : 'Walk', .18);
+      playAct(isProne ? 'Crawl' : (run ? 'Run' : 'Walk'), .18);
       if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4); if (acts.Running_A) acts.Running_A.timeScale = Math.max(.8, speed / 5.0);
-    } else if (!actionBusy) playAct('Idle', .25);
+    } else if (!actionBusy) playAct(isProne ? 'LieIdle' : 'Idle', .25);
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z;
       // One continuous stair volume from the lower landing (SZB) to the upper landing (SZ0).
@@ -855,7 +1095,7 @@ function frame(now) {
         if (wasSt) { level = pz < SZ0 ? 1 : 0; wasSt = false; }
         player.position.y += (level * FH - player.position.y) * Math.min(1, dt * 15);
       } }
-    if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; noiseBurst(.08, 300, 1, .1); } playAct('Jump', .08); }
+    if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; landT = .34; noiseBurst(.08, 300, 1, .1); playAct(acts.JumpLand ? 'JumpLand' : 'Jump', .07); } else if (jv < .5) playAct(acts.JumpAir ? 'JumpAir' : 'Jump', .12); }
     player.position.y += jy; lastJy = jy;
     enemyTick(dt);
     const CXMIN = S.ch === 3 ? 144 : -100, CXMAX = S.ch === 3 ? 214 : 100; player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
@@ -872,8 +1112,9 @@ function frame(now) {
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
   if (mixer) mixer.update(dt);
   for (const mx of extraMixers) mx.update(dt);
+  crawlOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); catTick(dt);
+  shadowTick(dt); catTick(dt); npcTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -1215,7 +1456,7 @@ function enterCatacombs() {
 
 
 // ================= RPG: health, jump, loot, dealer, weapons =================
-let jy = 0, jv = 0, lastJy = 0, slowT = 0, slowMul = 1, hurtT = 0, catAlarm = false, atkCD = 0, handBone = null, weaponMesh = null;
+let jy = 0, jv = 0, lastJy = 0, slowT = 0, slowMul = 1, hurtT = 0, catAlarm = false, atkCD = 0, handBone = null, weaponMesh = null, landT = 0;
 const whipTargets = []; let dialPuzzleSolved = false;
 const urns = [];
 const WEAPONS = {
@@ -1237,8 +1478,27 @@ function hudRPG() {
 }
 function sfxJump() { tone(300, .12, .08, 'sine', 0, 520); noiseBurst(.1, 900, 1, .05); }
 function sfxHurt() { noiseBurst(.25, 400, 1, .25, 'lowpass'); tone(110, .3, .2, 'sawtooth', 0, 55); }
-function toggleProne(){if(!started||uiOpen||jy>0)return;isProne=!isProne;$('prone').textContent=isProne?'قيام':'انبطاح';sub(isProne?'كريم انبطح ويمكنه الزحف ببطء.':'كريم رجع للوقوف.',1800);}
-function doJump() { if (!started || uiOpen || jy > 0 || wasSt || isProne) return; initAudio(); jv = 7.1; jy = .001; slowT = .35; sfxJump(); }
+function toggleProne(){
+  if(!started||uiOpen||jy>0)return;
+  isProne=!isProne;$('prone').textContent=isProne?'قيام':'انبطاح';
+  actionBusy=true;
+  if(isProne){ if(acts.LieDown) playAct('LieDown',.12); setTimeout(()=>{actionBusy=false; if(isProne) playAct(acts.LieIdle?'LieIdle':'Idle',.25);},760); }
+  else { if(acts.LieStand) playAct('LieStand',.12); setTimeout(()=>{actionBusy=false; playAct('Idle',.25);},760); }
+  sub(isProne?'كريم انبطح ويمكنه الزحف ببطء.':'كريم رجع للوقوف.',1800);
+}
+function doDodge(){
+  if(!started||uiOpen||jy>0||isProne)return;
+  if(acts.Dodge) playAct('Dodge',.06);
+  actionBusy=true; setTimeout(()=>{actionBusy=false;},480);
+  const p={x:player.position.x-Math.sin(player.rotation.y)*1.7,z:player.position.z-Math.cos(player.rotation.y)*1.7};
+  resolve(p); player.position.x=p.x; player.position.z=p.z; noiseBurst(.06,700,.6,.08);
+}
+addEventListener('keydown',e=>{if(e.code==='KeyV')doDodge();});
+function doJump() {
+  if (!started || uiOpen || jy > 0 || wasSt || isProne) return;
+  initAudio(); jv = 7.1; jy = .001; slowT = .28; landT = 0; sfxJump();
+  if (acts.JumpStart) playAct('JumpStart', .06);
+}
 function hurt(n) {
   if (hurtT > 0 || S.hp <= 0) return; hurtT = 1.2; S.hp -= n; sfxHurt();
   const hu = $('hurt'); hu.style.opacity = 1; setTimeout(() => hu.style.opacity = 0, 250);
@@ -1382,6 +1642,7 @@ function makePriest() {
 function spawnEnemy(kind, x, z) {
   const a = kind === 'anubis'; const g = a ? makeAnubis() : makePriest(); g.position.set(x, 0, z); scene.add(g);
   const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true })); bar.renderOrder = 9; bar.position.y = a ? 2.7 : 2.5; bar.visible = false; g.add(bar);
+  if (!a) loadMummyModel(g, bar);
   const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : 4, max: a ? 5 : 4, dmg: a ? 28 : 16, speed: a ? 1.5 : 2.6, aggro: a ? 9 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, reward: a ? 200 : 350, name: a ? 'حارس أنوبيس' : 'مومياء الكاهن الأسود', R: a ? .6 : .45 };
   enemies.push(e); return e;
 }
@@ -1420,6 +1681,7 @@ function enemyTick(dt) {
       if(g.userData.leg1) g.userData.leg1.rotation.x = gait*.52;
       if(g.userData.leg2) g.userData.leg2.rotation.x = -gait*.52;
     }
+    if (g.userData.rig) { e.ph = (e.ph || 0) + dt * (e.moving ? 4.4 : 1.2); poseRig(g.userData.rig, e.ph, e.moving ? .5 : .13); }
     g.rotation.z = THREE.MathUtils.lerp(g.rotation.z, e.moving ? -.035 : Math.sin(e.t*1.7)*.012, Math.min(1,dt*7));
     g.position.y += (Math.sin(e.t*2.1)*.012 - g.position.y) * Math.min(1,dt*5);
     g.position.x = e.x; g.position.z = e.z;
@@ -1428,4 +1690,4 @@ function enemyTick(dt) {
 }
 function resetEnemies() { for (const e of enemies) if (!e.dead) { e.x = e.hx; e.z = e.hz; e.hp = e.max; e.bar.visible = false; } }
 
-window.__game = { enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };

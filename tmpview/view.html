@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#222}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./../lib/three.module.js"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './../lib/GLTFLoader.js';
+const p=new URLSearchParams(location.search); const m=p.get('m')||'adv.glb';
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setSize(420,520); r.setPixelRatio(1); document.body.appendChild(r.domElement);
+const sc=new THREE.Scene(); sc.background=new THREE.Color(0x333333);
+sc.add(new THREE.HemisphereLight(0xffffff,0x555555,2.5)); const d=new THREE.DirectionalLight(0xffffff,2); d.position.set(3,6,5); sc.add(d);
+const cam=new THREE.PerspectiveCamera(35,420/520,.01,500);
+const g=new THREE.Group(); sc.add(g);
+new GLTFLoader().load(m.endsWith('.glb')? './'+m : './'+m+'/scene.gltf', gltf=>{
+  g.add(gltf.scene); g.updateMatrixWorld(true);
+  let sk=null; gltf.scene.traverse(o=>{ if(o.isSkinnedMesh) sk=o; });
+  const out={anims:gltf.animations.map(a=>a.name), drawRange:sk?[sk.geometry.drawRange.start,sk.geometry.drawRange.count]:null, verts:sk?sk.geometry.attributes.position.count:0, idx:sk?!!sk.geometry.index:false};
+  if(sk){ sk.computeBoundingBox(); const b=sk.boundingBox; out.skinBox=[+b.min.x.toFixed(2),+b.min.y.toFixed(2),+b.min.z.toFixed(2),+b.max.x.toFixed(2),+b.max.y.toFixed(2),+b.max.z.toFixed(2)]; }
+  const box=new THREE.Box3().setFromObject(g); const c=box.getCenter(new THREE.Vector3()); const sz=box.getSize(new THREE.Vector3());
+  out.box=[+sz.x.toFixed(2),+sz.y.toFixed(2),+sz.z.toFixed(2)];
+  const dist=Math.max(sz.x,sz.y,sz.z)*2.2;
+  cam.position.set(c.x+dist*0.5, c.y+sz.y*0.1, c.z+dist); cam.lookAt(c);
+  r.render(sc,cam);
+  window.info=out; window.ready=true;
+}, undefined, e=>{ window.err=String(e); });
+window.shot=()=>{ r.render(sc,cam); return r.domElement.toDataURL('image/jpeg',.85); };
+</script></body></html>

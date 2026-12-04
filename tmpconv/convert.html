@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"../lib/three.module.js"}}</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import { FBXLoader } from './lib/FBXLoader.js';
+import { GLTFExporter } from './lib/GLTFExporter.js';
+window.__conv = async () => {
+  const tl = new THREE.TextureLoader();
+  const load = u => new Promise((res, rej) => tl.load(u, t => { t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, rej));
+  const base = await load('src/TextureS/Base.jpg');
+  const norm = await load('src/TextureS/Normal.jpg');
+  const rough = await load('src/TextureS/Rough.jpg');
+  const met = await load('src/TextureS/Metal.jpg');
+  const obj = await new FBXLoader().loadAsync('./src/obelisk.fbx');
+  let meshes = 0, tris = 0;
+  obj.traverse(o => {
+    if (!o.isMesh) return;
+    meshes++;
+    const g = o.geometry;
+    tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    o.material = new THREE.MeshStandardMaterial({ map: base, normalMap: norm, roughnessMap: rough, metalnessMap: met, metalness: 1, roughness: 1 });
+  });
+  const glb = await new GLTFExporter().parseAsync(obj, { binary: true });
+  const bytes = new Uint8Array(glb);
+  let bin = ''; const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  const bb = new THREE.Box3().setFromObject(obj); const sz = bb.getSize(new THREE.Vector3());
+  return { b64: btoa(bin), meshes, tris: Math.round(tris), size: bytes.length, dims: sz.toArray().map(v => +v.toFixed(1)) };
+};
+window.__ready = true;
+</script></body></html>
