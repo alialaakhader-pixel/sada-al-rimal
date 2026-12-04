@@ -608,7 +608,7 @@ function ruin(cx, cz, w, d) {
 function shadowTick(dt) {
   if (!shadowFig || S.ch !== 2) return;
   const d = Math.hypot(player.position.x - shadowFig.position.x, player.position.z - shadowFig.position.z);
-  shadowFig.children.forEach(c => { if (c.userData.eye) c.material.emissiveIntensity = 1.5 + Math.sin(performance.now() * .01) * .8; });
+  const phase=performance.now()*.0017; shadowFig.position.y=.08+Math.sin(phase*1.4)*.13; shadowFig.rotation.y+=dt*.06; shadowFig.children.forEach((c,i) => { if (c.userData.eye) c.material.emissiveIntensity = 1.5 + Math.sin(performance.now() * .01) * .8; else if(i===0){c.rotation.z=Math.sin(phase)*.035;c.scale.y=1+Math.sin(phase*2)*.025;} else if(i===1)c.rotation.x=Math.sin(phase*1.2)*.08; });
   if (shadowFig.visible && d < 13) { shadowFig.visible = false; sfxHeartbeat(); setTimeout(sfxHeartbeat, 700); sub('...في حاجة كانت واقفة هناك. اختفت.', 4000); }
 }
 function buildVillage() {
@@ -716,6 +716,7 @@ function frame(now) {
   if (mixer) mixer.update(dt); for (const m of extraMixers) m.update(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
   shadowTick(dt); catTick(dt);
+  if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + 1.55, player.position.z);
   let dist = 3.6; const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) + .15, Math.cos(yaw) * Math.cos(pitch)).normalize();
@@ -859,13 +860,31 @@ function bladeTrap(x, off = 0) {
 function pressurePlate(x, z, idx) {
   const m = new THREE.MeshStandardMaterial({ color: 0x7d7362, roughness: .9, emissive: 0x000000 });
   const p = new THREE.Mesh(new THREE.BoxGeometry(.95, .08, .95), m); p.position.set(x, .05, z); scene.add(p);
-  catPlates.push({ p, m, idx });
-  thing(x, z, 'دوس على البلاطة ' + ['الأولى', 'التانية', 'التالتة', 'الرابعة'][idx], () => {
+  const gold = new THREE.MeshStandardMaterial({color:0xb58a48,metalness:.62,roughness:.42,emissive:0x1d1004});
+  const glyph = new THREE.Group(); glyph.position.set(x,.105,z); scene.add(glyph);
+  if(idx===0){ // Eye of Horus
+    const eye=new THREE.Mesh(new THREE.TorusGeometry(.23,.045,6,16),gold); eye.scale.y=.58; glyph.add(eye);
+    const pupil=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),gold); pupil.position.z=.045; glyph.add(pupil);
+    const tail=new THREE.Mesh(new THREE.BoxGeometry(.055,.3,.04),gold); tail.position.set(.2,-.15,.02); tail.rotation.z=-.5; glyph.add(tail);
+  }else if(idx===1){ // Solar disc and rays
+    const sun=new THREE.Mesh(new THREE.TorusGeometry(.19,.055,6,16),gold); glyph.add(sun);
+    for(let k=0;k<8;k++){const ray=new THREE.Mesh(new THREE.BoxGeometry(.045,.14,.035),gold);const a=k*Math.PI/4;ray.position.set(Math.sin(a)*.34,Math.cos(a)*.34,0);ray.rotation.z=-a;glyph.add(ray);}
+  }else if(idx===2){ // Scarab
+    const body=new THREE.Mesh(new THREE.SphereGeometry(.16,9,7),gold);body.scale.set(.72,1.35,.45);glyph.add(body);
+    for(const side of [-1,1]){const wing=new THREE.Mesh(new THREE.BoxGeometry(.19,.3,.035),gold);wing.position.x=side*.17;wing.rotation.z=side*.28;glyph.add(wing);}
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),gold);head.position.y=.22;glyph.add(head);
+  }else{ // Feather of Ma'at
+    const feather=new THREE.Mesh(new THREE.ConeGeometry(.15,.5,5),gold);feather.rotation.z=-.25;glyph.add(feather);
+    const stem=new THREE.Mesh(new THREE.BoxGeometry(.035,.58,.035),gold);stem.rotation.z=-.25;glyph.add(stem);
+  }
+  catPlates.push({ p, m, idx, glyph });
+  const names=['عين حورس','قرص الشمس','الجعران','ريشة ماعت'];
+  thing(x, z, 'تفاعل مع رمز ' + names[idx], () => {
     if (S.plates[idx]) return;
     if (CAT_ORDER[S.plateIdx] === idx) {
-      S.plates[idx] = true; S.plateIdx++; m.emissive.setHex(0xffaa33); m.emissiveIntensity = 1.2; sfxPickup(); sub('صوت حجر بيتحرك... (' + S.plateIdx + '/4)', 2500);
-      if (S.plateIdx === 4) { catDoor.open = true; sfxStoneDoor(); sub('الباب الحجري نزل في الأرض. الطريق اتفتح.', 5000); }
-    } else { S.plates = [false, false, false, false]; S.plateIdx = 0; catPlates.forEach(o => { o.m.emissive.setHex(0x000000); o.m.emissiveIntensity = 0; }); sfxWrong(); sub('غلط. البلاطات رجعت مكانها.', 3000); }
+      S.plates[idx] = true; S.plateIdx++; m.emissive.setHex(0xffaa33); m.emissiveIntensity = 1.2; glyph.scale.setScalar(1.14); sfxPickup(); sub('استجاب النقش الحجري... (' + S.plateIdx + '/4)', 2500);
+      if (S.plateIdx === 4) { catDoor.open = true; sfxStoneDoor(); sub('اتزنت الرموز الأربعة. الباب الحجري نزل في الأرض.', 5000); }
+    } else { S.plates = [false, false, false, false]; S.plateIdx = 0; catPlates.forEach(o => { o.m.emissive.setHex(0x000000); o.m.emissiveIntensity = 0; o.glyph.scale.setScalar(1); }); sfxWrong(); sub('اهتزت الأرض ورفضت الرموز. لازم تعيد المحاولة.', 3000); }
     objective();
   }, null, () => S.ch === 3 && !S.plates[idx]);
 }
@@ -921,7 +940,7 @@ function buildCatacombs() {
   torch(186, -3.5); torch(186, 3.5); torch(192, -3.5); torch(192, 3.5);
   // stele with the order
   { const st = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.8, 1.2), catStone()); st.position.set(185, .9, 3.5); st.castShadow = !isTouch; scene.add(st); walls.push({ minX: 184.8, maxX: 185.2, minZ: 2.9, maxZ: 4.1, id: 'stele', lvl: 0 }); }
-  thing(185, 2.6, 'اقرأ اللوحة الحجرية', () => { sfxPickup(); panel('<h3>اللوحة الحجرية</h3>«اللي بيدخل بيت الوزن، يمشي على البلاطات بترتيب الشمس:<br><b style="font-size:24px">التالتة، الأولى، الرابعة، التانية</b><br>ولو غلط، الحجر بيرجع من الأول.»', [['تمام', closePanel]]); }, null, () => S.ch === 3);
+  thing(185, 2.6, 'اقرأ اللوحة الحجرية', () => { sfxPickup(); panel('<h3>اللوحة الحجرية</h3>«بيت الوزن لا يسمع أسماء الأرقام. ابدأ بالجعران الذي يحمل الحياة، ثم العين التي تحرس الطريق، وبعدها ريشة ماعت، واختم بقرص الشمس. إذا أخطأت، ستغضب الأرض.»', [['تمام', closePanel]]); }, null, () => S.ch === 3);
   pressurePlate(188, -3, 0); pressurePlate(190, 3, 1); pressurePlate(189, -1, 2); pressurePlate(191.5, 1, 3);
   // Mechanical alignment puzzle replaces the old memorize-and-whip sequence.
   {
@@ -1193,6 +1212,8 @@ function enemyTick(dt) {
       g.userData.arm2.rotation.x = gait*.72 - attackPose*.55;
       g.userData.arm1.rotation.z = -.08 - attackPose*.18;
       g.userData.arm2.rotation.z = .08 + attackPose*.12;
+      if(g.userData.leg1) g.userData.leg1.rotation.x = gait*.52;
+      if(g.userData.leg2) g.userData.leg2.rotation.x = -gait*.52;
     }
     g.rotation.z = THREE.MathUtils.lerp(g.rotation.z, e.moving ? -.035 : Math.sin(e.t*1.7)*.012, Math.min(1,dt*7));
     g.position.y += (Math.sin(e.t*2.1)*.012 - g.position.y) * Math.min(1,dt*5);
