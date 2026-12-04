@@ -378,10 +378,9 @@ function attachWhip() {
   handle.position.y=.02; whipTool.add(handle);
   const pommel = new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),brass); pommel.position.y=-.16; whipTool.add(pommel);
   const collar = new THREE.Mesh(new THREE.TorusGeometry(.04,.012,6,14),turquoise); collar.position.y=-.1; whipTool.add(collar);
-  const points=[];
-  for(let i=0;i<=16;i++){const t=i/16;points.push(new THREE.Vector3(.012*Math.sin(t*3),-.14-t*1.08,.012+Math.sin(t*Math.PI)*.1));}
-  const rope = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),28,.011,6,false),leather);
-  whipTool.add(rope);
+  const links=[];
+  for(let i=0;i<15;i++){const link=new THREE.Mesh(new THREE.CylinderGeometry(.009-i*.00035,.010-i*.00035,.085,6),leather);link.position.set(0,-.18-i*.075,0);whipTool.add(link);links.push(link);}
+  whipTool.userData.links=links;whipTool.userData.whipPhase=0;
   whipTool.rotation.x=-.25; whipTool.rotation.z=-.18;
   if(handBone){handBone.add(whipTool);whipTool.position.set(0,0,0);whipTool.scale.setScalar(.82);}
   else {player.add(whipTool);whipTool.position.set(.34,1.02,.24);whipTool.scale.setScalar(.72);}
@@ -436,6 +435,17 @@ function configureHero(gltf, sourceName) {
     }
   });
   attachWhip();
+  // Field gear: canvas pack, crossed shoulder straps, belt and utility pouches.
+  const gear=new THREE.Group(),canvasMat=new THREE.MeshStandardMaterial({color:0x766044,roughness:.94}),darkMat=new THREE.MeshStandardMaterial({color:0x30271e,roughness:.98}),brassMat=new THREE.MeshStandardMaterial({color:0xb18a4b,metalness:.55,roughness:.48});
+  const belt=new THREE.Mesh(new THREE.CylinderGeometry(.205,.22,.105,16,1,true),darkMat);belt.position.y=.91;gear.add(belt);
+  const buckle=new THREE.Mesh(new THREE.BoxGeometry(.105,.09,.035),brassMat);buckle.position.set(0,.91,.215);gear.add(buckle);
+  for(const x of [-.19,.19]){const pouch=new THREE.Mesh(new THREE.BoxGeometry(.13,.19,.11),canvasMat);pouch.position.set(x,.84,.19);gear.add(pouch);const strap=new THREE.Mesh(new THREE.BoxGeometry(.075,.66,.045),canvasMat);strap.position.set(x*.62,1.25,-.015);strap.rotation.z=x<0?-.2:.2;gear.add(strap);}
+  const pack=new THREE.Mesh(new THREE.BoxGeometry(.42,.56,.2),darkMat);pack.position.set(0,1.22,-.22);gear.add(pack);
+  const packTop=new THREE.Mesh(new THREE.BoxGeometry(.36,.12,.23),canvasMat);packTop.position.set(0,1.53,-.22);gear.add(packTop);
+  gear.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});visualRoot.add(gear);
+  // Short layered hair locks attached to the head joint, with spring-like sway.
+  let hairAnchor=null;m.traverse(o=>{if(!hairAnchor&&o.isBone&&/head/i.test(o.name||''))hairAnchor=o;});
+  if(hairAnchor){const hm=new THREE.MeshStandardMaterial({color:0x171512,roughness:.96});const cap=new THREE.Mesh(new THREE.SphereGeometry(.115,12,8),hm);cap.scale.set(1.18,.62,1.08);cap.position.set(0,.105,-.005);hairAnchor.add(cap);const locks=[];for(let i=0;i<7;i++){const lock=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.10,3,6),hm);const a=i/7*Math.PI*2;lock.position.set(Math.cos(a)*.095,.075,Math.sin(a)*.08);lock.rotation.z=.25+Math.cos(a)*.24;lock.rotation.x=Math.sin(a)*.18;hairAnchor.add(lock);locks.push({mesh:lock,base:lock.rotation.clone(),phase:i*.9});}window.__kareemHair={locks};}
   setTimeout(() => equip(S.weapon), 0);
   // Build a real procedural animation rig from the imported character skeleton.
   // Do not start the source pack's folded-arms idle clip: it locks both hands across the chest.
@@ -524,7 +534,7 @@ const camRay = new THREE.Raycaster();
 
 // ---------- input ----------
 const keys = {}; let runHeld = false;
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') toggleFlash(); if (e.code === 'KeyE') interact(); if (e.code === 'Space') { e.preventDefault(); doJump(); } if (e.code === 'KeyJ') attack(); if (e.code === 'KeyK') useWhip(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') toggleFlash(); if (e.code === 'KeyE') interact(); if (e.code === 'Space') { e.preventDefault(); doJump(); } if (e.code === 'KeyJ') attack(); if (e.code === 'KeyK') useWhip(); if (e.code === 'KeyC') toggleProne(); });
 addEventListener('keyup', e => keys[e.code] = false);
 const look = { yaw: Math.PI, pitch: .3 }; let yaw = Math.PI, pitch = .3, uiOpen = false, started = false;
 const lookTouch = {}; const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
@@ -547,6 +557,7 @@ $('act').addEventListener('pointerdown', e => { e.stopPropagation(); interact();
 $('jump').addEventListener('pointerdown', e => { e.stopPropagation(); doJump(); });
 $('atk').addEventListener('pointerdown', e => { e.stopPropagation(); attack(); });
 $('whip').addEventListener('pointerdown', e => { e.stopPropagation(); useWhip(); });
+$('prone').addEventListener('pointerdown', e => { e.stopPropagation(); toggleProne(); });
 
 // ---------- audio ----------
 let actx, master, droneGain;
@@ -691,6 +702,10 @@ thing(-3.75, -9.2, 'خد خريطة أبوك', () => { S.map = true; nicheMap.vi
 const wallMeshes = walls.filter(w => w.mesh && !w.mesh.userData.noCam).map(w => w.mesh);
 let near = null;
 function interact() { if (!started || uiOpen) return; initAudio(); if (near) { sfxInteract(); const a = acts.Interact || acts.PickUp; if (a) { actionBusy = true; a.reset().setLoop(THREE.LoopOnce).fadeIn(.1).play(); if (curAct && curAct !== a) curAct.fadeOut(.1); curAct = a; setTimeout(() => { actionBusy = false; }, 900); } near.fn(); } }
+const bedMarker=new THREE.Mesh(new THREE.BoxGeometry(.42,.07,.32),new THREE.MeshStandardMaterial({color:0x9d744b,roughness:1}));bedMarker.position.set(-8,.66,6.65);scene.add(bedMarker);
+thing(-8,6.65,'نام على السرير واستعد',()=>{if(S.energy>=96&&S.hp>=96){sub('كريم مش محتاج ينام دلوقتي.',2200);return;}panel('<h3>الراحة</h3>هتنام لحد الصبح وتستعيد طاقتك وصحتك؟',[['نام',()=>{S.energy=100;S.hp=Math.min(100,S.hp+45);S.hunger=Math.max(0,S.hunger-14);hudRPG();closePanel();sub('كريم صحي بعد ليلة نوم. طاقته رجعت.',3500);sfxWin();}],['إلغاء',closePanel]]);},bedMarker,()=>S.ch!==3,0);
+const mealGroup=new THREE.Group(),plateMesh=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.035,20),new THREE.MeshStandardMaterial({color:0xd7c7a7,roughness:.75})),breadMesh=new THREE.Mesh(new THREE.SphereGeometry(.13,12,8),new THREE.MeshStandardMaterial({color:0xb7793f,roughness:1}));plateMesh.position.y=.82;breadMesh.scale.set(1,.38,.8);breadMesh.position.y=.88;mealGroup.add(plateMesh,breadMesh);mealGroup.position.set(3.2,0,-7.15);scene.add(mealGroup);
+thing(3.2,-7.15,'كل وجبة واستعد',()=>{if(S.hunger>88){sub('كريم مش جعان دلوقتي.',2200);return;}panel('<h3>وجبة سريعة</h3>تاكل وتستعيد جزءًا من طاقتك؟',[['كل',()=>{S.hunger=Math.min(100,S.hunger+48);S.energy=Math.min(100,S.energy+12);hudRPG();closePanel();sub('كريم أكل واستعاد طاقته.',2600);sfxPickup();}],['إلغاء',closePanel]]);},mealGroup,()=>S.ch!==3,0);
 
 
 // ================= CHAPTER 2: the silent village =================
@@ -783,13 +798,13 @@ function startChapter2() {
 }
 
 // ---------- loop ----------
-let actionBusy = false, snapCam = false, flashOn = false, wasSt = false; const extraMixers = [];
+let actionBusy = false, snapCam = false, flashOn = false, wasSt = false, isProne = false, proneBlend = 0; const extraMixers = [];
 function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = !flashOn; sfxFlash(flashOn); $('fl').style.background = flashOn ? '#e8b85caa' : ''; }
 const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(); let intro = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   now = now || performance.now(); if (capMs && now - lastRender < capMs - 2) return; lastRender = now; qTick(now);
-  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } hudRPG(); const t = clock.elapsedTime;
+  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(t*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;link.rotation.z=wave*.8;link.rotation.x=Math.sin(t*4-u*3)*.06;});} hudRPG(); const t = clock.elapsedTime;
   if (started && !uiOpen) {
     let fx = 0, fz = 0;
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
@@ -798,10 +813,11 @@ function frame(now) {
     window.__kareemWalkSpeed = 0;
     if (L > .08) {
       const run = keys.ShiftLeft || keys.ShiftRight || runHeld;
-      speed = (run ? 5.0 : 2.4) * Math.min(1, L * 1.15);
+      speed = (isProne ? .72 : (run ? 5.0 : 2.4)) * Math.min(1, L * 1.15);
+      if(run && S.energy>0 && !isProne) S.energy=Math.max(0,S.energy-dt*2.4);
       window.__kareemWalkSpeed = speed;
       const dx = (fx * Math.cos(yaw) + fz * Math.sin(yaw)) / Math.max(L, .001), dz = (-fx * Math.sin(yaw) + fz * Math.cos(yaw)) / Math.max(L, .001);
-      const p = { x: player.position.x + dx * speed * dt, z: player.position.z + dz * speed * dt }; resolve(p); player.position.x = p.x; player.position.z = p.z;
+      const moveDist=speed*dt,steps=Math.max(1,Math.ceil(moveDist/.16));for(let si=0;si<steps;si++){const p={x:player.position.x+dx*moveDist/steps,z:player.position.z+dz*moveDist/steps};resolve(p);player.position.x=p.x;player.position.z=p.z;}
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
       stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
       /* Character gait is driven by the imported skeleton below. */
@@ -841,34 +857,37 @@ function frame(now) {
   for (const mx of extraMixers) mx.update(dt);
   if (window.__kareemRig) {
     const rig=window.__kareemRig, gait=Math.min(1,(window.__kareemWalkSpeed||0)/2.4);
+    proneBlend += ((isProne?1:0)-proneBlend)*Math.min(1,dt*7);
+    const jumpBlend=Math.min(1,Math.abs(jy)*.22);
     const phase=t*(gait>0.05?8.8:1.35), swing=Math.sin(phase)*.48*gait;
     const q=(x,y,z)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ'));
     for (const o of rig.bones) o.bone.quaternion.copy(o.rest);
     rig.arms.forEach(o=>{
       const sign=o.side;
-      if(o.part==='upper') o.bone.quaternion.copy(o.rest).multiply(q(swing*sign,0,sign*1.08 + Math.sin(phase)*.08*gait));
-      else o.bone.quaternion.copy(o.rest).multiply(q(-.16-.18*gait + Math.max(0,Math.sin(phase+sign))*.14*gait,0,sign*.06));
+      if(o.part==='upper') o.bone.quaternion.copy(o.rest).multiply(q(swing*sign + proneBlend*.22 + jumpBlend*.18,0,sign*(1.08*(1-proneBlend)+.22*proneBlend) + Math.sin(phase)*.08*gait));
+      else o.bone.quaternion.copy(o.rest).multiply(q(-.16-.18*gait + Math.max(0,Math.sin(phase+sign))*.14*gait + proneBlend*.62,0,sign*.06));
     });
     rig.legs.forEach(o=>{
       const step=Math.sin(phase+(o.side<0?0:Math.PI));
-      if(o.part==='thigh') o.bone.quaternion.copy(o.rest).multiply(q(step*.58*gait,0,0));
-      else o.bone.quaternion.copy(o.rest).multiply(q(Math.max(0,-step)*.72*gait,0,0));
+      if(o.part==='thigh') o.bone.quaternion.copy(o.rest).multiply(q(step*.58*gait + proneBlend*1.12 - jumpBlend*.34,0,0));
+      else o.bone.quaternion.copy(o.rest).multiply(q(Math.max(0,-step)*.72*gait - proneBlend*.75,0,0));
     });
     rig.spine.forEach((o,i)=>o.bone.quaternion.copy(o.rest).multiply(q(Math.sin(t*1.7)*.012 + swing*.06,0,Math.sin(phase)*.025*gait)));
-    if(rig.head) rig.head.bone.quaternion.copy(rig.head.rest).multiply(q(Math.sin(t*1.6)*.012,Math.sin(t*.55)*.035,0));
+    if(rig.head) rig.head.bone.quaternion.copy(rig.head.rest).multiply(q(Math.sin(t*1.6)*.012 + proneBlend*.12,Math.sin(t*.55)*.035,0));
+    if(window.__kareemHair) window.__kareemHair.locks.forEach(o=>{o.mesh.rotation.x=o.base.x+Math.sin(t*8+o.phase)*.035*(gait+.3);o.mesh.rotation.z=o.base.z+Math.cos(t*6+o.phase)*.025*(gait+.3);});
   }
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
   shadowTick(dt); catTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
-  const head = new THREE.Vector3(player.position.x, player.position.y + 1.25, player.position.z);
+  const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
   // True third-person follow camera: keep the whole 1.8m avatar visible.
   let dist = isTouch ? 5.0 : 5.6;
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) * .38 + .045, Math.cos(yaw) * Math.cos(pitch)).normalize();
   camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.9, hits[0].distance - .35);
   const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, (player.position.y > 1.6 ? FH : 0) + 2.75); }
   camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false; camera.position.copy(camPos);
-  camera.lookAt(head.x, head.y - .18, head.z);
+  camera.lookAt(head.x, head.y - (isProne ? .05 : .18), head.z);
   // flashlight direction follows facing
   flash.target.position.set(0, 1.2, 6);
   if (composer) composer.render(); else renderer.render(scene, camera);
@@ -1209,7 +1228,7 @@ const WEAPONS = {
   axe: { name: 'فأس المعركة', price: 550, dmg: 3 },
   khopesh: { name: 'خوبش الشمس', price: 900, dmg: 4 }
 };
-S.hp = 100; S.money = 0; S.artifact = false; S.sold = false; S.weapons = { dagger: true }; S.weapon = 'dagger';
+S.hp = 100; S.hunger = 100; S.energy = 100; S.money = 0; S.artifact = false; S.sold = false; S.weapons = { dagger: true }; S.weapon = 'dagger';
 {
   const h = document.createElement('div'); h.id = 'hpwrap'; h.style.cssText = 'position:absolute;left:8px;top:8px;width:150px;direction:rtl;font-size:13px;color:#fff;text-shadow:0 1px 3px #000';
   h.innerHTML = '<div style="width:150px;height:12px;border:1px solid #e8b85c;background:#2a0a0a;border-radius:6px;overflow:hidden"><div id="hpbar" style="height:100%;width:100%;background:linear-gradient(#e0483a,#a01a14)"></div></div><div id="moneyline" style="margin-top:3px"></div>';
@@ -1218,11 +1237,12 @@ S.hp = 100; S.money = 0; S.artifact = false; S.sold = false; S.weapons = { dagge
 }
 function hudRPG() {
   $('hpbar').style.width = Math.max(0, S.hp) + '%';
-  $('moneyline').textContent = '💰 ' + S.money + '   🗡️ ' + WEAPONS[S.weapon].name;
+  $('moneyline').textContent = '💰 ' + S.money + '   🗡️ ' + WEAPONS[S.weapon].name + '   🍖 ' + Math.round(S.hunger) + '%   ⚡ ' + Math.round(S.energy) + '%';
 }
 function sfxJump() { tone(300, .12, .08, 'sine', 0, 520); noiseBurst(.1, 900, 1, .05); }
 function sfxHurt() { noiseBurst(.25, 400, 1, .25, 'lowpass'); tone(110, .3, .2, 'sawtooth', 0, 55); }
-function doJump() { if (!started || uiOpen || jy > 0 || wasSt) return; initAudio(); jv = 6; jy = .001; slowT = .6; sfxJump(); }
+function toggleProne(){if(!started||uiOpen||jy>0)return;isProne=!isProne;$('prone').textContent=isProne?'قيام':'انبطاح';sub(isProne?'كريم انبطح ويمكنه الزحف ببطء.':'كريم رجع للوقوف.',1800);}
+function doJump() { if (!started || uiOpen || jy > 0 || wasSt || isProne) return; initAudio(); jv = 7.1; jy = .001; slowT = .35; sfxJump(); }
 function hurt(n) {
   if (hurtT > 0 || S.hp <= 0) return; hurtT = 1.2; S.hp -= n; sfxHurt();
   const hu = $('hurt'); hu.style.opacity = 1; setTimeout(() => hu.style.opacity = 0, 250);
@@ -1259,7 +1279,7 @@ function attack() {
 function useWhip() {
   if (!started || uiOpen || whipCooldown > 0) return;
   initAudio(); whipCooldown = .72; whipTimer = .42;
-  if (whipTool) { whipTool.rotation.z = -1.7; }
+  if (whipTool) { whipTool.rotation.z = -1.7; whipTool.userData.whipPhase=0; }
   noiseBurst(.16, 1250, 2, .16); tone(260,.09,.09,'sawtooth',0,90);
   const px=player.position.x,pz=player.position.z;
   let target=null, best=6.2;
