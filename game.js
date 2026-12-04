@@ -447,29 +447,24 @@ function configureHero(gltf, sourceName) {
   let hairAnchor=null;m.traverse(o=>{if(!hairAnchor&&o.isBone&&/head/i.test(o.name||''))hairAnchor=o;});
   if(hairAnchor){const hm=new THREE.MeshStandardMaterial({color:0x171512,roughness:.96});const cap=new THREE.Mesh(new THREE.SphereGeometry(.115,12,8),hm);cap.scale.set(1.18,.62,1.08);cap.position.set(0,.105,-.005);hairAnchor.add(cap);const locks=[];for(let i=0;i<7;i++){const joint=new THREE.Bone();joint.name='KareemHairJoint_'+i;const a=i/7*Math.PI*2;joint.position.set(Math.cos(a)*.095,.075,Math.sin(a)*.08);hairAnchor.add(joint);const lock=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.10,3,6),hm);lock.position.y=-.045;lock.rotation.z=.25+Math.cos(a)*.24;lock.rotation.x=Math.sin(a)*.18;joint.add(lock);locks.push({mesh:joint,base:joint.rotation.clone(),phase:i*.9});}window.__kareemHair={locks};}
   setTimeout(() => equip(S.weapon), 0);
-  // Build a real procedural animation rig from the imported character skeleton.
-  // Do not start the source pack's folded-arms idle clip: it locks both hands across the chest.
-  mixer = null;
+  // Use the source GLB's authored skeletal animation clips. Avoid hand-written
+  // Euler rotations on unknown skeleton axes: they distort the imported bind pose.
+  mixer = new THREE.AnimationMixer(m);
   for (const key of Object.keys(acts)) delete acts[key];
   curAct = null;
-  const rig = { bones: [], arms: [], legs: [], spine: [], head: null };
-  m.traverse(o => {
-    if (!o.isBone) return;
-    const n = (o.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const entry = { bone: o, rest: o.quaternion.clone(), name: n };
-    rig.bones.push(entry);
-    const side = /(left|_l|l$)/.test(n) ? -1 : 1;
-    if (/upperarm|armupper|shoulder/.test(n)) rig.arms.push({ ...entry, part: 'upper', side });
-    else if (/lowerarm|forearm|armelbow/.test(n)) rig.arms.push({ ...entry, part: 'lower', side });
-    else if (/upleg|thigh|upperleg/.test(n)) rig.legs.push({ ...entry, part: 'thigh', side });
-    else if (/leg|calf|shin|lowerleg/.test(n) && !/upleg|upperleg/.test(n)) rig.legs.push({ ...entry, part: 'knee', side });
-    if (/spine|chest|torso/.test(n)) rig.spine.push(entry);
-    if (/head|neck/.test(n) && !rig.head) rig.head = entry;
-  });
-  window.__kareemRig = rig;
-  window.__heroBoneCount = rig.bones.length;
   const clips = gltf.animations || [];
-  window.__charLoaded = clips.length;
+  for (const clip of clips) {
+    const action=mixer.clipAction(clip);
+    const n=clip.name.toLowerCase();
+    if (/idle|stand|breath/.test(n)) acts.Idle=action;
+    if (/walk/.test(n)) acts.Walk=action;
+    if (/run|sprint/.test(n)) acts.Run=action;
+    if (/jump/.test(n)) acts.Jump=action;
+  }
+  if(!acts.Idle && clips[0]) acts.Idle=mixer.clipAction(clips[0]);
+  window.__kareemRig=null;
+  window.__heroBoneCount=0;
+  window.__charLoaded=clips.length;
   window.__heroLoaded = true;
   window.__heroSource = sourceName;
   window.__charLoaded = clips.length;
@@ -821,9 +816,9 @@ function frame(now) {
       const moveDist=speed*dt,steps=Math.max(1,Math.ceil(moveDist/.16));for(let si=0;si<steps;si++){const p={x:player.position.x+dx*moveDist/steps,z:player.position.z+dz*moveDist/steps};resolve(p);player.position.x=p.x;player.position.z=p.z;}
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
       stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
-      /* Character gait is driven by the imported skeleton below. */
+      playAct(run ? 'Run' : 'Walk', .18);
       if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4); if (acts.Running_A) acts.Running_A.timeScale = Math.max(.8, speed / 5.0);
-    } else if (!actionBusy) { /* Relaxed procedural idle pose below. */ }
+    } else if (!actionBusy) playAct('Idle', .25);
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z;
       // One continuous stair volume from the lower landing (SZB) to the upper landing (SZ0).
@@ -838,7 +833,7 @@ function frame(now) {
         if (wasSt) { level = pz < SZ0 ? 1 : 0; wasSt = false; }
         player.position.y += (level * FH - player.position.y) * Math.min(1, dt * 15);
       } }
-    if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; noiseBurst(.08, 300, 1, .1); } /* Jump pose is layered into the full-body procedural rig. */ }
+    if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; noiseBurst(.08, 300, 1, .1); } playAct('Jump', .08); }
     player.position.y += jy; lastJy = jy;
     enemyTick(dt);
     const CXMIN = S.ch === 3 ? 144 : -100, CXMAX = S.ch === 3 ? 214 : 100; player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
@@ -853,31 +848,8 @@ function frame(now) {
   // camera: smoothed angles, wall-aware distance
   const k = 1 - Math.pow(.0008, dt); yaw += (look.yaw - yaw) * k; pitch += (look.pitch - pitch) * k;
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
-  // Procedural full-body locomotion: relaxed open arms at rest, opposing arm/leg swing,
-  // soft elbow bend, breathing, torso counter-rotation and subtle head look.
+  if (mixer) mixer.update(dt);
   for (const mx of extraMixers) mx.update(dt);
-  if (window.__kareemRig) {
-    const rig=window.__kareemRig, gait=Math.min(1,(window.__kareemWalkSpeed||0)/2.4);
-    if(heroVisualRoot){heroVisualRoot.rotation.x=proneBlend*1.25;heroVisualRoot.position.y=-proneBlend*.02;}
-    proneBlend += ((isProne?1:0)-proneBlend)*Math.min(1,dt*7);
-    const jumpBlend=Math.min(1,Math.abs(jy)*.22);
-    const phase=t*(gait>0.05?8.8:1.35), swing=Math.sin(phase)*.48*gait;
-    const q=(x,y,z)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ'));
-    for (const o of rig.bones) o.bone.quaternion.copy(o.rest);
-    rig.arms.forEach(o=>{
-      const sign=o.side;
-      if(o.part==='upper') o.bone.quaternion.copy(o.rest).multiply(q(swing*sign + proneBlend*.22 + jumpBlend*.18,0,sign*(1.08*(1-proneBlend)+.22*proneBlend) + Math.sin(phase)*.08*gait));
-      else o.bone.quaternion.copy(o.rest).multiply(q(-.16-.18*gait + Math.max(0,Math.sin(phase+sign))*.14*gait + proneBlend*.62,0,sign*.06));
-    });
-    rig.legs.forEach(o=>{
-      const step=Math.sin(phase+(o.side<0?0:Math.PI));
-      if(o.part==='thigh') o.bone.quaternion.copy(o.rest).multiply(q(step*.58*gait + proneBlend*1.12 - jumpBlend*.34,0,0));
-      else o.bone.quaternion.copy(o.rest).multiply(q(Math.max(0,-step)*.72*gait - proneBlend*.75,0,0));
-    });
-    rig.spine.forEach((o,i)=>o.bone.quaternion.copy(o.rest).multiply(q(Math.sin(t*1.7)*.012 + swing*.06,0,Math.sin(phase)*.025*gait)));
-    if(rig.head) rig.head.bone.quaternion.copy(rig.head.rest).multiply(q(Math.sin(t*1.6)*.012 + proneBlend*.12,Math.sin(t*.55)*.035,0));
-    if(window.__kareemHair) window.__kareemHair.locks.forEach(o=>{o.mesh.rotation.x=o.base.x+Math.sin(t*8+o.phase)*.035*(gait+.3);o.mesh.rotation.z=o.base.z+Math.cos(t*6+o.phase)*.025*(gait+.3);});
-  }
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
   shadowTick(dt); catTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
