@@ -435,13 +435,35 @@ function configureHero(gltf, sourceName) {
     }
   });
   attachWhip();
-  // Field gear: canvas pack, crossed shoulder straps, belt and utility pouches.
-  const gear=new THREE.Group(),canvasMat=new THREE.MeshStandardMaterial({color:0x766044,roughness:.94}),darkMat=new THREE.MeshStandardMaterial({color:0x30271e,roughness:.98}),brassMat=new THREE.MeshStandardMaterial({color:0xb18a4b,metalness:.55,roughness:.48});
-  const belt=new THREE.Mesh(new THREE.CylinderGeometry(.205,.22,.105,16,1,true),darkMat);belt.position.y=.91;gear.add(belt);
-  const buckle=new THREE.Mesh(new THREE.BoxGeometry(.105,.09,.035),brassMat);buckle.position.set(0,.91,.215);gear.add(buckle);
-  for(const x of [-.19,.19]){const pouch=new THREE.Mesh(new THREE.BoxGeometry(.13,.19,.11),canvasMat);pouch.position.set(x,.84,.19);gear.add(pouch);const strap=new THREE.Mesh(new THREE.BoxGeometry(.075,.66,.045),canvasMat);strap.position.set(x*.62,1.25,-.015);strap.rotation.z=x<0?-.2:.2;gear.add(strap);}
-  const pack=new THREE.Mesh(new THREE.BoxGeometry(.42,.56,.2),darkMat);pack.position.set(0,1.22,-.22);gear.add(pack);
-  const packTop=new THREE.Mesh(new THREE.BoxGeometry(.36,.12,.23),canvasMat);packTop.position.set(0,1.53,-.22);gear.add(packTop);
+  // Sculpted field kit: bevelled leather pack, rolled top, curved padded straps,
+  // stitched soft pouches and metal hardware (no primitive cube props).
+  const gear=new THREE.Group();
+  const canvasMat=new THREE.MeshStandardMaterial({color:0x746044,roughness:.96});
+  const leatherMat=new THREE.MeshStandardMaterial({color:0x35251a,roughness:.82});
+  const edgeMat=new THREE.MeshStandardMaterial({color:0x9a7950,roughness:.9});
+  const brassMat=new THREE.MeshStandardMaterial({color:0xb18a4b,metalness:.62,roughness:.38});
+  const makeSoftBag=(w,h,d,mat)=>{
+    const sh=new THREE.Shape();sh.moveTo(-w*.38,-h*.5);sh.quadraticCurveTo(-w*.52,-h*.5,-w*.5,-h*.28);sh.lineTo(-w*.48,h*.25);sh.quadraticCurveTo(-w*.45,h*.5,-w*.2,h*.5);sh.lineTo(w*.2,h*.5);sh.quadraticCurveTo(w*.48,h*.5,w*.48,h*.25);sh.lineTo(w*.5,-h*.28);sh.quadraticCurveTo(w*.5,-h*.5,w*.3,-h*.5);sh.closePath();
+    const geo=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.035,bevelThickness:.035,curveSegments:8});
+    geo.translate(0,0,-d*.5);return new THREE.Mesh(geo,mat);
+  };
+  const pack=makeSoftBag(.43,.59,.23,canvasMat);pack.position.set(0,1.22,-.235);gear.add(pack);
+  const flap=makeSoftBag(.36,.19,.255,leatherMat);flap.position.set(0,1.48,-.235);gear.add(flap);
+  const roll=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.32,5,10),edgeMat);roll.rotation.z=Math.PI/2;roll.position.set(0,1.59,-.22);gear.add(roll);
+  const beltCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.22,.92,.12),new THREE.Vector3(-.18,.88,.205),new THREE.Vector3(0,.86,.23),new THREE.Vector3(.18,.88,.205),new THREE.Vector3(.22,.92,.12)]);
+  gear.add(new THREE.Mesh(new THREE.TubeGeometry(beltCurve,24,.035,8,false),leatherMat));
+  const buckle=new THREE.Mesh(new THREE.TorusGeometry(.052,.009,6,16),brassMat);buckle.position.set(0,.88,.24);gear.add(buckle);
+  for(const x of [-.205,.205]){
+    const pouch=makeSoftBag(.145,.19,.12,leatherMat);pouch.position.set(x,.83,.19);gear.add(pouch);
+    const lid=makeSoftBag(.15,.065,.135,edgeMat);lid.position.set(x,.91,.19);gear.add(lid);
+    const button=new THREE.Mesh(new THREE.SphereGeometry(.014,8,6),brassMat);button.position.set(x,.895,.265);gear.add(button);
+  }
+  // Rounded shoulder straps follow the torso instead of floating rectangular bars.
+  for(const side of [-1,1]){
+    const pts=[new THREE.Vector3(side*.19,1.48,-.13),new THREE.Vector3(side*.16,1.36,.12),new THREE.Vector3(side*.13,1.16,.19),new THREE.Vector3(side*.18,.98,.16)];
+    gear.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),20,.027,8,false),leatherMat));
+    const stitch=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>p.clone().add(new THREE.Vector3(0,0,.012)))),20,.004,5,false),edgeMat);gear.add(stitch);
+  }
   gear.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});visualRoot.add(gear);
   // Short layered hair locks attached to the head joint, with spring-like sway.
   let hairAnchor=null;m.traverse(o=>{if(!hairAnchor&&o.isBone&&/head/i.test(o.name||''))hairAnchor=o;});
@@ -1231,15 +1253,38 @@ function die() {
   }, 1300);
 }
 function equip(k) {
-  S.weapon = k; if (weaponMesh && weaponMesh.parent) weaponMesh.parent.remove(weaponMesh);
-  const g = new THREE.Group(), met = new THREE.MeshStandardMaterial({ color: k === 'khopesh' ? 0xd9b04a : k === 'sword' ? 0xb08a50 : k === 'axe' ? 0x8a8f96 : 0x6a5a4a, metalness: .85, roughness: .35 }), wd = new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: .8 });
-  if (k === 'dagger') { const b = new THREE.Mesh(new THREE.BoxGeometry(.03, .3, .008), met); b.position.y = .2; const hd = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .1, 6), wd); hd.position.y = .02; g.add(b, hd); }
-  else if (k === 'sword') { const b = new THREE.Mesh(new THREE.BoxGeometry(.05, .62, .012), met); b.position.y = .4; const cg = new THREE.Mesh(new THREE.BoxGeometry(.2, .03, .03), met); cg.position.y = .1; const hd = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .14, 6), wd); hd.position.y = .02; g.add(b, cg, hd); }
-  else if (k === 'axe') { const hd = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .7, 6), wd); hd.position.y = .3; const bl = new THREE.Mesh(new THREE.BoxGeometry(.2, .18, .02), met); bl.position.set(.1, .55, 0); g.add(hd, bl); }
-  else { const arc = new THREE.Mesh(new THREE.TorusGeometry(.3, .028, 6, 14, Math.PI * .85), met); arc.position.set(-.2, .35, 0); arc.rotation.z = -Math.PI * .35; const hd = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .16, 6), wd); hd.position.y = .03; g.add(arc, hd); }
-  g.traverse(o => { if (o.isMesh) o.castShadow = false; });
-  weaponMesh = g; if (handBone) { handBone.add(g); } else player.add(g);
-  hudRPG();
+  S.weapon=k;if(weaponMesh&&weaponMesh.parent)weaponMesh.parent.remove(weaponMesh);
+  const g=new THREE.Group();
+  const steel=new THREE.MeshStandardMaterial({color:k==='khopesh'?0xc6a45c:k==='axe'?0x9aa4a8:0xb9c0c2,metalness:.88,roughness:.24});
+  const darkSteel=new THREE.MeshStandardMaterial({color:0x4c514f,metalness:.82,roughness:.3});
+  const grip=new THREE.MeshStandardMaterial({color:0x49301e,roughness:.9});
+  const gold=new THREE.MeshStandardMaterial({color:0xa77b38,metalness:.78,roughness:.25});
+  const makeBlade=(points,mat,thick)=>{
+    const sh=new THREE.Shape();sh.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)sh.lineTo(points[i][0],points[i][1]);sh.closePath();
+    const geo=new THREE.ExtrudeGeometry(sh,{depth:thick,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.012,bevelThickness:.009});geo.translate(0,0,-thick/2);return new THREE.Mesh(geo,mat);
+  };
+  const shaft=(len,rad,mat)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rad*.82,rad,len,12),mat);m.position.y=len*.5;return m;};
+  if(k==='dagger'||k==='sword'){
+    const len=k==='dagger'?.34:.66,wide=k==='dagger'?.055:.085;
+    const blade=makeBlade([[-wide*.5,0],[-wide*.42,len*.66],[-wide*.18,len*.9],[0,len],[wide*.28,len*.88],[wide*.5,0]],steel,.018);blade.position.y=.12;g.add(blade);
+    const fuller=makeBlade([[-.006,.15],[0,len*.78],[.006,.15]],darkSteel,.004);fuller.position.set(0,.12,.012);g.add(fuller);
+    const guard=new THREE.Mesh(new THREE.CapsuleGeometry(.018,k==='dagger'?.09:.16,4,8),gold);guard.rotation.z=Math.PI/2;guard.position.y=.105;g.add(guard);
+    const h=shaft(k==='dagger'?.13:.18,.019,grip);h.position.y=-.035;g.add(h);
+    const pom=new THREE.Mesh(new THREE.SphereGeometry(.026,10,8),gold);pom.position.y=-.13;g.add(pom);
+    for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(.02,.004,5,10),gold);ring.position.y=-.015-i*.035;g.add(ring);}
+  } else if(k==='axe'){
+    const haft=shaft(.72,.022,grip);haft.position.y=.03;g.add(haft);
+    const head=makeBlade([[0,.42],[.11,.54],[.24,.51],[.31,.37],[.29,.13],[.20,.04],[.08,.12],[0,.2]],steel,.045);head.position.set(.015,0,0);g.add(head);
+    const socket=new THREE.Mesh(new THREE.CylinderGeometry(.045,.035,.12,12),gold);socket.position.set(0,.48,0);g.add(socket);
+    const wrap=new THREE.Mesh(new THREE.TorusGeometry(.025,.006,5,12),grip);wrap.position.y=.2;g.add(wrap);
+  } else {
+    const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(.0,.12,0),new THREE.Vector3(-.12,.3,0),new THREE.Vector3(-.27,.43,0),new THREE.Vector3(-.32,.62,0),new THREE.Vector3(-.22,.79,0)]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve,32,.024,10,false),steel));
+    const gripMesh=shaft(.18,.019,grip);gripMesh.position.y=-.03;g.add(gripMesh);
+    const guard=new THREE.Mesh(new THREE.TorusGeometry(.045,.009,6,14),gold);guard.position.y=.12;g.add(guard);
+  }
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});weaponMesh=g;
+  if(handBone)handBone.add(g);else player.add(g);hudRPG();
 }
 function attack() {
   if (!started || uiOpen || atkCD > 0) return; initAudio(); atkCD = .5;
