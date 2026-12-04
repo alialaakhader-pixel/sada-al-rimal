@@ -168,17 +168,23 @@ export function createKareemFieldGear(THREE) {
   add(new THREE.BoxGeometry(.2,.18,.12), leather, [.28,.82,.2], null, [0,-.12,-.1]);
   add(new THREE.BoxGeometry(.22,.035,.13), brass, [.28,.91,.2]);
   add(new THREE.SphereGeometry(.035,8,6), brass, [.28,.82,.27]);
-  // Matte-black field uniform, tactical leg guards and Anubis half-mask.
+  // Matte-black field uniform, fitted harness and weathered expedition armor.
   const black = new THREE.MeshStandardMaterial({color:0x101316,roughness:.82,metalness:.12});
   const blackEdge = new THREE.MeshStandardMaterial({color:0x252a2d,roughness:.7,metalness:.22});
   const darkGold = new THREE.MeshStandardMaterial({color:0x98713a,roughness:.38,metalness:.78});
   const turquoise = new THREE.MeshStandardMaterial({color:0x1b9b98,roughness:.24,metalness:.35,emissive:0x075b58,emissiveIntensity:.35});
-  add(new THREE.BoxGeometry(.66,.5,.29), black, [0,1.27,.025]);
-  add(new THREE.BoxGeometry(.56,.075,.31), blackEdge, [0,1.48,.035]);
-  add(new THREE.BoxGeometry(.15,.19,.31), blackEdge, [-.37,1.48,0], null, [0,0,-.18]);
-  add(new THREE.BoxGeometry(.15,.19,.31), blackEdge, [.37,1.48,0], null, [0,0,.18]);
-  add(new THREE.BoxGeometry(.18,.12,.025), darkGold, [0,1.27,.18]);
-  add(new THREE.OctahedronGeometry(.055,0), turquoise, [0,1.27,.205]);
+  // Sculpted-looking chest rig with layered plates, stitched webbing and brass fasteners.
+  add(new THREE.BoxGeometry(.49,.43,.105), black, [0,1.27,.17]);
+  add(new THREE.BoxGeometry(.38,.24,.035), blackEdge, [0,1.29,.235]);
+  add(new THREE.BoxGeometry(.09,.27,.045), leatherLight, [-.22,1.28,.235], null, [0,0,-.08]);
+  add(new THREE.BoxGeometry(.09,.27,.045), leatherLight, [.22,1.28,.235], null, [0,0,.08]);
+  for(const side of [-1,1]){
+    add(new THREE.BoxGeometry(.13,.16,.055), leather, [side*.13,1.08,.245]);
+    add(new THREE.BoxGeometry(.035,.32,.035), darkGold, [side*.245,1.31,.23], null, [0,0,side*.12]);
+    add(new THREE.SphereGeometry(.025,8,6), brass, [side*.17,1.44,.26]);
+  }
+  add(new THREE.BoxGeometry(.18,.105,.045), darkGold, [0,1.27,.265]);
+  add(new THREE.OctahedronGeometry(.045,1), turquoise, [0,1.27,.3]);
   add(new THREE.BoxGeometry(.66,.11,.34), leather, [0,.91,.015]);
   add(new THREE.BoxGeometry(.16,.16,.12), darkGold, [0,.91,.2]);
   for(const side of [-1,1]){
@@ -189,17 +195,19 @@ export function createKareemFieldGear(THREE) {
     add(new THREE.TorusGeometry(.125,.022,5,12), darkGold, [side*.19,.27,.01]);
     add(new THREE.BoxGeometry(.13,.24,.12), blackEdge, [side*.43,1.39,.015], null, [0,0,side*.1]);
   }
-  // Black jackal half-mask with turquoise eye inlays and gold brow.
-  add(new THREE.SphereGeometry(.145,12,9), black, [0,1.72,.205], [1,.62,.42]);
-  add(new THREE.BoxGeometry(.19,.045,.045), darkGold, [0,1.77,.25]);
-  add(new THREE.ConeGeometry(.045,.13,7), blackEdge, [0,1.68,.28], [1,1,.7], [Math.PI/2,0,0]);
-  for(const side of [-1,1]){
-    add(new THREE.SphereGeometry(.025,8,6), turquoise, [side*.073,1.735,.275]);
-    add(new THREE.ConeGeometry(.055,.22,6), black, [side*.16,1.86,-.005], [1,1,.6], [0,0,side*.12]);
-    add(new THREE.TorusGeometry(.075,.018,5,12), darkGold, [side*.47,1.42,.015], [1,.8,1]);
-  }
-  // Rolled scarf and brass clasp at the neck.
-  add(new THREE.TorusGeometry(.2,.07,6,16), cloth, [0,1.55,.015], [1,.72,1], [Math.PI/2,0,0]);
+  // Half-Anubis visor leaves most of Kareem's human face visible.
+  const mask = new THREE.Group(); mask.position.set(-.055,1.72,.205); gear.add(mask);
+  add(mask,new THREE.SphereGeometry(.105,14,10),black,[0,0,0],[.72,.58,.3]);
+  add(mask,new THREE.BoxGeometry(.13,.035,.035),darkGold,[.015,.055,.035],null,[0,0,-.08]);
+  add(mask,new THREE.ConeGeometry(.035,.11,8),blackEdge,[.02,-.09,.045],[1,1,.75],[Math.PI/2,0,0]);
+  add(mask,new THREE.SphereGeometry(.022,10,8),turquoise,[.035,.015,.065]);
+  // Slim jackal ear silhouette and leather retaining strap.
+  add(gear,new THREE.ConeGeometry(.045,.2,7),black,[.16,1.88,-.005],[1,1,.58],[0,0,-.16]);
+  add(gear,new THREE.BoxGeometry(.29,.025,.025),leatherLight,[.02,1.69,-.02],null,[0,0,.04]);
+  for(const side of [-1,1]) add(gear,new THREE.TorusGeometry(.075,.018,6,14),darkGold,[side*.47,1.42,.015],[1,.8,1]);
+  // Layered neck scarf with visible folded edges.
+  add(new THREE.TorusGeometry(.2,.065,8,20), cloth, [0,1.55,.015], [1,.72,1], [Math.PI/2,0,0]);
+  add(new THREE.TorusGeometry(.18,.018,6,18), leatherLight, [0,1.52,.03], [1,.72,1], [Math.PI/2,0,0]);
   add(new THREE.OctahedronGeometry(.055,0), brass, [0,1.48,.22]);
   // Desert field kit: rolled bedroll, water flask, map case and head wrap.
   add(new THREE.CylinderGeometry(.095,.095,.62,10), leatherLight, [0,1.34,-.34], null, [Math.PI/2,0,0]);
