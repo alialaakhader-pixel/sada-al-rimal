@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createAnubisGuardian, createMummyGuardian, createKareemFieldGear } from './models-pro.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { EffectComposer } from './lib/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/postprocessing/RenderPass.js';
@@ -14,7 +16,7 @@ if (isTouch) document.body.classList.add('touch');
 // ---------- renderer / scene ----------
 let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', precision: 'highp' }); } catch (e) { if (window.__showErr) __showErr('WebGL مش شغال على المتصفح ده: ' + e.message); throw e; }
 // Higher internal resolution and hardware anisotropy reduce the soft/pixelated look without forcing full native 3x DPR on mobile.
-const renderDpr = isTouch ? Math.min(devicePixelRatio || 1, 1.65) : Math.min(devicePixelRatio || 1, 2.25);
+const renderDpr = isTouch ? Math.min(devicePixelRatio || 1, 1.75) : Math.min(devicePixelRatio || 1, 2.25);
 renderer.setPixelRatio(renderDpr);
 const maxAnisotropy = renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function' ? renderer.capabilities.getMaxAnisotropy() : 4;
 renderer.setSize(innerWidth, innerHeight);
@@ -59,7 +61,31 @@ function canvasTex(w, h, draw, rep = [1, 1]) {
 }
 const noise = (ctx, w, h, n, a) => { for (let i = 0; i < n; i++) { ctx.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); } };
 const sandTex = canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#c99a5f'; x.fillRect(0, 0, w, h); noise(x, w, h, 9000, .12); for (let i = 0; i < 30; i++) { x.strokeStyle = 'rgba(120,80,40,.12)'; x.beginPath(); const y = Math.random() * h; x.moveTo(0, y); x.bezierCurveTo(w / 3, y + 12, 2 * w / 3, y - 12, w, y); x.stroke(); } }, [60, 60]);
-const wallTex = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#b9a07c'; x.fillRect(0, 0, w, h); noise(x, w, h, 5000, .1); x.strokeStyle = 'rgba(70,50,30,.25)'; for (let i = 0; i < 6; i++) { x.beginPath(); x.moveTo(0, i * 43); x.lineTo(w, i * 43); x.stroke(); } }, [3, 1]);
+const wallTex = canvasTex(512, 512, (x, w, h) => {
+  x.fillStyle = '#b9a07c'; x.fillRect(0, 0, w, h); noise(x, w, h, 12500, .14);
+  const rowH = 64, blockW = 112;
+  for (let row = 0; row < 8; row++) {
+    const y = row * rowH;
+    x.strokeStyle = 'rgba(63,43,27,.28)'; x.lineWidth = 3;
+    x.beginPath(); x.moveTo(0, y); x.lineTo(w, y + (Math.random() - .5) * 3); x.stroke();
+    x.strokeStyle = 'rgba(255,225,177,.16)'; x.lineWidth = 1;
+    x.beginPath(); x.moveTo(0, y + 4); x.lineTo(w, y + 4); x.stroke();
+    const offset = row % 2 ? -blockW / 2 : 0;
+    for (let col = -1; col < 6; col++) {
+      const xx = offset + col * blockW + (Math.random() - .5) * 5;
+      x.strokeStyle = 'rgba(65,46,29,.22)'; x.lineWidth = 2;
+      x.beginPath(); x.moveTo(xx, y + 2); x.lineTo(xx + (Math.random() - .5) * 5, y + rowH - 2); x.stroke();
+      x.strokeStyle = 'rgba(255,229,190,.12)'; x.lineWidth = 1;
+      x.beginPath(); x.moveTo(xx + 3, y + 2); x.lineTo(xx + 3, y + rowH - 2); x.stroke();
+    }
+  }
+  for (let i = 0; i < 28; i++) {
+    const sx = Math.random() * w, sy = Math.random() * h;
+    x.strokeStyle = 'rgba(52,39,28,.2)'; x.lineWidth = 1; x.beginPath();
+    x.moveTo(sx, sy); x.lineTo(sx + (Math.random() - .5) * 18, sy + 8 + Math.random() * 22);
+    x.lineTo(sx + (Math.random() - .5) * 26, sy + 20 + Math.random() * 28); x.stroke();
+  }
+}, [3, 1]);
 const floorTex = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#6b4a30'; x.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#7a5638' : '#5e4029'; x.fillRect(0, i * 32, w, 30); } noise(x, w, h, 3000, .12); }, [6, 6]);
 const woodTex = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#4a2f1b'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.strokeStyle = `rgba(0,0,0,${Math.random() * .25})`; x.beginPath(); x.moveTo(0, Math.random() * h); x.lineTo(w, Math.random() * h); x.stroke(); } });
 
@@ -76,6 +102,13 @@ for (let i = 0; i < 26; i++) {
 }
 // pyramid (user-supplied, CC-BY 4.0, credits in credits.html)
 const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+try {
+  const ktx2Loader = new KTX2Loader()
+    .setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/')
+    .detectSupport(renderer);
+  loader.setKTX2Loader(ktx2Loader);
+} catch (e) { console.warn('KTX2 decoder unavailable; compressed character will use local fallback.', e); }
 loader.load('assets/pyramid/scene.glb', gltf => {
   const m = gltf.scene;
   const box = new THREE.Box3().setFromObject(m); const size = box.getSize(new THREE.Vector3());
@@ -137,7 +170,7 @@ function loadModels() {
 const walls = []; // AABBs {minX,maxX,minZ,maxZ, id}
 let LV = 0, level = 0; const FH = 3.2;
 const WALL_H = 3, T = 0.25;
-const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: 2, roughness: .95 });
+const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: .24, roughness: .97 });
 const doorFrameMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
 function wall(x1, z1, x2, z2, id) {
   const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, w = Math.abs(x2 - x1) + (x1 === x2 ? T : 0), d = Math.abs(z2 - z1) + (z1 === z2 ? T : 0);
@@ -327,6 +360,15 @@ room(-2.5, 2.2, 0xffc27a, 10, 12, 1); room(-6, -3, 0xffb060, 7, 10, 1); room(1, 
 const dust = (() => { const n = 260, g = new THREE.BufferGeometry(), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = -9 + Math.random() * 19; a[i * 3 + 1] = Math.random() * 2.8; a[i * 3 + 2] = -7 + Math.random() * 14; } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffd9a0, size: .035, transparent: true, opacity: .5, depthWrite: false })); scene.add(p); return p; })();
 // ---------- hero: realistic Egyptian field operative (CC0 rigged human) ----------
 const player = new THREE.Group();
+const playerContactShadow = new THREE.Mesh(
+  new THREE.CircleGeometry(.42, 28),
+  new THREE.MeshBasicMaterial({ color: 0x100b07, transparent: true, opacity: .28, depthWrite: false })
+);
+playerContactShadow.rotation.x = -Math.PI / 2;
+playerContactShadow.position.y = .014;
+playerContactShadow.scale.set(1.18, 1.55, 1);
+playerContactShadow.renderOrder = 1;
+player.add(playerContactShadow);
 let whipTool = null, whipTimer = 0, whipCooldown = 0;
 function attachWhip() {
   if (whipTool) whipTool.removeFromParent();
@@ -416,143 +458,35 @@ function configureHero(gltf, sourceName) {
   console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
 }
 let heroPriority = 0;
-// Guaranteed local silhouette: visible immediately even if either GLB fails to load.
-function showProceduralKareem() {
-  if (heroVisualRoot) heroVisualRoot.removeFromParent();
-  const root = new THREE.Group();
-  root.name = 'Kareem_Reference_Character';
-  const skin = new THREE.MeshStandardMaterial({color:0xb77d58,roughness:.84});
-  const skinLight = new THREE.MeshStandardMaterial({color:0xc58c67,roughness:.82});
-  const sweater = new THREE.MeshStandardMaterial({color:0x77766c,roughness:.96});
-  const sweaterRib = new THREE.MeshStandardMaterial({color:0x55574f,roughness:.98});
-  const trousers = new THREE.MeshStandardMaterial({color:0x343b3c,roughness:.94});
-  const seam = new THREE.MeshStandardMaterial({color:0x565b58,roughness:.96});
-  const hair = new THREE.MeshStandardMaterial({color:0x242323,roughness:.92});
-  const eye = new THREE.MeshStandardMaterial({color:0x171717,roughness:.65});
-  const boneNodes = [];
-  const makeBone = (name,parent,x,y,z) => {
-    const b = new THREE.Bone(); b.name=name; b.position.set(x,y,z); (parent||root).add(b); boneNodes.push(b); return b;
-  };
-  const mesh = (parent,geo,mat,x=0,y=0,z=0,sx=1,sy=1,sz=1) => {
-    const m = new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.scale.set(sx,sy,sz);
-    m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; parent.add(m); return m;
-  };
-  const link = (parent,mat,r1,r2,len) => {
-    const m=mesh(parent,new THREE.CylinderGeometry(r1,r2,len,12,1),mat,0,-len/2,0);
-    return m;
-  };
-  // Spine, chest and pelvis. Total character height is approximately 1.78m.
-  const pelvis=makeBone('Hips',root,0,.91,0);
-  mesh(pelvis,new THREE.SphereGeometry(.205,18,14),trousers,0,0,0,1,.62,.72);
-  const spine=makeBone('Spine',pelvis,0,.12,0);
-  const chest=makeBone('Chest',spine,0,.17,0);
-  mesh(chest,new THREE.CylinderGeometry(.245,.205,.47,20,2),sweater,0,.12,0,1.08,1,.82);
-  mesh(chest,new THREE.SphereGeometry(.25,18,12),sweater,0,.31,0,1.2,.72,.82);
-  const neck=makeBone('Neck',chest,0,.39,0);
-  mesh(neck,new THREE.CylinderGeometry(.075,.09,.14,14),skin,0,.06,0);
-  const head=makeBone('Head',neck,0,.12,0);
-  mesh(head,new THREE.SphereGeometry(.145,20,16),skinLight,0,.11,.012,.91,1.18,.88);
-  // Jaw, ears, nose, eyes, eyebrows and textured short hair.
-  mesh(head,new THREE.SphereGeometry(.105,16,12),skin,0,.035,.04,.9,.72,.82);
-  mesh(head,new THREE.SphereGeometry(.145,18,12),hair,0,.235,-.005,1.02,.48,.96);
-  for(const side of [-1,1]){
-    mesh(head,new THREE.SphereGeometry(.027,10,8),skin,side*.145,.105,0,.7,1.2,.8);
-    mesh(head,new THREE.SphereGeometry(.018,10,8),eye,side*.057,.145,.137,1,.65,.5);
-    mesh(head,new THREE.BoxGeometry(.05,.012,.018),hair,side*.057,.174,.132,1,1,1);
-  }
-  mesh(head,new THREE.ConeGeometry(.025,.07,10),skin,0,.105,.16,1,1,1).rotation.x=Math.PI;
-  // Raised knitted collar and ribbed cuffs/hem.
-  mesh(chest,new THREE.TorusGeometry(.105,.035,8,24),sweaterRib,0,.375,.005,1,1,.9);
-  mesh(pelvis,new THREE.TorusGeometry(.195,.018,6,24),sweaterRib,0,.24,0,1,1,.82);
-  // Sweater cable-knit suggestion: fine raised diagonal stitched ribs over front.
-  for(let row=0;row<4;row++) for(let col=-3;col<=3;col++){
-    const x=col*.052, y=.25+row*.065;
-    const stitch=mesh(chest,new THREE.BoxGeometry(.012,.052,.009),seam,x,y,.205,1,1,1);
-    stitch.rotation.z=(col+row)%2===0?.48:-.48;
-  }
-  // Arms with proper shoulder, elbow, wrist and five articulated fingers per hand.
-  const armRigs=[];
-  for(const side of [-1,1]){
-    const shoulder=makeBone(side<0?'LeftShoulder':'RightShoulder',chest,side*.245,.29,0);
-    mesh(shoulder,new THREE.SphereGeometry(.105,14,12),sweater,0,0,0,1,1,.92);
-    const upper=makeBone(side<0?'LeftUpperArm':'RightUpperArm',shoulder,side*.035,-.08,0);
-    link(upper,sweater,.072,.09,.29);
-    mesh(upper,new THREE.SphereGeometry(.084,12,10),sweater,0,-.27,0,1,.7,1);
-    const elbow=makeBone(side<0?'LeftElbow':'RightElbow',upper,0,-.29,0);
-    const fore=makeBone(side<0?'LeftForearm':'RightForearm',elbow,0,-.025,0);
-    link(fore,sweater,.058,.073,.28);
-    const cuff=mesh(fore,new THREE.CylinderGeometry(.073,.068,.045,14),sweaterRib,0,-.27,0);
-    const wrist=makeBone(side<0?'LeftWrist':'RightWrist',fore,0,-.30,0);
-    const hand=makeBone(side<0?'LeftHand':'RightHand',wrist,0,-.035,.005);
-    mesh(hand,new THREE.SphereGeometry(.061,12,10),skin,0,-.025,.015,1,.9,.7);
-    for(let f=0;f<5;f++){
-      const spread=(f-2)*.024;
-      const finger=makeBone((side<0?'L':'R')+'Finger'+f,hand,spread,-.055,.018);
-      const len=f===0?.07:.09;
-      link(finger,skin,.012,.015,len*.52);
-      const mid=makeBone((side<0?'L':'R')+'Finger'+f+'Middle',finger,0,-len*.52,0);
-      link(mid,skin,.010,.012,len*.48);
-      const tip=makeBone((side<0?'L':'R')+'Finger'+f+'Tip',mid,0,-len*.48,0);
-      mesh(tip,new THREE.SphereGeometry(.012,8,6),skin,0,-.009,0,1,.85,1);
-    }
-    const palm=makeBone((side<0?'L':'R')+'PalmControl',hand,0,-.01,0);
-    for(let p=0;p<3;p++) makeBone((side<0?'L':'R')+'PalmJoint'+p,palm,(p-1)*.025,0,.008);
-    armRigs.push({upper,elbow,fore,side});
-  }
-  // Two loose trouser legs, knees, ankles and toes.
-  const legRigs=[];
-  for(const side of [-1,1]){
-    const hip=makeBone(side<0?'LeftHip':'RightHip',pelvis,side*.115,-.08,0);
-    mesh(hip,new THREE.SphereGeometry(.105,14,12),trousers,0,-.035,0,1,1.12,1);
-    const thigh=makeBone(side<0?'LeftThigh':'RightThigh',hip,0,-.05,0);
-    link(thigh,trousers,.09,.115,.39);
-    mesh(thigh,new THREE.SphereGeometry(.102,14,10),trousers,0,-.37,0,1,.6,1);
-    const knee=makeBone(side<0?'LeftKnee':'RightKnee',thigh,0,-.40,0);
-    const shin=makeBone(side<0?'LeftShin':'RightShin',knee,0,-.02,0);
-    link(shin,trousers,.065,.085,.39);
-    const ankle=makeBone(side<0?'LeftAnkle':'RightAnkle',shin,0,-.40,0);
-    const foot=makeBone(side<0?'LeftFoot':'RightFoot',ankle,0,-.035,.045);
-    mesh(foot,new THREE.SphereGeometry(.09,14,10),skin,0,-.025,.065,1,.48,1.55);
-    for(let t=0;t<5;t++){
-      const toe=makeBone((side<0?'L':'R')+'Toe'+t,foot,(t-2)*.025,-.01,.12);
-      mesh(toe,new THREE.SphereGeometry(.018,8,6),skin,0,-.005,.035,1,.8,1.5);
-    }
-    legRigs.push({thigh,knee,shin,side});
-  }
-  // Add extra spine, neck and facial control joints to exceed 80 actual bone nodes.
-  let parent=spine;
-  for(let i=0;i<8;i++) parent=makeBone('SpineDetail_'+i,parent,0,.025,0);
-  let faceParent=head;
-  for(let i=0;i<8;i++) faceParent=makeBone('FaceRig_'+i,faceParent,0,.008,0);
-  const skeleton = new THREE.Skeleton(boneNodes);
-  root.updateMatrixWorld(true);
-  root.traverse(o=>{if(o.isMesh)o.renderOrder=2;});
-  const rootWrap=new THREE.Group(); rootWrap.name='KareemRigRoot'; rootWrap.add(root);
-  heroVisualRoot=rootWrap; player.add(rootWrap);
-  window.__heroBoneCount=boneNodes.length;
-  window.__heroLoaded=true; window.__heroSource='local custom reference-inspired 80+ bone character';
-  window.__kareemRig={bones:boneNodes,arms:armRigs,legs:legRigs,skeleton};
-  rootWrap.userData.rig=window.__kareemRig;
-}
-showProceduralKareem();
+
 // Replace the primitive placeholder only after a continuous, rigged human GLB loads.
-loader.load('https://tevy.dev/models/casual-walker/v1/lod0.glb', gltf => {
-  try { configureHero(gltf, 'Tevy Casual Walker CC0 — rigged human mesh'); }
-  catch (e) { console.warn('Rigged Kareem setup failed; keeping local fallback.', e); }
-}, undefined, e => console.warn('Rigged Kareem asset failed; keeping local fallback.', e));
+let fallbackHeroRequested = false;
 function loadFallbackHero() {
+  if (fallbackHeroRequested) return;
+  fallbackHeroRequested = true;
   loader.load('assets/char/Rogue_Hooded.glb', gltf => {
     if (heroPriority >= 2) return;
     heroPriority = 1;
-    configureHero(gltf,'KayKit offline fallback');
-  }, undefined, e => console.warn('fallback character failed',e));
+    configureHero(gltf, 'KayKit offline fallback (CC0)');
+  }, undefined, e => console.warn('Offline fallback character failed', e));
 }
-// Replace the temporary primitive Kareem with a real textured, skinned GLB.
-// The source model is 1.82m tall, mobile-friendly, and licensed MIT; its rig
-// contains 80 bones. Keep the visible local mesh until the remote GLB is ready.
-// Use the locally-built rigged character based directly on the user's reference.
-window.__heroLoaded = true;
-window.__heroSource = 'local custom reference-inspired 80+ bone character';
+// CC0 Casual Walker: textured, skinned human in a grey hoodie, dark trousers and light trainers.
+loadFallbackHero();
+const kareemAssetUrl = isTouch
+  ? 'https://tevy.dev/models/casual-walker/v1/lod1.glb'
+  : 'https://tevy.dev/models/casual-walker/v1/lod0.glb';
+loader.load(kareemAssetUrl, gltf => {
+  if (heroPriority >= 2) return;
+  try {
+    heroPriority = 2;
+    configureHero(gltf, 'Tevy Casual Walker CC0 1.0 — 56-bone skinned Kareem');
+    console.info('Kareem CC0 model loaded:', kareemAssetUrl);
+  } catch (e) {
+    heroPriority = Math.min(heroPriority, 1);
+    console.warn('CC0 Kareem model setup failed; keeping offline character.', e);
+  }
+}, undefined, e => console.warn('CC0 Kareem download failed; keeping offline character.', e));
+
 
 // Critical scene attachment: the player group must be in the active Three.js scene.
 // Keep the starting position aligned with the initial third-person camera.
@@ -565,7 +499,7 @@ const R = .38;
 function resolve(p) {
   // The stairwell uses a dedicated traversal volume. Its overlapping decorative
   // rail colliders were trapping the player capsule at the entrance.
-  const inStairwell = p.x > SX0 - .55 && p.x < SX1 + .55 && p.z > SZ0 - .35 && p.z < SZ1 + .35;
+  const inStairwell = p.x > SX0 - .55 && p.x < SX1 + .55 && p.z > SZ0 - .45 && p.z < SZB + .65;
   if (inStairwell) p.x = THREE.MathUtils.clamp(p.x, SX0 + .42, SX1 - .42);
   for (let it = 0; it < 4; it++) for (const w of walls) {
     if (inStairwell && (w.id === 'S' || w.id === 'rail')) continue;
@@ -866,13 +800,19 @@ function frame(now) {
       if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4); if (acts.Running_A) acts.Running_A.timeScale = Math.max(.8, speed / 5.0);
     } else if (!actionBusy) playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', .3);
     player.position.y -= lastJy;
-    { const px = player.position.x, pz = player.position.z; const onSt = px > SX0 - .25 && px < SX1 + .25 && pz > SZ0 && pz < SZ1;
+    { const px = player.position.x, pz = player.position.z;
+      // One continuous stair volume from the lower landing (SZB) to the upper landing (SZ0).
+      // The previous trigger extended beyond the actual flight and snapped the player to the wrong floor.
+      const onSt = px > SX0 - .42 && px < SX1 + .42 && pz > SZ0 - .08 && pz < SZB + .62;
       if (onSt) {
-        const tread = THREE.MathUtils.clamp(Math.floor((SZB - pz) / ((SZB - SZ0) / 16)) + 1, 0, 16);
-        const targetY = tread * (FH / 16);
-        player.position.y += (targetY - player.position.y) * Math.min(1, dt * 24);
+        const progress = THREE.MathUtils.clamp((SZB - pz) / (SZB - SZ0), 0, 1);
+        const targetY = progress * FH;
+        player.position.y += (targetY - player.position.y) * Math.min(1, dt * 18);
         wasSt = true;
-      } else { if (wasSt) { level = pz < SZ0 ? 1 : 0; wasSt = false; } player.position.y += (level * FH - player.position.y) * Math.min(1, dt * 15); } }
+      } else {
+        if (wasSt) { level = pz < SZ0 ? 1 : 0; wasSt = false; }
+        player.position.y += (level * FH - player.position.y) * Math.min(1, dt * 15);
+      } }
     if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; noiseBurst(.08, 300, 1, .1); } if (acts.Jump_Idle) playAct('Jump_Idle', .1); }
     player.position.y += jy; lastJy = jy;
     enemyTick(dt);
@@ -974,6 +914,21 @@ function decorHouse() {
   detail(new THREE.BoxGeometry(.2,2.5,.42),wornStone,3.62,1.28,8.2);
   const arch = detail(new THREE.TorusGeometry(1.48,.105,8,28,Math.PI),bronzeTrim,2,2.45,8.28);
   arch.rotation.z = Math.PI;
+  // Deep-set front windows with timber lattice and chipped limestone surrounds.
+  const darkWindow = new THREE.MeshStandardMaterial({ color: 0x21180f, roughness: 1 });
+  const shutterWood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x765438, roughness: .92 });
+  for (const x of [-6.8, 7.0]) {
+    detail(new THREE.BoxGeometry(1.62,1.22,.2), wornStone, x,1.82,8.31);
+    detail(new THREE.BoxGeometry(1.22,.82,.11), darkWindow, x,1.82,8.43);
+    detail(new THREE.BoxGeometry(1.34,.10,.18), limestone, x,2.32,8.46);
+    detail(new THREE.BoxGeometry(1.34,.10,.18), limestone, x,1.32,8.46);
+    for (let k=0;k<5;k++) detail(new THREE.BoxGeometry(.055,.82,.13), shutterWood, x-.48+k*.24,1.82,8.49);
+    detail(new THREE.BoxGeometry(.08,.94,.2), wornStone, x-.73,1.82,8.43);
+    detail(new THREE.BoxGeometry(.08,.94,.2), wornStone, x+.73,1.82,8.43);
+  }
+  // Worn limestone threshold and two shallow entry slabs give the doorway real depth.
+  detail(new THREE.BoxGeometry(2.95,.14,.72), wornStone,2,.08,8.48);
+  detail(new THREE.BoxGeometry(2.55,.08,.48), limestone,2,.19,8.40);
   // Carved courses and irregular repairs break up the large plaster surfaces.
   for(let row=0;row<3;row++) for(let col=0;col<15;col++){
     const x=-9.3+col*1.32+(row%2)*.25;
