@@ -29,10 +29,10 @@ canvas{display:block;position:fixed;inset:0}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
 #grain{position:fixed;inset:-50%;pointer-events:none;z-index:2;opacity:.07;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");animation:gr .6s steps(4) infinite}
 @keyframes gr{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
-#rot{display:none;position:fixed;inset:0;z-index:99;background:#0b0705;color:#e8b85c;align-items:center;justify-content:center;flex-direction:column;font-size:22px;text-align:center}
-#rot i{font-size:64px;display:block;margin-bottom:12px;font-style:normal;animation:rt 2s ease-in-out infinite}
+#rot{display:none;position:fixed;left:0;right:0;top:0;z-index:50;background:#000c;color:#e8b85c;align-items:center;justify-content:center;gap:10px;font-size:15px;padding:8px 12px;pointer-events:none}#rot button{pointer-events:auto;background:#c9a25a;color:#1a110b;border:0;border-radius:6px;padding:4px 10px;font-family:inherit}
+#rot i{font-size:22px;font-style:normal}
 @keyframes rt{0%,30%{transform:rotate(0)}70%,100%{transform:rotate(-90deg)}}
-@media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
+
 #obj{top:max(10px,env(safe-area-inset-top))!important;right:max(10px,env(safe-area-inset-right))!important}
 #items{left:max(10px,env(safe-area-inset-left))}
 @media (max-height:480px){#start{justify-content:flex-start;overflow:auto;padding:8px}#start h1{font-size:34px}#start p{font-size:13px;line-height:1.5;margin:4px}#start button{padding:8px 26px;font-size:18px}#obj{font-size:13px;padding:5px 9px}#sub{bottom:60px;font-size:16px}#prompt{bottom:100px;font-size:15px}#act{width:70px;height:70px;bottom:16px}#panel .box{font-size:15px;padding:12px}.keys button{padding:6px 14px}}
@@ -53,7 +53,7 @@ canvas{display:block;position:fixed;inset:0}
   <p style="font-size:14px">التحرك: W A S D أو الأسهم، الكاميرا: اسحب بالماوس، التفاعل: E<br>الجري: Shift (أو اضغط زر «جري» على الموبايل). على الموبايل: عصا التحرك + اسحب على الشاشة + زر التفاعل</p>
   <small>الأصوات مولدة بالكود (بدون ملفات خارجية)</small><small><a href="credits.html" style="pointer-events:auto">حقوق الأصول (Credits)</a></small>
 </div>
-<div id="rot"><i>📱</i>لف الموبايل بالعرض عشان تلعب</div>
+<div id="rot"><i>📱</i><span>الأفضل تلعب والموبايل بالعرض</span><button id="rotx">تمام</button></div>
 <div id="vig"></div><div id="grain"></div>
 <div id="fade"></div>
 <div id="hud">
@@ -67,6 +67,11 @@ canvas{display:block;position:fixed;inset:0}
   <div class="btn" id="run" style="right:130px;bottom:40px;width:64px;height:64px;font-size:15px">جري</div>
 </div>
 <div id="panel"><div class="box" id="pbox"></div></div>
+<script>
+(function(){var d=false;function u(){var r=document.getElementById('rot');if(!r)return;var p=innerHeight>innerWidth*1.15&&(matchMedia('(pointer:coarse)').matches||'ontouchstart' in window);r.style.display=(p&&!d)?'flex':'none'}
+addEventListener('resize',u);addEventListener('orientationchange',function(){setTimeout(u,200)});
+document.addEventListener('DOMContentLoaded',function(){document.getElementById('rotx').onclick=function(){d=true;u()};u();setTimeout(function(){d=true;u()},8000)})})();
+</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 <script type="module" src="game.js"></script>
 </body>
