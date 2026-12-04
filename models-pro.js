@@ -166,6 +166,36 @@ export function createKareemFieldGear(THREE) {
   add(new THREE.BoxGeometry(.2,.18,.12), leather, [.28,.82,.2], null, [0,-.12,-.1]);
   add(new THREE.BoxGeometry(.22,.035,.13), brass, [.28,.91,.2]);
   add(new THREE.SphereGeometry(.035,8,6), brass, [.28,.82,.27]);
+  // Matte-black field uniform, tactical leg guards and Anubis half-mask.
+  const black = new THREE.MeshStandardMaterial({color:0x101316,roughness:.82,metalness:.12});
+  const blackEdge = new THREE.MeshStandardMaterial({color:0x252a2d,roughness:.7,metalness:.22});
+  const darkGold = new THREE.MeshStandardMaterial({color:0x98713a,roughness:.38,metalness:.78});
+  const turquoise = new THREE.MeshStandardMaterial({color:0x1b9b98,roughness:.24,metalness:.35,emissive:0x075b58,emissiveIntensity:.35});
+  add(new THREE.BoxGeometry(.66,.5,.29), black, [0,1.27,.025]);
+  add(new THREE.BoxGeometry(.56,.075,.31), blackEdge, [0,1.48,.035]);
+  add(new THREE.BoxGeometry(.15,.19,.31), blackEdge, [-.37,1.48,0], null, [0,0,-.18]);
+  add(new THREE.BoxGeometry(.15,.19,.31), blackEdge, [.37,1.48,0], null, [0,0,.18]);
+  add(new THREE.BoxGeometry(.18,.12,.025), darkGold, [0,1.27,.18]);
+  add(new THREE.OctahedronGeometry(.055,0), turquoise, [0,1.27,.205]);
+  add(new THREE.BoxGeometry(.66,.11,.34), leather, [0,.91,.015]);
+  add(new THREE.BoxGeometry(.16,.16,.12), darkGold, [0,.91,.2]);
+  for(const side of [-1,1]){
+    add(new THREE.CylinderGeometry(.145,.13,.54,10), black, [side*.19,.48,.005]);
+    add(new THREE.CylinderGeometry(.125,.105,.34,10), blackEdge, [side*.19,.18,.015]);
+    add(new THREE.BoxGeometry(.19,.23,.12), leather, [side*.31,.66,.045]);
+    add(new THREE.BoxGeometry(.18,.11,.27), black, [side*.19,.075,.08]);
+    add(new THREE.TorusGeometry(.125,.022,5,12), darkGold, [side*.19,.27,.01]);
+    add(new THREE.BoxGeometry(.13,.24,.12), blackEdge, [side*.43,1.39,.015], null, [0,0,side*.1]);
+  }
+  // Black jackal half-mask with turquoise eye inlays and gold brow.
+  add(new THREE.SphereGeometry(.145,12,9), black, [0,1.72,.205], [1,.62,.42]);
+  add(new THREE.BoxGeometry(.19,.045,.045), darkGold, [0,1.77,.25]);
+  add(new THREE.ConeGeometry(.045,.13,7), blackEdge, [0,1.68,.28], [1,1,.7], [Math.PI/2,0,0]);
+  for(const side of [-1,1]){
+    add(new THREE.SphereGeometry(.025,8,6), turquoise, [side*.073,1.735,.275]);
+    add(new THREE.ConeGeometry(.055,.22,6), black, [side*.16,1.86,-.005], [1,1,.6], [0,0,side*.12]);
+    add(new THREE.TorusGeometry(.075,.018,5,12), darkGold, [side*.47,1.42,.015], [1,.8,1]);
+  }
   // Rolled scarf and brass clasp at the neck.
   add(new THREE.TorusGeometry(.2,.07,6,16), cloth, [0,1.55,.015], [1,.72,1], [Math.PI/2,0,0]);
   add(new THREE.OctahedronGeometry(.055,0), brass, [0,1.48,.22]);
