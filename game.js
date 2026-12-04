@@ -369,8 +369,12 @@ function configureHero(gltf, sourceName) {
   window.__charLoaded = clips.length;
   console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
 }
+let heroResolved = false;
 function loadFallbackHero() {
+  if (heroResolved) return;
   loader.load('assets/char/Rogue_Hooded.glb', gltf => {
+    if (heroResolved) return;
+    heroResolved = true;
     // Offline fallback only; normal online play uses the realistic CC0 human.
     configureHero(gltf,'KayKit offline fallback');
   }, undefined, e => console.warn('fallback character failed',e));
@@ -378,13 +382,17 @@ function loadFallbackHero() {
 {
   const ph = new THREE.Mesh(new THREE.CapsuleGeometry(.25, 1.15, 5, 10), new THREE.MeshStandardMaterial({color:0x171a1d,roughness:.9,metalness:.08}));
   ph.position.y=.9; player.add(ph);
-  loader.load('https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb', gltf => {
-    player.remove(ph);
+  const remoteHero = 'https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb';
+  loader.load(remoteHero, gltf => {
+    if (heroResolved) return;
+    heroResolved = true; player.remove(ph);
     configureHero(gltf,'Grab3D Man Base Mesh CC0 rigged');
   }, undefined, e => {
     console.warn('remote realistic hero unavailable; loading offline fallback',e);
     player.remove(ph); loadFallbackHero();
   });
+  // Avoid leaving a capsule placeholder on screen if a mobile connection stalls.
+  setTimeout(() => { if (!heroResolved) { player.remove(ph); loadFallbackHero(); } }, 14000);
 }
 
 player.position.set(2, 0, 11); scene.add(player);
@@ -668,7 +676,7 @@ function frame(now) {
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
       stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
       playAct(run ? (acts.Running_A ? 'Running_A' : 'Walking_A') : 'Walking_A', .2);
-      if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4);
+      if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4); if (acts.Running_A) acts.Running_A.timeScale = Math.max(.8, speed / 5.0);
     } else if (!actionBusy) playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', .3);
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z; const onSt = px > SX0 && px < SX1 && pz > SZ0 && pz < SZ1;
