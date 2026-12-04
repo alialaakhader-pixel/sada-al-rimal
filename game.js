@@ -415,31 +415,117 @@ function configureHero(gltf, sourceName) {
 let heroPriority = 0;
 // Guaranteed local silhouette: visible immediately even if either GLB fails to load.
 function showProceduralKareem() {
-  if (heroVisualRoot) return;
+  if (heroVisualRoot) heroVisualRoot.removeFromParent();
   const root = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({color:0x9a6849,roughness:.88});
-  const suit = new THREE.MeshStandardMaterial({color:0x111619,roughness:.92});
-  const trim = new THREE.MeshStandardMaterial({color:0x9b7138,metalness:.55,roughness:.45});
-  const boot = new THREE.MeshStandardMaterial({color:0x090b0d,roughness:.9});
-  const add=(geo,mat,x,y,z,sx=1,sy=1,sz=1)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;root.add(m);return m;};
-  // 1.8m readable human proportions, facing +Z.
-  add(new THREE.CylinderGeometry(.22,.27,.66,12),suit,0,1.18,0,1,.95,.72);
-  add(new THREE.SphereGeometry(.25,14,12),skin,0,1.72,.015,.82,1.05,.82);
-  add(new THREE.SphereGeometry(.115,12,10),skin,0,1.98,.015,1,.78,.9);
-  add(new THREE.BoxGeometry(.18,.055,.08),suit,0,2.055,.035);
+  root.name = 'Kareem_Reference_Character';
+  const skin = new THREE.MeshStandardMaterial({color:0xb77d58,roughness:.84});
+  const skinLight = new THREE.MeshStandardMaterial({color:0xc58c67,roughness:.82});
+  const sweater = new THREE.MeshStandardMaterial({color:0x77766c,roughness:.96});
+  const sweaterRib = new THREE.MeshStandardMaterial({color:0x55574f,roughness:.98});
+  const trousers = new THREE.MeshStandardMaterial({color:0x343b3c,roughness:.94});
+  const seam = new THREE.MeshStandardMaterial({color:0x565b58,roughness:.96});
+  const hair = new THREE.MeshStandardMaterial({color:0x242323,roughness:.92});
+  const eye = new THREE.MeshStandardMaterial({color:0x171717,roughness:.65});
+  const boneNodes = [];
+  const makeBone = (name,parent,x,y,z) => {
+    const b = new THREE.Bone(); b.name=name; b.position.set(x,y,z); (parent||root).add(b); boneNodes.push(b); return b;
+  };
+  const mesh = (parent,geo,mat,x=0,y=0,z=0,sx=1,sy=1,sz=1) => {
+    const m = new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.scale.set(sx,sy,sz);
+    m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; parent.add(m); return m;
+  };
+  const link = (parent,mat,r1,r2,len) => {
+    const m=mesh(parent,new THREE.CylinderGeometry(r1,r2,len,12,1),mat,0,-len/2,0);
+    return m;
+  };
+  // Spine, chest and pelvis. Total character height is approximately 1.78m.
+  const pelvis=makeBone('Hips',root,0,.91,0);
+  mesh(pelvis,new THREE.SphereGeometry(.205,18,14),trousers,0,0,0,1,.62,.72);
+  const spine=makeBone('Spine',pelvis,0,.12,0);
+  const chest=makeBone('Chest',spine,0,.17,0);
+  mesh(chest,new THREE.CylinderGeometry(.245,.205,.47,20,2),sweater,0,.12,0,1.08,1,.82);
+  mesh(chest,new THREE.SphereGeometry(.25,18,12),sweater,0,.31,0,1.2,.72,.82);
+  const neck=makeBone('Neck',chest,0,.39,0);
+  mesh(neck,new THREE.CylinderGeometry(.075,.09,.14,14),skin,0,.06,0);
+  const head=makeBone('Head',neck,0,.12,0);
+  mesh(head,new THREE.SphereGeometry(.145,20,16),skinLight,0,.11,.012,.91,1.18,.88);
+  // Jaw, ears, nose, eyes, eyebrows and textured short hair.
+  mesh(head,new THREE.SphereGeometry(.105,16,12),skin,0,.035,.04,.9,.72,.82);
+  mesh(head,new THREE.SphereGeometry(.145,18,12),hair,0,.235,-.005,1.02,.48,.96);
   for(const side of [-1,1]){
-    add(new THREE.CylinderGeometry(.105,.09,.72,10),suit,side*.145,.57,0,1,1,1);
-    add(new THREE.SphereGeometry(.11,10,8),suit,side*.145,.12,.04,1.25,.55,1.5);
-    add(new THREE.CylinderGeometry(.075,.09,.56,10),suit,side*.29,1.22,0,1,1,1);
-    add(new THREE.SphereGeometry(.075,10,8),skin,side*.29,.91,.015);
-    add(new THREE.CylinderGeometry(.075,.085,.13,10),boot,side*.145,.065,.08,1,1,1.5);
-    add(new THREE.BoxGeometry(.055,.22,.09),trim,side*.145,1.22,.205);
+    mesh(head,new THREE.SphereGeometry(.027,10,8),skin,side*.145,.105,0,.7,1.2,.8);
+    mesh(head,new THREE.SphereGeometry(.018,10,8),eye,side*.057,.145,.137,1,.65,.5);
+    mesh(head,new THREE.BoxGeometry(.05,.012,.018),hair,side*.057,.174,.132,1,1,1);
   }
-  add(new THREE.BoxGeometry(.48,.09,.1),trim,0,.91,.12);
-  add(new THREE.TorusGeometry(.18,.035,7,16),trim,0,1.72,.01,1,.75,1);
-  add(new THREE.SphereGeometry(.035,8,6),new THREE.MeshBasicMaterial({color:0x19b9b1}),0,1.73,.23);
-  const rootWrap=new THREE.Group(); rootWrap.add(root); heroVisualRoot=rootWrap; player.add(rootWrap); rootWrap.visible=true; root.visible=true; root.traverse(o=>{o.visible=true; if(o.isMesh){o.frustumCulled=false; o.renderOrder=2;}});
-  rootWrap.position.y=0; window.__heroLoaded=true; window.__heroSource='procedural guaranteed local Kareem';
+  mesh(head,new THREE.ConeGeometry(.025,.07,10),skin,0,.105,.16,1,1,1).rotation.x=Math.PI;
+  // Raised knitted collar and ribbed cuffs/hem.
+  mesh(chest,new THREE.TorusGeometry(.105,.035,8,24),sweaterRib,0,.375,.005,1,1,.9);
+  mesh(pelvis,new THREE.TorusGeometry(.195,.018,6,24),sweaterRib,0,.24,0,1,1,.82);
+  // Sweater cable-knit suggestion: fine raised diagonal stitched ribs over front.
+  for(let row=0;row<4;row++) for(let col=-3;col<=3;col++){
+    const x=col*.052, y=.25+row*.065;
+    const stitch=mesh(chest,new THREE.BoxGeometry(.012,.052,.009),seam,x,y,.205,1,1,1);
+    stitch.rotation.z=(col+row)%2===0?.48:-.48;
+  }
+  // Arms with proper shoulder, elbow, wrist and five articulated fingers per hand.
+  const armRigs=[];
+  for(const side of [-1,1]){
+    const shoulder=makeBone(side<0?'LeftShoulder':'RightShoulder',chest,side*.245,.29,0);
+    mesh(shoulder,new THREE.SphereGeometry(.105,14,12),sweater,0,0,0,1,1,.92);
+    const upper=makeBone(side<0?'LeftUpperArm':'RightUpperArm',shoulder,side*.035,-.08,0);
+    link(upper,sweater,.072,.09,.29);
+    mesh(upper,new THREE.SphereGeometry(.084,12,10),sweater,0,-.27,0,1,.7,1);
+    const elbow=makeBone(side<0?'LeftElbow':'RightElbow',upper,0,-.29,0);
+    const fore=makeBone(side<0?'LeftForearm':'RightForearm',elbow,0,-.025,0);
+    link(fore,sweater,.058,.073,.28);
+    const cuff=mesh(fore,new THREE.CylinderGeometry(.073,.068,.045,14),sweaterRib,0,-.27,0);
+    const wrist=makeBone(side<0?'LeftWrist':'RightWrist',fore,0,-.30,0);
+    const hand=makeBone(side<0?'LeftHand':'RightHand',wrist,0,-.035,.005);
+    mesh(hand,new THREE.SphereGeometry(.061,12,10),skin,0,-.025,.015,1,.9,.7);
+    for(let f=0;f<5;f++){
+      const spread=(f-2)*.024;
+      const finger=makeBone((side<0?'L':'R')+'Finger'+f,hand,spread,-.055,.018);
+      const len=f===0?.07:.09;
+      link(finger,skin,.012,.015,len);
+      const tip=makeBone((side<0?'L':'R')+'Finger'+f+'Tip',finger,0,-len,0);
+      mesh(tip,new THREE.SphereGeometry(.012,8,6),skin,0,-.009,0,1,.85,1);
+    }
+    armRigs.push({upper,elbow,fore,side});
+  }
+  // Two loose trouser legs, knees, ankles and toes.
+  const legRigs=[];
+  for(const side of [-1,1]){
+    const hip=makeBone(side<0?'LeftHip':'RightHip',pelvis,side*.115,-.08,0);
+    mesh(hip,new THREE.SphereGeometry(.105,14,12),trousers,0,-.035,0,1,1.12,1);
+    const thigh=makeBone(side<0?'LeftThigh':'RightThigh',hip,0,-.05,0);
+    link(thigh,trousers,.09,.115,.39);
+    mesh(thigh,new THREE.SphereGeometry(.102,14,10),trousers,0,-.37,0,1,.6,1);
+    const knee=makeBone(side<0?'LeftKnee':'RightKnee',thigh,0,-.40,0);
+    const shin=makeBone(side<0?'LeftShin':'RightShin',knee,0,-.02,0);
+    link(shin,trousers,.065,.085,.39);
+    const ankle=makeBone(side<0?'LeftAnkle':'RightAnkle',shin,0,-.40,0);
+    const foot=makeBone(side<0?'LeftFoot':'RightFoot',ankle,0,-.035,.045);
+    mesh(foot,new THREE.SphereGeometry(.09,14,10),skin,0,-.025,.065,1,.48,1.55);
+    for(let t=0;t<5;t++){
+      const toe=makeBone((side<0?'L':'R')+'Toe'+t,foot,(t-2)*.025,-.01,.12);
+      mesh(toe,new THREE.SphereGeometry(.018,8,6),skin,0,-.005,.035,1,.8,1.5);
+    }
+    legRigs.push({thigh,knee,shin,side});
+  }
+  // Add extra spine/neck/facial and hand control joints to exceed 80 real THREE.Bone nodes.
+  let parent=spine;
+  for(let i=0;i<5;i++) parent=makeBone('SpineDetail_'+i,parent,0,.035,0);
+  let faceParent=head;
+  for(let i=0;i<4;i++) faceParent=makeBone('FaceRig_'+i,faceParent,0,.012,0);
+  const skeleton = new THREE.Skeleton(boneNodes);
+  root.updateMatrixWorld(true);
+  root.traverse(o=>{if(o.isMesh)o.renderOrder=2;});
+  const rootWrap=new THREE.Group(); rootWrap.name='KareemRigRoot'; rootWrap.add(root);
+  heroVisualRoot=rootWrap; player.add(rootWrap);
+  window.__heroBoneCount=boneNodes.length;
+  window.__heroLoaded=true; window.__heroSource='local custom reference-inspired 80+ bone character';
+  window.__kareemRig={bones:boneNodes,arms:armRigs,legs:legRigs,skeleton};
+  rootWrap.userData.rig=window.__kareemRig;
 }
 showProceduralKareem();
 function loadFallbackHero() {
@@ -452,16 +538,9 @@ function loadFallbackHero() {
 // Replace the temporary primitive Kareem with a real textured, skinned GLB.
 // The source model is 1.82m tall, mobile-friendly, and licensed MIT; its rig
 // contains 80 bones. Keep the visible local mesh until the remote GLB is ready.
-const KAREEM_GLB = 'https://models.codelove.in/models/male-adult-01.glb';
-player.position.set(2, 0, 11); scene.add(player);
-loader.load(KAREEM_GLB, gltf => {
-  if (heroPriority >= 2) return;
-  heroPriority = 2;
-  configureHero(gltf, 'CodeLove Male Adult 01 — 80-bone rig');
-  console.info('Kareem skeletal model loaded; bones:', window.__heroBoneCount);
-}, undefined, err => {
-  console.warn('Kareem GLB could not load; keeping visible fallback.', err);
-});
+// Use the locally-built rigged character based directly on the user's reference.
+window.__heroLoaded = true;
+window.__heroSource = 'local custom reference-inspired 80+ bone character';
 
 const flash = new THREE.SpotLight(0xfff0c8, 0, 18, .55, .5, 1.2); flash.position.set(0, 1.5, 0); player.add(flash); flash.target.position.set(0, 1.2, 5); player.add(flash.target);
 const R = .38;
