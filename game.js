@@ -318,7 +318,7 @@ function attachWhip() {
   if(handBone){handBone.add(whipTool);whipTool.position.set(0,0,0);whipTool.scale.setScalar(.82);}
   else {player.add(whipTool);whipTool.position.set(.34,1.02,.24);whipTool.scale.setScalar(.72);}
 }
-let mixer = null; const acts = {}; let curAct = null; let heroVisualRoot = null; let heroPriority = 0;
+let mixer = null; const acts = {}; let curAct = null; let heroVisualRoot = null;
 function playAct(name, fade = .25) {
   const a = acts[name]; if (!a || a === curAct) return;
   a.reset().fadeIn(fade).play(); if (curAct) curAct.fadeOut(fade); curAct = a;
