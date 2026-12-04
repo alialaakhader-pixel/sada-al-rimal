@@ -29,14 +29,15 @@ export function createAnubisGuardian(THREE) {
     add(root, new THREE.BoxGeometry(.075, .57, .045), i % 2 ? linen : lapis, [x, .69, .235], null, [0, 0, (i - 3) * .025]);
     add(root, new THREE.BoxGeometry(.012, .48, .012), gold, [x + .035, .7, .261]);
   }
-  // Legs, greaves, knee caps and sandals.
-  for (const side of [-1, 1]) {
-    const x = side * .2;
-    add(root, new THREE.CylinderGeometry(.13, .105, .53, 10), obsidian, [x, .31, 0]);
-    add(root, new THREE.SphereGeometry(.14, 10, 8), gold, [x, .53, .025], [1, .42, .8]);
-    add(root, new THREE.BoxGeometry(.28, .08, .42), gold, [x, .07, .075]);
-    add(root, new THREE.BoxGeometry(.12, .035, .24), lapis, [x, .12, .08]);
-    add(root, new THREE.TorusGeometry(.12, .025, 6, 12), gold, [x, .43, 0]);
+  // Articulated legs: knee, shin and sandal move as a single hip-driven chain.
+  const leg1 = new THREE.Group(), leg2 = new THREE.Group();
+  leg1.position.set(-.2,.58,0); leg2.position.set(.2,.58,0); root.add(leg1,leg2);
+  for (const [leg,side] of [[leg1,-1],[leg2,1]]) {
+    add(leg, new THREE.CylinderGeometry(.13,.105,.53,10), obsidian, [0,-.27,0]);
+    add(leg, new THREE.SphereGeometry(.14,10,8), gold, [0,-.05,.025], [1,.42,.8]);
+    add(leg, new THREE.BoxGeometry(.28,.08,.42), gold, [0,-.51,.075]);
+    add(leg, new THREE.BoxGeometry(.12,.035,.24), lapis, [0,-.46,.08]);
+    add(leg, new THREE.TorusGeometry(.12,.025,6,12), gold, [0,-.15,0]);
   }
   // Articulated arms: returned pivots are used by the existing walk animation.
   const arm1 = new THREE.Group(); arm1.position.set(-.52, 1.64, 0); root.add(arm1);
@@ -78,7 +79,7 @@ export function createAnubisGuardian(THREE) {
   add(staff, new THREE.TorusGeometry(.12, .028, 7, 16), goldLight, [0, 2.43, 0]);
   add(staff, new THREE.SphereGeometry(.055, 8, 8), lapis, [0, 2.43, .015]);
   add(staff, new THREE.ConeGeometry(.09, .22, 6), gold, [0, 2.61, 0]);
-  root.userData = { arm1, arm2, modelKind: 'anubis' };
+  root.userData = { arm1, arm2, leg1, leg2, modelKind: 'anubis' };
   return root;
 }
 
@@ -99,12 +100,13 @@ export function createMummyGuardian(THREE) {
   add(root, new THREE.SphereGeometry(1, 14, 10), linen, [0, 1.32, 0], [.43, .64, .28]);
   add(root, new THREE.SphereGeometry(.38, 12, 9), shadow, [0, .78, 0], [1, .65, .82]);
   add(root, new THREE.CylinderGeometry(.14, .19, .28, 9), shadow, [0, 1.95, 0]);
-  // Legs with layered linen wraps.
-  for (const side of [-1, 1]) {
-    const x = side * .18;
-    add(root, new THREE.CylinderGeometry(.13, .105, .62, 9), linen, [x, .34, 0], null, [0, 0, side * -.05]);
-    add(root, new THREE.SphereGeometry(.13, 9, 7), linenLight, [x, .08, .08], [1, .65, 1.45]);
-    for (let j = 0; j < 5; j++) add(root, new THREE.TorusGeometry(.118 - j * .005, .025, 5, 10), j % 2 ? linenLight : linen, [x, .12 + j * .105, 0], [1, .9, 1]);
+  // Articulated mummy legs with individually wrapped shins and moving hips.
+  const leg1 = new THREE.Group(), leg2 = new THREE.Group();
+  leg1.position.set(-.18,.64,0); leg2.position.set(.18,.64,0); root.add(leg1,leg2);
+  for (const [leg,side] of [[leg1,-1],[leg2,1]]) {
+    add(leg, new THREE.CylinderGeometry(.13,.105,.62,9), linen, [0,-.30,0], null, [0,0,side*-.05]);
+    add(leg, new THREE.SphereGeometry(.13,9,7), linenLight, [0,-.56,.08], [1,.65,1.45]);
+    for (let j=0;j<5;j++) add(leg,new THREE.TorusGeometry(.118-j*.005,.025,5,10),j%2?linenLight:linen,[0,-.52+j*.105,0],[1,.9,1]);
   }
   // Arms with exposed pivot groups for animation.
   const arm1 = new THREE.Group(); arm1.position.set(-.43, 1.67, 0); root.add(arm1);
@@ -143,7 +145,7 @@ export function createMummyGuardian(THREE) {
   // Old bronze funerary collar and small amulet.
   for (let i = 0; i < 3; i++) add(root, new THREE.TorusGeometry(.31 - i * .025, .018, 5, 18), i === 1 ? bronze : linenLight, [0, 1.84 - i * .035, .02], [1, .7, 1], [Math.PI / 2, 0, 0]);
   add(root, new THREE.OctahedronGeometry(.095, 0), bronze, [0, 1.52, .28], [1, 1.35, .5]);
-  root.userData = { arm1, arm2, modelKind: 'mummy' };
+  root.userData = { arm1, arm2, leg1, leg2, modelKind: 'mummy' };
   return root;
 }
 
