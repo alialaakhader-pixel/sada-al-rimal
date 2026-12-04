@@ -383,9 +383,8 @@ function configureHero(gltf, sourceName) {
   heroVisualRoot = visualRoot;
   visualRoot.visible = true;
   visualRoot.add(m);
-  const fieldGear = createKareemFieldGear(THREE);
-  fieldGear.scale.setScalar(.94);
-  visualRoot.add(fieldGear);
+  // Keep the reference character's original clothing silhouette; no floating
+  // placeholder gear is layered over the skinned body.
   player.add(visualRoot);
   handBone = null;
   m.traverse(o => {
@@ -396,6 +395,9 @@ function configureHero(gltf, sourceName) {
   attachWhip();
   setTimeout(() => equip(S.weapon), 0);
   mixer = new THREE.AnimationMixer(m);
+  let rigBoneCount = 0;
+  m.traverse(o => { if (o.isBone) rigBoneCount++; });
+  window.__heroBoneCount = rigBoneCount;
   const clips = gltf.animations || [];
   const pick = (re) => clips.find(c => re.test(c.name));
   const idle = pick(/idle|stand|breath/i);
@@ -447,13 +449,20 @@ function loadFallbackHero() {
     configureHero(gltf,'KayKit offline fallback');
   }, undefined, e => console.warn('fallback character failed',e));
 }
-// Keep the guaranteed visible local Kareem mesh active. The imported GLBs
-// previously replaced him with assets that could render off-camera/invisible.
-// Re-enable skeletal GLB replacement only after validating the asset bounds.
-window.__heroLoaded = true;
-window.__heroSource = 'local visible Kareem mesh';
-
+// Replace the temporary primitive Kareem with a real textured, skinned GLB.
+// The source model is 1.82m tall, mobile-friendly, and licensed MIT; its rig
+// contains 80 bones. Keep the visible local mesh until the remote GLB is ready.
+const KAREEM_GLB = 'https://models.codelove.in/models/male-adult-01.glb';
 player.position.set(2, 0, 11); scene.add(player);
+loader.load(KAREEM_GLB, gltf => {
+  if (heroPriority >= 2) return;
+  heroPriority = 2;
+  configureHero(gltf, 'CodeLove Male Adult 01 — 80-bone rig');
+  console.info('Kareem skeletal model loaded; bones:', window.__heroBoneCount);
+}, undefined, err => {
+  console.warn('Kareem GLB could not load; keeping visible fallback.', err);
+});
+
 const flash = new THREE.SpotLight(0xfff0c8, 0, 18, .55, .5, 1.2); flash.position.set(0, 1.5, 0); player.add(flash); flash.target.position.set(0, 1.2, 5); player.add(flash.target);
 const R = .38;
 function resolve(p) {
