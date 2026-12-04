@@ -684,7 +684,7 @@ function configureHero(gltf, sourceName) {
     }
   });
   attachWhip();
-  if (!/boy/i.test(sourceName || '')) {
+  { // Attach the compact field kit to every selected human hero rig, including the primary Adventurer model.
   // Sculpted field kit: bevelled leather pack, rolled top, curved padded straps,
   // stitched soft pouches and metal hardware (no primitive cube props).
   const gear=new THREE.Group();
@@ -1689,6 +1689,7 @@ function equip(k) {
     const guard=new THREE.Mesh(new THREE.TorusGeometry(.045,.009,6,14),gold);guard.position.y=.12;g.add(guard);
   }
   g.traverse(o=>{if(o.isMesh)o.castShadow=true;});weaponMesh=g;
+  g.scale.setScalar(k==='dagger'?.84:.78); // Keep weapons proportionate to Kareem's 1.8m character rig.
   if(handBone)handBone.add(g);else player.add(g);hudRPG();
 }
 function attack() {
@@ -1741,7 +1742,28 @@ function buildDealer() {
   const table = new THREE.Mesh(new THREE.BoxGeometry(2.2, .8, .9), woodDark); table.position.set(64, .4, 35.8); scene.add(table);
   walls.push({ minX: 62.9, maxX: 65.1, minZ: 35.3, maxZ: 36.3, id: 'dealer', lvl: 0 });
   const cloth2 = new THREE.Mesh(new THREE.BoxGeometry(2.3, .04, 1.0), new THREE.MeshStandardMaterial({ color: 0x8a2a2a })); cloth2.position.set(64, .82, 35.8); scene.add(cloth2);
-  [[63.3, 'sword'], [64, 'axe'], [64.7, 'khopesh']].forEach(([x, k]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.5, .04, .1), new THREE.MeshStandardMaterial({ color: k === 'khopesh' ? 0xd9b04a : 0xa0a0a0, metalness: .8, roughness: .35 })); m.position.set(x, .87, 35.8); m.rotation.y = .3; scene.add(m); });
+  // Display properly shaped miniature weapons on the dealer's table instead of flat cuboid placeholders.
+  [[63.3,'sword'],[64,'axe'],[64.7,'khopesh']].forEach(([x,k])=>{
+    const sample=new THREE.Group();
+    const metal=new THREE.MeshStandardMaterial({color:k==='khopesh'?0xc49a4c:0x9ca7aa,metalness:.86,roughness:.28});
+    const wood=new THREE.MeshStandardMaterial({color:0x49301e,roughness:.88});
+    const brass=new THREE.MeshStandardMaterial({color:0xb88b43,metalness:.72,roughness:.32});
+    const handle=new THREE.Mesh(new THREE.CylinderGeometry(.018,.023,.27,9),wood);handle.position.y=-.06;sample.add(handle);
+    const pom=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),brass);pom.position.y=-.205;sample.add(pom);
+    if(k==='axe'){
+      const sh=new THREE.Shape();sh.moveTo(0,.12);sh.lineTo(.10,.22);sh.lineTo(.22,.18);sh.lineTo(.25,.04);sh.lineTo(.17,-.03);sh.lineTo(.07,.02);sh.closePath();
+      const head=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.035,bevelEnabled:true,bevelSegments:2,bevelSize:.012,bevelThickness:.008}),metal);head.position.set(-.015,.12,-.017);sample.add(head);
+      const socket=new THREE.Mesh(new THREE.CylinderGeometry(.04,.035,.09,10),brass);socket.position.y=.12;sample.add(socket);
+    }else if(k==='khopesh'){
+      const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,.08,0),new THREE.Vector3(-.08,.18,0),new THREE.Vector3(-.18,.28,0),new THREE.Vector3(-.2,.42,0),new THREE.Vector3(-.1,.51,0)]);
+      sample.add(new THREE.Mesh(new THREE.TubeGeometry(curve,20,.018,8,false),metal));
+    }else{
+      const sh=new THREE.Shape();sh.moveTo(-.045,.06);sh.lineTo(-.032,.28);sh.lineTo(-.012,.39);sh.lineTo(.015,.42);sh.lineTo(.045,.34);sh.lineTo(.04,.06);sh.closePath();
+      const blade=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.025,bevelEnabled:true,bevelSegments:2,bevelSize:.009,bevelThickness:.006}),metal);blade.position.z=-.012;sample.add(blade);
+      const guard=new THREE.Mesh(new THREE.CapsuleGeometry(.014,.12,3,7),brass);guard.rotation.z=Math.PI/2;guard.position.y=.055;sample.add(guard);
+    }
+    sample.position.set(x,.88,35.8);sample.rotation.set(Math.PI/2,.3,0);sample.scale.setScalar(.82);sample.traverse(o=>{if(o.isMesh)o.castShadow=!isTouch;});scene.add(sample);
+  });
   const l = new THREE.PointLight(0xffaa55, 7, 12, 1.8); l.position.set(64, 2.4, 35); scene.add(l);
   thing(64, 34.6, 'كلّم تاجر الآثار', openDealer, null, () => S.ch === 2);
 }
