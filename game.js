@@ -408,7 +408,7 @@ function configureHero(gltf, sourceName) {
       const tag = (String(o.name||'')+' '+String(mat.name||'')).toLowerCase();
       // Turn the neutral base outfit into a matte-black field uniform while preserving skin.
       if (/hoodie|sweater|shirt|top|cloth|fabric|jacket/i.test(tag)) {
-        mat.color.set(0x88877f); mat.roughness = .96; mat.metalness = 0;
+        mat.color.set(0x88785a); mat.roughness = .96; mat.metalness = 0;
       } else if (/jean|trouser|pant|short/i.test(tag)) {
         mat.color.set(0x454a4a); mat.roughness = .94; mat.metalness = 0;
       } else if (/boot|shoe|trainer/i.test(tag)) {
@@ -804,8 +804,9 @@ const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vec
 function frame(now) {
   requestAnimationFrame(frame);
   now = now || performance.now(); if (capMs && now - lastRender < capMs - 2) return; lastRender = now; qTick(now);
-  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(t*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;link.rotation.z=wave*.8;link.rotation.x=Math.sin(t*4-u*3)*.06;});} hudRPG(); const t = clock.elapsedTime;
+  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(clock.elapsedTime*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;const nextX=Math.sin((phase-((i+2)/15)*.34)*Math.PI*2)*Math.max(0,1-(i+2)/15)*.48;const dir=new THREE.Vector3(nextX-wave,-.075,.01).normalize();link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);});} hudRPG(); const t = clock.elapsedTime;
   if (started && !uiOpen) {
+    S.hunger=Math.max(0,S.hunger-rdt*.035); if(S.hunger<=0) S.hp=Math.max(1,S.hp-rdt*.7); if(!runHeld && S.energy<100) S.energy=Math.min(100,S.energy+rdt*.9);
     let fx = 0, fz = 0;
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
     fx += joy.x; fz += joy.y; const L = Math.hypot(fx, fz); if (L > 1) { fx /= L; fz /= L; }
@@ -857,6 +858,7 @@ function frame(now) {
   for (const mx of extraMixers) mx.update(dt);
   if (window.__kareemRig) {
     const rig=window.__kareemRig, gait=Math.min(1,(window.__kareemWalkSpeed||0)/2.4);
+    if(heroVisualRoot){heroVisualRoot.rotation.x=proneBlend*1.25;heroVisualRoot.position.y=-proneBlend*.02;}
     proneBlend += ((isProne?1:0)-proneBlend)*Math.min(1,dt*7);
     const jumpBlend=Math.min(1,Math.abs(jy)*.22);
     const phase=t*(gait>0.05?8.8:1.35), swing=Math.sin(phase)*.48*gait;
