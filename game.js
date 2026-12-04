@@ -230,12 +230,12 @@ room(4, 4, 0xffc27a, 14); room(-6.5, 4, 0xffc27a, 9); room(-5.5, -4, 0xffb060, 9
 const storeLight = room(12.5, -5, 0x8fb0ff, 0, 8); lights.pop();
 
 // ================= UPPER FLOOR: stairs + library =================
-const SX0 = 7.1, SX1 = 9.3, SZ0 = 1.4, SZ1 = 7.6;
+const SX0 = 7.1, SX1 = 9.3, SZ0 = 1.4, SZ1 = 7.6, SZB = 6.4;
 const woodDark = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .65, color: 0xcaa07a });
 {
   // stairs
-  const n = 16; for (let i = 0; i < n; i++) { const top = (i + 1) * FH / n, d = (SZ1 - SZ0) / n; const m = new THREE.Mesh(new THREE.BoxGeometry(2.0, top, d + .01), woodDark); m.position.set(8.2, top / 2, SZ1 - (i + .5) * d); m.castShadow = m.receiveShadow = !isTouch; scene.add(m); }
-  const sw1 = wall(7.0, SZ0, 7.0, SZ1, 'S'); sw1.lvl = 'S'; const sw2 = wall(9.4, SZ0, 9.4, SZ1, 'S'); sw2.lvl = 'S';
+  const n = 16; for (let i = 0; i < n; i++) { const top = (i + 1) * FH / n, d = (SZB - SZ0) / n; const m = new THREE.Mesh(new THREE.BoxGeometry(2.0, top, d + .01), woodDark); m.position.set(8.2, top / 2, SZB - (i + .5) * d); m.castShadow = m.receiveShadow = !isTouch; scene.add(m); }
+  const sw1 = wall(7.0, SZ0, 7.0, 5.0, 'S'); sw1.lvl = 'S'; const sw2 = wall(9.4, SZ0, 9.4, SZ1, 'S'); sw2.lvl = 'S';
   LV = 1;
   // outer walls, upper floor (north wall has the annex opening x -5..-2.5)
   wall(-10, -8, -5, -8); wall(-2.5, -8, 10, -8); wall(-10, -8, -10, 8); wall(10, 8, 10, -8); wall(-10, 8, 10, 8);
@@ -307,7 +307,7 @@ function playAct(name, fade = .25) {
     const m = gltf.scene; player.remove(ph);
     const hide = /knife|crossbow|1h_|2h_|dagger|bow|throwable/i;
     m.traverse(o => { if (hide.test(o.name) && !/arm|hand|wrist|upper|lower|slot/i.test(o.name)) { if (o.isMesh || o.isGroup || o.type === 'Object3D' && o.children.length === 0) o.visible = false; } if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material && o.material.color) { o.material = o.material.clone(); o.material.roughness = .85; o.material.metalness = 0; o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .3) * vec3(1.0,.88,.75) * .85;'); }; } } });
-    const bb = new THREE.Box3().setFromObject(m); const h = bb.getSize(new THREE.Vector3()).y; m.scale.setScalar(1.8 / (h || 1.8)); 
+    const bb = new THREE.Box3().setFromObject(m); const h = bb.getSize(new THREE.Vector3()).y; m.scale.setScalar(1.5 / (h || 1.5)); 
     player.add(m);
     handBone = m.getObjectByName('handslot.r') || m.getObjectByName('hand.r'); setTimeout(() => equip(S.weapon), 0);
     mixer = new THREE.AnimationMixer(m);
@@ -602,10 +602,11 @@ function frame(now) {
     } else if (!actionBusy) playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', .3);
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z; const onSt = px > SX0 && px < SX1 && pz > SZ0 && pz < SZ1;
-      if (onSt) { player.position.y = THREE.MathUtils.clamp((SZ1 - pz) / (SZ1 - SZ0), 0, 1) * FH; wasSt = true; }
+      if (onSt) { player.position.y = THREE.MathUtils.clamp((SZB - pz) / (SZB - SZ0), 0, 1) * FH; wasSt = true; }
       else { if (wasSt) { level = pz < 4 ? 1 : 0; wasSt = false; } player.position.y += (level * FH - player.position.y) * Math.min(1, dt * 15); } }
     if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; noiseBurst(.08, 300, 1, .1); } if (acts.Jump_Idle) playAct('Jump_Idle', .1); }
     player.position.y += jy; lastJy = jy;
+    enemyTick(dt);
     const CXMIN = S.ch === 3 ? 144 : -100, CXMAX = S.ch === 3 ? 214 : 100; player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
     // interact prompt
     near = null; let bd = 1.9;
@@ -846,7 +847,7 @@ function die() {
   const f = $('fade'); f.style.opacity = 1; uiOpen = true;
   setTimeout(() => {
     const x = player.position.x; const sp = x >= 184 ? [186, 0] : x >= 172 ? [173.5, 0] : x >= 160 ? [161.5, 0] : [148.5, 0];
-    S.hp = 100; hurtT = 2; jy = jv = lastJy = 0; level = 0; player.position.set(sp[0], 0, sp[1]); snapCam = true;
+    S.hp = 100; hurtT = 2; resetEnemies(); jy = jv = lastJy = 0; level = 0; player.position.set(sp[0], 0, sp[1]); snapCam = true;
     uiOpen = false; f.style.opacity = 0; sub('وقعت... رجعت لآخر نقطة أمان.', 3500);
   }, 1300);
 }
@@ -867,6 +868,7 @@ function attack() {
   if (an && acts[an]) { const a = acts[an]; actionBusy = true; a.reset().setLoop(THREE.LoopOnce).fadeIn(.05).play(); a.clampWhenFinished = false; if (curAct && curAct !== a) curAct.fadeOut(.1); curAct = a; setTimeout(() => { actionBusy = false; }, 600); }
   noiseBurst(.12, 2200, 1, .12); tone(420, .1, .06, 'sawtooth', 0, 200);
   const d = WEAPONS[S.weapon].dmg;
+  { const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y); for (const e of enemies) { if (e.dead) continue; const ex = e.x - player.position.x, ez = e.z - player.position.z, dist = Math.hypot(ex, ez); if (dist < 2.8 && (ex * fx + ez * fz) / (dist || 1) > .1) hitEnemy(e, d); } }
   for (const u of urns) { if (u.hit) continue; if (Math.hypot(u.x - player.position.x, u.z - player.position.z) < 1.9 && (level === 0)) { u.hit = true; u.g.visible = false; u.col.open = true; const c = 10 * d; S.money += c; noiseBurst(.3, 1500, 1, .2); sfxPickup(); sub('الفخارة اتكسرت. لقيت ' + c + ' جنيه.', 2200); hudRPG(); break; } }
 }
 function openDealer() {
@@ -926,4 +928,62 @@ function qTick(now) {
   applyTier();
 }
 
-window.__game = { THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, enterCatacombs, hurt, doJump, attack, openDealer, equip, stealArtifact, catTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+
+// ================= ENEMIES: Anubis guardian + Black Priest =================
+const enemies = []; let priestSpawned = false;
+const eMat = (c, e = 0, ec = 0x000000, m = .3) => { const x = new THREE.MeshStandardMaterial({ color: c, roughness: .7, metalness: m, emissive: ec, emissiveIntensity: e }); x.userData.e = ec; x.userData.i = e; return x; };
+function makeAnubis() {
+  const g = new THREE.Group(), stone = eMat(0x15110e, 0, 0, .2), gold = eMat(0xc99a3a, .15, 0x6a4a10, .9), eye = eMat(0x22e0d0, 2.5, 0x22e0d0);
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  add(new THREE.BoxGeometry(.8, 1.1, .45), stone, 0, 1.0, 0); add(new THREE.BoxGeometry(.9, .14, .5), gold, 0, 1.5, 0);
+  add(new THREE.BoxGeometry(.28, 1.0, .3), stone, -.25, .5, 0); add(new THREE.BoxGeometry(.28, 1.0, .3), stone, .25, .5, 0);
+  const arm1 = add(new THREE.BoxGeometry(.2, .95, .22), stone, -.55, 1.0, 0), arm2 = add(new THREE.BoxGeometry(.2, .95, .22), stone, .55, 1.0, 0);
+  add(new THREE.BoxGeometry(.4, .42, .42), stone, 0, 1.85, 0); add(new THREE.BoxGeometry(.2, .2, .5), stone, 0, 1.8, .38);
+  add(new THREE.ConeGeometry(.09, .5, 4), stone, -.15, 2.25, 0); add(new THREE.ConeGeometry(.09, .5, 4), stone, .15, 2.25, 0);
+  add(new THREE.SphereGeometry(.05, 6, 4), eye, -.12, 1.92, .22); add(new THREE.SphereGeometry(.05, 6, 4), eye, .12, 1.92, .22);
+  const staff = add(new THREE.CylinderGeometry(.03, .03, 2.2, 6), gold, .62, 1.1, .1); add(new THREE.BoxGeometry(.18, .18, .06), gold, .62, 2.25, .1);
+  g.userData = { arm1, arm2 }; return g;
+}
+function makePriest() {
+  const g = new THREE.Group(), robe = eMat(0x050405, 0, 0, 0), eye = eMat(0xff2a1a, 3, 0xff2a1a), gold = eMat(0xc99a3a, .15, 0x6a4a10, .9);
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  add(new THREE.ConeGeometry(.62, 1.7, 10), robe, 0, .85, 0); add(new THREE.SphereGeometry(.28, 10, 8), robe, 0, 1.78, 0); add(new THREE.ConeGeometry(.3, .5, 8), robe, 0, 1.95, -.05);
+  add(new THREE.SphereGeometry(.04, 6, 4), eye, -.09, 1.78, .22); add(new THREE.SphereGeometry(.04, 6, 4), eye, .09, 1.78, .22);
+  add(new THREE.CylinderGeometry(.03, .03, 2.1, 6), gold, .5, 1.05, .2); add(new THREE.SphereGeometry(.12, 8, 6), eye, .5, 2.15, .2);
+  add(new THREE.TorusGeometry(.4, .03, 6, 16), gold, 0, 1.4, 0).rotation.x = Math.PI / 2;
+  g.userData = {}; return g;
+}
+function spawnEnemy(kind, x, z) {
+  const a = kind === 'anubis'; const g = a ? makeAnubis() : makePriest(); g.position.set(x, 0, z); scene.add(g);
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true })); bar.renderOrder = 9; bar.position.y = a ? 2.7 : 2.5; bar.visible = false; g.add(bar);
+  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : 4, max: a ? 5 : 4, dmg: a ? 28 : 16, speed: a ? 1.5 : 2.6, aggro: a ? 9 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, reward: a ? 200 : 350, name: a ? 'حارس أنوبيس' : 'الكاهن الأسود', R: a ? .6 : .45 };
+  enemies.push(e); return e;
+}
+function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); }
+function hitEnemy(e, d) {
+  e.hp -= d; e.flash = .2; noiseBurst(.15, 700, 1, .15); const dx = e.x - player.position.x, dz = e.z - player.position.z, l = Math.hypot(dx, dz) || 1; e.x += dx / l * .7; e.z += dz / l * .7;
+  e.bar.visible = true; e.bar.scale.x = Math.max(.01, e.hp / e.max);
+  if (e.hp <= 0) { e.dead = true; e.deadT = 1.2; S.money += e.reward; hudRPG(); sfxPickup(); sub(e.name + ' وقع! +' + e.reward + ' جنيه', 3500); }
+}
+function enemyTick(dt) {
+  if (S.ch !== 3 || !catBuilt) return; buildEnemies();
+  if (S.artifact && !priestSpawned) { priestSpawned = true; const p = spawnEnemy('priest', 199, 0); sub('الكاهن الأسود ظهر في الضلمة... «حط الجعران مكانه».', 6000); noiseBurst(.6, 150, 1, .3, 'lowpass'); }
+  for (const e of enemies) {
+    const g = e.g; e.t += dt;
+    if (e.dead) { if (e.deadT > 0) { e.deadT -= dt; g.position.y -= dt * 1.4; g.rotation.z += dt * .8; if (e.deadT <= 0) g.visible = false; } continue; }
+    if (e.cd > 0) e.cd -= dt; if (e.flash > 0) { e.flash -= dt; g.traverse(o => { const m = o.material; if (o.isMesh && m && m.userData && m.userData.i !== undefined && o !== e.bar) { if (e.flash > 0) { m.emissive.setHex(0xaa2200); m.emissiveIntensity = 1.5; } else { m.emissive.setHex(m.userData.e); m.emissiveIntensity = m.userData.i; } } }); }
+    const dx = player.position.x - e.x, dz = player.position.z - e.z, d = Math.hypot(dx, dz);
+    const home = Math.hypot(e.hx - e.x, e.hz - e.z);
+    let tx = null;
+    if (S.hp > 0 && d < e.aggro && level === 0) tx = [player.position.x, player.position.z]; else if (home > .5) tx = [e.hx, e.hz];
+    if (tx && d > 1.5) { const ex = tx[0] - e.x, ez = tx[1] - e.z, l = Math.hypot(ex, ez) || 1; const sp = e.speed * dt; e.x += ex / l * sp; e.z += ez / l * sp; resolve(e); g.rotation.y = Math.atan2(ex, ez); g.position.y = Math.abs(Math.sin(e.t * 5)) * .06; }
+    if (d < 1.9 && S.hp > 0) { g.rotation.y = Math.atan2(dx, dz); if (e.cd <= 0) { e.cd = e.kind === 'anubis' ? 1.8 : 1.2; hurt(e.dmg); noiseBurst(.1, 300, 1, .15); e.lunge = .25; } }
+    if (e.lunge > 0) { e.lunge -= dt; g.scale.setScalar(1 + e.lunge * .5); } else g.scale.setScalar(1);
+    if (g.userData.arm1) { const s = Math.sin(e.t * 5) * (tx ? .6 : .05); g.userData.arm1.rotation.x = s; g.userData.arm2.rotation.x = -s; }
+    g.position.x = e.x; g.position.z = e.z;
+    if (e.bar.visible) e.bar.quaternion.copy(camera.quaternion);
+  }
+}
+function resetEnemies() { for (const e of enemies) if (!e.dead) { e.x = e.hx; e.z = e.hz; e.hp = e.max; e.bar.visible = false; } }
+
+window.__game = { enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, enterCatacombs, hurt, doJump, attack, openDealer, equip, stealArtifact, catTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
