@@ -307,6 +307,7 @@ function playAct(name, fade = .25) {
     m.traverse(o => { if (hide.test(o.name) && !/arm|hand|wrist|upper|lower|slot/i.test(o.name)) { if (o.isMesh || o.isGroup || o.type === 'Object3D' && o.children.length === 0) o.visible = false; } if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material && o.material.color) { o.material = o.material.clone(); o.material.roughness = .85; o.material.metalness = 0; o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .3) * vec3(1.0,.88,.75) * .85;'); }; } } });
     const bb = new THREE.Box3().setFromObject(m); const h = bb.getSize(new THREE.Vector3()).y; m.scale.setScalar(1.8 / (h || 1.8)); 
     player.add(m);
+    handBone = m.getObjectByName('handslot.r') || m.getObjectByName('hand.r'); setTimeout(() => equip(S.weapon), 0);
     mixer = new THREE.AnimationMixer(m);
     for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
     ['Unarmed_Idle', 'Idle', 'Walking_A', 'Running_A'].forEach(n => { if (acts[n]) acts[n].setLoop(THREE.LoopRepeat); });
@@ -333,7 +334,7 @@ const camRay = new THREE.Raycaster();
 
 // ---------- input ----------
 const keys = {}; let runHeld = false;
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') toggleFlash(); if (e.code === 'KeyE' || e.code === 'Space') interact(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') toggleFlash(); if (e.code === 'KeyE') interact(); if (e.code === 'Space') { e.preventDefault(); doJump(); } if (e.code === 'KeyJ') attack(); });
 addEventListener('keyup', e => keys[e.code] = false);
 const look = { yaw: Math.PI, pitch: .3 }; let yaw = Math.PI, pitch = .3, uiOpen = false, started = false;
 const lookTouch = {}; const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
@@ -353,6 +354,8 @@ $('run').addEventListener('pointerdown', e => { e.stopPropagation(); runHeld = t
 const runUp = () => { runHeld = false; $('run').style.background = ''; }; addEventListener('pointerup', runUp); addEventListener('pointercancel', runUp);
 $('fl').addEventListener('pointerdown', e => { e.stopPropagation(); toggleFlash(); });
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); interact(); });
+$('jump').addEventListener('pointerdown', e => { e.stopPropagation(); doJump(); });
+$('atk').addEventListener('pointerdown', e => { e.stopPropagation(); attack(); });
 
 // ---------- audio ----------
 let actx, master, droneGain;
@@ -397,10 +400,12 @@ let lightsOn = true, flickerMul = 1;
 function objective() {
   let t;
   if (S.ch === 3) {
-    if (!S.catdone) t = 'تحت الأرض. عدّي <b>الفخاخ</b>، وحل <b>بلاطات الوزن</b>، ووصل للتابوت.';
+    if (S.artifact) t = 'خدت الجعران! <b>اهرب</b> من السراديب (الفخاخ أسرع) واطلع من البير.';
+    else if (!S.catdone) t = 'تحت الأرض. عدّي <b>الفخاخ</b>، وحل <b>بلاطات الوزن</b>، ووصل للتابوت.';
     else t = 'الفصل التالت خلص. (الفصل الرابع: الهضبة، قريبًا)';
   } else if (S.ch === 2) {
-    if (!(S.d1 && S.d2)) t = 'القرية مهجورة. دور على <b>دفتري الحارس</b> جوه البيوت (' + ((S.d1 ? 1 : 0) + (S.d2 ? 1 : 0)) + '/2).';
+    if (S.artifact && !S.sold) t = 'بيع <b>الجعران الدهب</b> لتاجر الآثار جنب البير.';
+    else if (!(S.d1 && S.d2)) t = 'القرية مهجورة. دور على <b>دفتري الحارس</b> جوه البيوت (' + ((S.d1 ? 1 : 0) + (S.d2 ? 1 : 0)) + '/2).';
     else if (S.lant < 3) t = 'نوّر <b>الفوانيس التلاتة</b> حوالين البير بالترتيب اللي في الدفاتر (' + S.lant + '/3).';
     else if (!S.talked) t = 'افتح باب <b>مبنى الحارس</b> وكلمه.';
     else t = 'الفصل التاني خلص. (الفصل التالث: هضبة الجيزة، قريبًا)';
@@ -529,6 +534,7 @@ function buildVillage() {
       objective();
     }, null, () => !(bulb.material.emissiveIntensity > 0 && S.lant > i));
   });
+  buildDealer();
   // diaries
   const dm = new THREE.MeshStandardMaterial({ color: 0x5a1a14, emissive: 0x220806 });
   [[46, 19.2, 'd1', 'الدفتر الأول', '«الحارس سابلنا ورقة قبل ما يختفي: النور لازم يمشي مع الشمس. يبدأ من الجهة اللي بتطلع منها...»'], [74, 19.2, 'd2', 'الدفتر التاني', '«...وبعدها الجنوب، وفي الآخر الجهة اللي بتغيب فيها. الحارس مش بيفتح لحد ما القرية تنور. والظل بيخاف من النور.»']].forEach(([x, z, k, ttl, txt]) => {
@@ -575,7 +581,7 @@ function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = 
 const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(); let intro = 0;
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), .05); const t = clock.elapsedTime;
+  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; hudRPG(); const t = clock.elapsedTime;
   if (started && !uiOpen) {
     let fx = 0, fz = 0;
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
@@ -591,9 +597,12 @@ function frame() {
       playAct(run ? (acts.Running_A ? 'Running_A' : 'Walking_A') : 'Walking_A', .2);
       if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4);
     } else if (!actionBusy) playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', .3);
+    player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z; const onSt = px > SX0 && px < SX1 && pz > SZ0 && pz < SZ1;
       if (onSt) { player.position.y = THREE.MathUtils.clamp((SZ1 - pz) / (SZ1 - SZ0), 0, 1) * FH; wasSt = true; }
       else { if (wasSt) { level = pz < 4 ? 1 : 0; wasSt = false; } player.position.y += (level * FH - player.position.y) * Math.min(1, dt * 15); } }
+    if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; noiseBurst(.08, 300, 1, .1); } if (acts.Jump_Idle) playAct('Jump_Idle', .1); }
+    player.position.y += jy; lastJy = jy;
     const CXMIN = S.ch === 3 ? 144 : -100, CXMAX = S.ch === 3 ? 214 : 100; player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
     // interact prompt
     near = null; let bd = 1.9;
@@ -647,7 +656,7 @@ function urn(x, z, s = 1) {
   const lip = new THREE.Mesh(new THREE.CylinderGeometry(.22 * s, .16 * s, .08 * s, 12), m); lip.position.y = .95 * s;
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(.18 * s, .22 * s, .16 * s, 12), m); foot.position.y = .08 * s;
   g.add(body, neck, lip, foot); g.position.set(x, 0, z); g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g);
-  walls.push({ minX: x - .3 * s, maxX: x + .3 * s, minZ: z - .3 * s, maxZ: z + .3 * s, id: 'urn', lvl: 0 });
+  const ucol = { minX: x - .3 * s, maxX: x + .3 * s, minZ: z - .3 * s, maxZ: z + .3 * s, id: 'urn', lvl: 0 }; walls.push(ucol); urns.push({ g, x, z, col: ucol, hit: false });
 }
 function decorHouse() {
   placeModel('assets/cat/scene.gltf', { size: 1.7, along: 'y', x: -2.4, y: 0, z: 8.75, ry: Math.PI, solid: .45, name: 'catL' });
@@ -707,15 +716,15 @@ function pressurePlate(x, z, idx) {
 }
 function catTick(dt) {
   if (!catBuilt) return;
-  const t = clock.elapsedTime;
+  const t = clock.elapsedTime; if (hurtT > 0) hurtT -= dt;
   for (const s of catSpikes) {
-    const ph = (t * .55 + s.off) % 1, up = ph < .5;
+    const ph = (t * (catAlarm ? .9 : .55) + s.off) % 1, up = ph < .5;
     const y = up ? 0 : -.95; s.g.position.y += (y - s.g.position.y) * Math.min(1, dt * 9);
-    s.col.open = !up;
+    s.col.open = true; const sx = s.g.position.x, sz = s.g.position.z; if (s.g.position.y > -.35 && Math.abs(player.position.x - sx) < .75 && Math.abs(player.position.z - sz) < .85 && jy < .45) hurt(25);
   }
   for (const b of catBlades) {
-    b.piv.rotation.x = Math.sin(t * 1.5 + b.off) * 1.0;
-    b.col.open = Math.abs(b.piv.rotation.x) > .5;
+    b.piv.rotation.x = Math.sin(t * (catAlarm ? 2.2 : 1.5) + b.off) * 1.0;
+    b.col.open = true; { const bm = b.piv.children[1], wp = bm.getWorldPosition(new THREE.Vector3()); if (Math.abs(player.position.x - wp.x) < .95 && Math.abs(player.position.z - wp.z) < .6 && jy < .7) hurt(20); }
   }
   if (catDoor) { catDoor.t += ((catDoor.open ? 1 : 0) - catDoor.t) * Math.min(1, dt * 2); catDoor.piv.position.y = -catDoor.t * 3.2; catDoor.col.open = catDoor.t > .5; }
   for (const o of catLights) { const f = .85 + Math.sin(t * 9 + o.l.position.x) * .1 + Math.sin(t * 23 + o.l.position.z) * .05; o.l.intensity = o.base * f; o.flame.material.emissiveIntensity = 2.6 * f; }
@@ -769,6 +778,8 @@ function buildCatacombs() {
     const lid = new THREE.Mesh(new THREE.BoxGeometry(2.7, .22, 1.4), sm); lid.position.set(204, 1.11, -1.4); lid.rotation.z = .04; scene.add(lid);
     walls.push({ minX: 202.7, maxX: 205.3, minZ: -2.1, maxZ: -.7, id: 'sarc', lvl: 0 });
     placeModel('assets/scarab/scene.gltf', { size: .5, x: 204, y: 1.22, z: -1.4, name: 'catScarab' }); }
+  thing(204, -2.9, 'خد الجعران الدهب من التابوت', stealArtifact, null, () => S.ch === 3 && !S.artifact && !S.sold);
+  [[156, 3], [156, -3], [166, 3], [166, -3], [208, -3], [208, 3]].forEach(([x, z]) => urn(x, z));
   thing(204, -.2, 'اقرأ نقش التابوت', () => {
     if (S.catdone) return; S.catdone = true; objective(); sfxWin();
     panel('<h3>نقش التابوت</h3>«اللي بيوصل هنا بيبقى شاف الظل. والظل مش بيمشي لوحده... الظل كان اسم أبوك قبل ما يتولد.»<br><br>وفي الناحية التانية محفور كلام أحدث، بإيد بشرية: <b>«كريم، أنا لسه عايش. اطلع من هنا قبل الفجر.»</b>', [['تمام', closePanel]]);
@@ -791,4 +802,93 @@ function enterCatacombs() {
   }, 1300);
 }
 
-window.__game = { camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, enterCatacombs, catTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+
+// ================= RPG: health, jump, loot, dealer, weapons =================
+let jy = 0, jv = 0, lastJy = 0, slowT = 0, slowMul = 1, hurtT = 0, catAlarm = false, atkCD = 0, handBone = null, weaponMesh = null;
+const urns = [];
+const WEAPONS = {
+  dagger: { name: 'خنجر صدئ', price: 0, dmg: 1 },
+  sword: { name: 'سيف برونزي', price: 300, dmg: 2 },
+  axe: { name: 'فأس المعركة', price: 550, dmg: 3 },
+  khopesh: { name: 'خوبش الشمس', price: 900, dmg: 4 }
+};
+S.hp = 100; S.money = 0; S.artifact = false; S.sold = false; S.weapons = { dagger: true }; S.weapon = 'dagger';
+{
+  const h = document.createElement('div'); h.id = 'hpwrap'; h.style.cssText = 'position:absolute;left:8px;top:8px;width:150px;direction:rtl;font-size:13px;color:#fff;text-shadow:0 1px 3px #000';
+  h.innerHTML = '<div style="width:150px;height:12px;border:1px solid #e8b85c;background:#2a0a0a;border-radius:6px;overflow:hidden"><div id="hpbar" style="height:100%;width:100%;background:linear-gradient(#e0483a,#a01a14)"></div></div><div id="moneyline" style="margin-top:3px"></div>';
+  $('hud').appendChild(h); $('items').style.top = '62px';
+  const hu = document.createElement('div'); hu.id = 'hurt'; hu.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:radial-gradient(transparent 35%,#b00000cc);opacity:0;transition:opacity .35s;z-index:5'; document.body.appendChild(hu);
+}
+function hudRPG() {
+  $('hpbar').style.width = Math.max(0, S.hp) + '%';
+  $('moneyline').textContent = '💰 ' + S.money + '   🗡️ ' + WEAPONS[S.weapon].name;
+}
+function sfxJump() { tone(300, .12, .08, 'sine', 0, 520); noiseBurst(.1, 900, 1, .05); }
+function sfxHurt() { noiseBurst(.25, 400, 1, .25, 'lowpass'); tone(110, .3, .2, 'sawtooth', 0, 55); }
+function doJump() { if (!started || uiOpen || jy > 0 || wasSt) return; initAudio(); jv = 6; jy = .001; slowT = .6; sfxJump(); }
+function hurt(n) {
+  if (hurtT > 0 || S.hp <= 0) return; hurtT = 1.2; S.hp -= n; sfxHurt();
+  const hu = $('hurt'); hu.style.opacity = 1; setTimeout(() => hu.style.opacity = 0, 250);
+  if (S.hp <= 0) die();
+}
+function die() {
+  const f = $('fade'); f.style.opacity = 1; uiOpen = true;
+  setTimeout(() => {
+    const x = player.position.x; const sp = x >= 184 ? [186, 0] : x >= 172 ? [173.5, 0] : x >= 160 ? [161.5, 0] : [148.5, 0];
+    S.hp = 100; hurtT = 2; jy = jv = lastJy = 0; level = 0; player.position.set(sp[0], 0, sp[1]); snapCam = true;
+    uiOpen = false; f.style.opacity = 0; sub('وقعت... رجعت لآخر نقطة أمان.', 3500);
+  }, 1300);
+}
+function equip(k) {
+  S.weapon = k; if (weaponMesh && weaponMesh.parent) weaponMesh.parent.remove(weaponMesh);
+  const g = new THREE.Group(), met = new THREE.MeshStandardMaterial({ color: k === 'khopesh' ? 0xd9b04a : k === 'sword' ? 0xb08a50 : k === 'axe' ? 0x8a8f96 : 0x6a5a4a, metalness: .85, roughness: .35 }), wd = new THREE.MeshStandardMaterial({ color: 0x4a2f1a, roughness: .8 });
+  if (k === 'dagger') { const b = new THREE.Mesh(new THREE.BoxGeometry(.03, .3, .008), met); b.position.y = .2; const hd = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .1, 6), wd); hd.position.y = .02; g.add(b, hd); }
+  else if (k === 'sword') { const b = new THREE.Mesh(new THREE.BoxGeometry(.05, .62, .012), met); b.position.y = .4; const cg = new THREE.Mesh(new THREE.BoxGeometry(.2, .03, .03), met); cg.position.y = .1; const hd = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .14, 6), wd); hd.position.y = .02; g.add(b, cg, hd); }
+  else if (k === 'axe') { const hd = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .7, 6), wd); hd.position.y = .3; const bl = new THREE.Mesh(new THREE.BoxGeometry(.2, .18, .02), met); bl.position.set(.1, .55, 0); g.add(hd, bl); }
+  else { const arc = new THREE.Mesh(new THREE.TorusGeometry(.3, .028, 6, 14, Math.PI * .85), met); arc.position.set(-.2, .35, 0); arc.rotation.z = -Math.PI * .35; const hd = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .16, 6), wd); hd.position.y = .03; g.add(arc, hd); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  weaponMesh = g; if (handBone) { handBone.add(g); } else player.add(g);
+  hudRPG();
+}
+function attack() {
+  if (!started || uiOpen || atkCD > 0) return; initAudio(); atkCD = .5;
+  const names = Object.keys(acts); const an = names.find(n => /melee.*slice|slice|attack|chop/i.test(n));
+  if (an && acts[an]) { const a = acts[an]; actionBusy = true; a.reset().setLoop(THREE.LoopOnce).fadeIn(.05).play(); a.clampWhenFinished = false; if (curAct && curAct !== a) curAct.fadeOut(.1); curAct = a; setTimeout(() => { actionBusy = false; }, 600); }
+  noiseBurst(.12, 2200, 1, .12); tone(420, .1, .06, 'sawtooth', 0, 200);
+  const d = WEAPONS[S.weapon].dmg;
+  for (const u of urns) { if (u.hit) continue; if (Math.hypot(u.x - player.position.x, u.z - player.position.z) < 1.9 && (level === 0)) { u.hit = true; u.g.visible = false; u.col.open = true; const c = 10 * d; S.money += c; noiseBurst(.3, 1500, 1, .2); sfxPickup(); sub('الفخارة اتكسرت. لقيت ' + c + ' جنيه.', 2200); hudRPG(); break; } }
+}
+function openDealer() {
+  const html = () => {
+    let h = '<h3>تاجر الآثار</h3><div style="margin-bottom:6px">فلوسك: <b style="color:#ffd98a">' + S.money + '</b> جنيه</div>';
+    return h;
+  };
+  const show = () => {
+    let h = html(); const btns = [];
+    if (S.artifact && !S.sold) { h += '«إيه ده؟! جعران دهب... هديك 600 جنيه ومن غير أسئلة.»'; btns.push(['بيع الجعران (600)', () => { S.sold = true; S.artifact = false; S.money += 600; sfxWin(); objective(); hudRPG(); show(); }]); }
+    else h += '«الأسلحة اللي معايا مفيش زيها في السوق. اللي معاه فلوس يشتري.»';
+    for (const k of ['sword', 'axe', 'khopesh']) { const w = WEAPONS[k]; if (S.weapons[k]) btns.push([S.weapon === k ? '✔ ' + w.name : 'استخدم ' + w.name, () => { equip(k); sfxUI(); show(); }]); else btns.push(['اشتري ' + w.name + ' (' + w.price + ')', () => { if (S.money >= w.price) { S.money -= w.price; S.weapons[k] = true; equip(k); sfxPickup(); hudRPG(); show(); } else { sfxWrong(); sub('معاكش فلوس كفاية.', 2500); } }]); }
+    if (S.weapon !== 'dagger') btns.push(['استخدم الخنجر', () => { equip('dagger'); show(); }]);
+    btns.push(['مع السلامة', closePanel]); panel(h, btns);
+  };
+  show();
+}
+function buildDealer() {
+  const g = new THREE.Group(), robe = new THREE.MeshStandardMaterial({ color: 0x5a2d6a, roughness: .9 }), skin = new THREE.MeshStandardMaterial({ color: 0xb98a63, roughness: .8 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(.22, .42, 1.5, 10), robe); body.position.y = .75;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), skin); head.position.y = 1.7;
+  const tb = new THREE.Mesh(new THREE.SphereGeometry(.27, 12, 8), new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 1 })); tb.scale.y = .6; tb.position.y = 1.9;
+  g.add(body, head, tb); g.position.set(64, 0, 37.2); g.rotation.y = Math.PI; g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g);
+  const table = new THREE.Mesh(new THREE.BoxGeometry(2.2, .8, .9), woodDark); table.position.set(64, .4, 35.8); scene.add(table);
+  walls.push({ minX: 62.9, maxX: 65.1, minZ: 35.3, maxZ: 36.3, id: 'dealer', lvl: 0 });
+  const cloth2 = new THREE.Mesh(new THREE.BoxGeometry(2.3, .04, 1.0), new THREE.MeshStandardMaterial({ color: 0x8a2a2a })); cloth2.position.set(64, .82, 35.8); scene.add(cloth2);
+  [[63.3, 'sword'], [64, 'axe'], [64.7, 'khopesh']].forEach(([x, k]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.5, .04, .1), new THREE.MeshStandardMaterial({ color: k === 'khopesh' ? 0xd9b04a : 0xa0a0a0, metalness: .8, roughness: .35 })); m.position.set(x, .87, 35.8); m.rotation.y = .3; scene.add(m); });
+  const l = new THREE.PointLight(0xffaa55, 7, 12, 1.8); l.position.set(64, 2.4, 35); scene.add(l);
+  thing(64, 34.6, 'كلّم تاجر الآثار', openDealer, null, () => S.ch === 2);
+}
+function stealArtifact() {
+  S.artifact = true; if (models.catScarab) models.catScarab.visible = false; catAlarm = true; objective(); sfxWrong(); sfxStoneDoor(); thump(60, .5, .8);
+  sub('خدت الجعران الدهب! الفخاخ اتنشطت وبقت أسرع. اهرب!', 6000);
+}
+
+window.__game = { camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, enterCatacombs, hurt, doJump, attack, openDealer, equip, stealArtifact, catTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
