@@ -10,7 +10,7 @@ if (isTouch) document.body.classList.add('touch');
 const renderer = new THREE.WebGLRenderer({ antialias: !isTouch });
 renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = !isTouch;
+renderer.shadowMap.enabled = true; renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -33,7 +33,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 }
 const sun = new THREE.DirectionalLight(0xffb070, 2.2);
 sun.position.set(-60, 28, -40);
-sun.castShadow = !isTouch; sun.shadow.mapSize.set(1024, 1024);
+sun.castShadow = true; sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 200 });
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xffc89a, 0x5a3a24, 1.0);
@@ -53,7 +53,7 @@ const floorTex = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#6b4a30'; x.f
 const woodTex = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#4a2f1b'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.strokeStyle = `rgba(0,0,0,${Math.random() * .25})`; x.beginPath(); x.moveTo(0, Math.random() * h); x.lineTo(w, Math.random() * h); x.stroke(); } });
 
 // ---------- ground + desert ----------
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ map: sandTex, bumpMap: sandTex, bumpScale: 1.5, roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 // dunes
 for (let i = 0; i < 26; i++) {
@@ -121,12 +121,12 @@ function loadModels() {
 // ---------- house ----------
 const walls = []; // AABBs {minX,maxX,minZ,maxZ, id}
 const WALL_H = 3, T = 0.25;
-const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: .95 });
+const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: 2, roughness: .95 });
 const doorFrameMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
 function wall(x1, z1, x2, z2, id) {
   const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, w = Math.abs(x2 - x1) + (x1 === x2 ? T : 0), d = Math.abs(z2 - z1) + (z1 === z2 ? T : 0);
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, WALL_H, d), wallMat.clone());
-  m.material.map = wallTex.clone(); m.material.map.repeat.set(Math.max(w, d) / 3, 1); m.material.map.needsUpdate = true;
+  m.material.map = wallTex.clone(); m.material.map.repeat.set(Math.max(w, d) / 3, 1); m.material.map.needsUpdate = true; m.material.bumpMap = m.material.map;
   m.position.set(cx, WALL_H / 2, cz); m.castShadow = m.receiveShadow = !isTouch; scene.add(m);
   const bb = { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, id, mesh: m };
   walls.push(bb); return bb;
@@ -147,7 +147,7 @@ const secret = wall(10, -6.2, 10, -4.6, 'secret');
 secret.mesh.material = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
 const stoneKey = { open: false };
 // floors / ceilings
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 16), new THREE.MeshStandardMaterial({ map: floorTex, roughness: .8 }));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 16), new THREE.MeshStandardMaterial({ map: floorTex, bumpMap: floorTex, bumpScale: 1.5, roughness: .6 }));
 floor.rotation.x = -Math.PI / 2; floor.position.set(0, .01, 0); floor.receiveShadow = true; scene.add(floor);
 const floor2 = new THREE.Mesh(new THREE.PlaneGeometry(5, 6), new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 1 }));
 floor2.rotation.x = -Math.PI / 2; floor2.position.set(12.5, .01, -5); scene.add(floor2);
@@ -155,6 +155,25 @@ const roofMat = new THREE.MeshStandardMaterial({ color: 0x7a6a56, roughness: 1, 
 const roof = new THREE.Mesh(new THREE.BoxGeometry(20.4, .3, 16.4), roofMat); roof.position.set(0, WALL_H + .15, 0); scene.add(roof);
 const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof2.position.set(12.5, WALL_H + .15, -5); scene.add(roof2);
 
+// exterior detail: parapet, plinth, windows, awning, palms, car
+{
+  const sand = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: 2, color: 0xe6d2a8, roughness: 1 });
+  const par = (x, z, w, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .5, d), sand); m.position.set(x, WALL_H + .55, z); m.castShadow = !isTouch; scene.add(m); };
+  par(0, 8.15, 20.6, .25); par(0, -8.15, 20.6, .25); par(-10.15, 0, .25, 16.3); par(10.15, 0, .25, 16.3);
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(20.8, .45, 16.8), new THREE.MeshStandardMaterial({ color: 0x8a7556, roughness: 1 })); plinth.position.set(0, .22, 0); plinth.material.side = THREE.BackSide; scene.add(plinth);
+  const glass = new THREE.MeshStandardMaterial({ color: 0x223344, emissive: 0xffb060, emissiveIntensity: .8, roughness: .2, metalness: .3 });
+  const win = (x, z, ry) => { const g = new THREE.Group(); const f = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, .12), doorFrameMat); const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, .14), glass); const c1 = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.1, .16), doorFrameMat), c2 = new THREE.Mesh(new THREE.BoxGeometry(1.4, .06, .16), doorFrameMat); g.add(f, p, c1, c2); g.position.set(x, 1.7, z); g.rotation.y = ry; scene.add(g); };
+  win(-7, 8.02, 0); win(-1.6, 8.02, 0); win(7, 8.02, 0); win(-10.02, 4, Math.PI / 2); win(-10.02, -4, Math.PI / 2); win(5, -8.02, 0);
+  const aw = new THREE.Mesh(new THREE.BoxGeometry(3.6, .12, 1.8), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 })); aw.position.set(2, 2.7, 8.9); aw.rotation.x = .12; aw.castShadow = !isTouch; scene.add(aw);
+  [[.7, 8.9], [3.3, 8.9]].forEach(([x, z]) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 2.7, 8), doorFrameMat); p.position.set(x, 1.35, z); p.castShadow = !isTouch; scene.add(p); });
+  // palms
+  const trunkM = new THREE.MeshStandardMaterial({ color: 0x6a4b2a, roughness: 1 }), leafM = new THREE.MeshStandardMaterial({ color: 0x3e5a2a, roughness: .9, side: THREE.DoubleSide });
+  [[-13, 11], [14, 11.5], [-16, -3], [19, 3]].forEach(([x, z], i) => { const g = new THREE.Group(); const h = 5 + i * .6; const t = new THREE.Mesh(new THREE.CylinderGeometry(.16, .26, h, 8), trunkM); t.position.y = h / 2; t.rotation.z = .05 * (i - 1.5); g.add(t); for (let k = 0; k < 8; k++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(.7, 3), leafM); l.position.set(Math.cos(k * .785) * 1.2, h, Math.sin(k * .785) * 1.2); l.rotation.set(-.9, -k * .785 + Math.PI / 2, 0); g.add(l); } g.position.set(x, 0, z); g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g); });
+  // old car near the entrance
+  const car = new THREE.Group(); const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, .7, 4.2), new THREE.MeshStandardMaterial({ color: 0x3a3f46, metalness: .6, roughness: .45 })); body.position.y = .65; const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, .6, 2.1), new THREE.MeshStandardMaterial({ color: 0x1d2228, metalness: .5, roughness: .25 })); cab.position.set(0, 1.25, -.2); car.add(body, cab);
+  [[-.95, 1.3], [.95, 1.3], [-.95, -1.3], [.95, -1.3]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .25, 14), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .9 })); w.rotation.z = Math.PI / 2; w.position.set(x, .36, z); car.add(w); });
+  car.position.set(-6.5, 0, 13); car.rotation.y = .35; car.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(car); walls.push({ minX: -8, maxX: -5, minZ: 11, maxZ: 15, id: 'car' });
+}
 // front door frame + rug
 {
   const d = new THREE.Mesh(new THREE.BoxGeometry(2.8, .2, .3), doorFrameMat); d.position.set(2, 2.5, 8); scene.add(d);
@@ -186,49 +205,68 @@ function room(x, z, col, int, dist = 12) { const l = new THREE.PointLight(col, i
 room(4, 4, 0xffc27a, 14); room(-6.5, 4, 0xffc27a, 9); room(-5.5, -4, 0xffb060, 9); room(4.5, -4, 0xffc27a, 12);
 const storeLight = room(12.5, -5, 0x8fb0ff, 0, 8);
 
-// ---------- player ----------
+// dust motes
+const dust = (() => { const n = 260, g = new THREE.BufferGeometry(), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = -9 + Math.random() * 19; a[i * 3 + 1] = Math.random() * 2.8; a[i * 3 + 2] = -7 + Math.random() * 14; } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffd9a0, size: .035, transparent: true, opacity: .5, depthWrite: false })); scene.add(p); return p; })();
+// ---------- player (KayKit Rogue_Hooded, CC0) ----------
 const player = new THREE.Group();
+let mixer = null; const acts = {}; let curAct = null;
+function playAct(name, fade = .25) {
+  const a = acts[name]; if (!a || a === curAct) return;
+  a.reset().fadeIn(fade).play(); if (curAct) curAct.fadeOut(fade); curAct = a;
+}
 {
-  const skin = new THREE.MeshStandardMaterial({ color: 0xc08a60, roughness: .8 });
-  const shirt = new THREE.MeshStandardMaterial({ color: 0x2c3e55, roughness: .9 });
-  const pants = new THREE.MeshStandardMaterial({ color: 0x3a3028, roughness: .9 });
-  const hair = new THREE.MeshStandardMaterial({ color: 0x151010, roughness: .9 });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.28, .55, 6, 12), shirt); torso.position.y = 1.2;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.22, 16, 12), skin); head.position.y = 1.85;
-  const hr = new THREE.Mesh(new THREE.SphereGeometry(.23, 16, 12, 0, Math.PI * 2, 0, Math.PI / 1.9), hair); hr.position.y = 1.9;
-  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(.11, .6, 4, 8), pants), legR = legL.clone(); legL.position.set(-.13, .45, 0); legR.position.set(.13, .45, 0);
-  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(.08, .55, 4, 8), shirt), armR = armL.clone(); armL.position.set(-.38, 1.2, 0); armR.position.set(.38, 1.2, 0);
-  [torso, head, hr, legL, legR, armL, armR].forEach(m => { m.castShadow = !isTouch; player.add(m); });
-  player.userData = { legL, legR, armL, armR };
+  // placeholder until the model loads
+  const ph = new THREE.Mesh(new THREE.CapsuleGeometry(.28, 1.0, 4, 8), new THREE.MeshStandardMaterial({ color: 0x2c3e55 })); ph.position.y = .8; player.add(ph);
+  loader.load('assets/char/Rogue_Hooded.glb', gltf => {
+    const m = gltf.scene; player.remove(ph);
+    const hide = /knife|crossbow|1h_|2h_|dagger|bow|throwable/i;
+    m.traverse(o => { if (hide.test(o.name) && !/arm|hand|wrist|upper|lower|slot/i.test(o.name)) { if (o.isMesh || o.isGroup || o.type === 'Object3D' && o.children.length === 0) o.visible = false; } if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material && o.material.color) { o.material = o.material.clone(); o.material.roughness = .85; o.material.metalness = 0; o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .3) * vec3(1.0,.88,.75) * .85;'); }; } } });
+    const bb = new THREE.Box3().setFromObject(m); const h = bb.getSize(new THREE.Vector3()).y; m.scale.setScalar(1.8 / (h || 1.8)); 
+    player.add(m);
+    mixer = new THREE.AnimationMixer(m);
+    for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
+    ['Unarmed_Idle', 'Idle', 'Walking_A', 'Running_A'].forEach(n => { if (acts[n]) acts[n].setLoop(THREE.LoopRepeat); });
+    for (const n of ['Interact', 'PickUp', 'Use_Item']) if (acts[n]) { acts[n].setLoop(THREE.LoopOnce); acts[n].clampWhenFinished = false; }
+    playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', 0);
+    window.__charLoaded = gltf.animations.map(c => c.name).length;
+  }, undefined, e => console.warn('character failed', e));
 }
 player.position.set(2, 0, 11); scene.add(player);
 const flash = new THREE.SpotLight(0xfff0c8, 0, 18, .55, .5, 1.2); flash.position.set(0, 1.5, 0); player.add(flash); flash.target.position.set(0, 1.2, 5); player.add(flash.target);
-const R = .35;
-function collide(x, z) {
-  for (const w of walls) {
+const R = .38;
+function resolve(p) {
+  for (let it = 0; it < 3; it++) for (const w of walls) {
     if (w.open) continue;
-    const cx = Math.max(w.minX, Math.min(x, w.maxX)), cz = Math.max(w.minZ, Math.min(z, w.maxZ));
-    const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
-    if (d2 < R * R) { if (d2 < 1e-6) return true; return true; }
+    const cx = Math.max(w.minX, Math.min(p.x, w.maxX)), cz = Math.max(w.minZ, Math.min(p.z, w.maxZ));
+    let dx = p.x - cx, dz = p.z - cz; const d2 = dx * dx + dz * dz;
+    if (d2 < R * R) {
+      if (d2 < 1e-8) { const l = Math.min(p.x - w.minX, w.maxX - p.x), r = Math.min(p.z - w.minZ, w.maxZ - p.z); if (l < r) p.x += (p.x - w.minX < w.maxX - p.x ? -1 : 1) * (l + R); else p.z += (p.z - w.minZ < w.maxZ - p.z ? -1 : 1) * (r + R); }
+      else { const d = Math.sqrt(d2), k = (R - d) / d; p.x += dx * k; p.z += dz * k; }
+    }
   }
-  return false;
 }
+const camRay = new THREE.Raycaster();
 
 // ---------- input ----------
-const keys = {};
+const keys = {}; let runHeld = false;
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Space') interact(); });
 addEventListener('keyup', e => keys[e.code] = false);
-let yaw = Math.PI, pitch = .35, uiOpen = false, started = false;
-let drag = null;
-renderer.domElement.addEventListener('pointerdown', e => { if (e.clientX < 160 && e.clientY > innerHeight - 170 && isTouch) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
-addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; yaw -= (e.clientX - drag.x) * .006; pitch = Math.max(.05, Math.min(1.0, pitch + (e.clientY - drag.y) * .004)); drag.x = e.clientX; drag.y = e.clientY; });
-addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) drag = null; });
-const joy = { x: 0, y: 0, id: null };
-$('joy').addEventListener('pointerdown', e => { joy.id = e.pointerId; $('joy').setPointerCapture(e.pointerId); moveJoy(e); });
-$('joy').addEventListener('pointermove', e => { if (e.pointerId === joy.id) moveJoy(e); });
-const endJoy = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; } };
-$('joy').addEventListener('pointerup', endJoy); $('joy').addEventListener('pointercancel', endJoy);
-function moveJoy(e) { const r = $('joy').getBoundingClientRect(); let dx = (e.clientX - r.left - 60) / 50, dy = (e.clientY - r.top - 60) / 50; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } joy.x = dx; joy.y = dy; $('knob').style.transform = `translate(${dx * 35}px,${dy * 35}px)`; }
+const look = { yaw: Math.PI, pitch: .3 }; let yaw = Math.PI, pitch = .3, uiOpen = false, started = false;
+const lookTouch = {}; const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
+const dom = renderer.domElement; dom.style.touchAction = 'none';
+dom.addEventListener('pointerdown', e => {
+  if (isTouch && e.clientX < innerWidth * .5 && joy.id === null) { joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; const j = $('joy'); j.style.left = (e.clientX - 60) + 'px'; j.style.top = (e.clientY - 60) + 'px'; j.style.bottom = 'auto'; j.style.opacity = 1; return; }
+  lookTouch[e.pointerId] = { x: e.clientX, y: e.clientY };
+});
+addEventListener('pointermove', e => {
+  if (e.pointerId === joy.id) { let dx = (e.clientX - joy.ox) / 55, dy = (e.clientY - joy.oy) / 55; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } const dz = .08; joy.x = Math.abs(dx) < dz ? 0 : dx; joy.y = Math.abs(dy) < dz ? 0 : dy; $('knob').style.transform = `translate(${dx * 35}px,${dy * 35}px)`; return; }
+  const t = lookTouch[e.pointerId]; if (!t) return; const k = isTouch ? .0075 : .005;
+  look.yaw -= (e.clientX - t.x) * k; look.pitch = Math.max(.08, Math.min(1.1, look.pitch + (e.clientY - t.y) * k * .7)); t.x = e.clientX; t.y = e.clientY;
+});
+const upH = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; const j = $('joy'); j.style.left = '24px'; j.style.top = 'auto'; j.style.bottom = '30px'; j.style.opacity = .5; } delete lookTouch[e.pointerId]; };
+addEventListener('pointerup', upH); addEventListener('pointercancel', upH);
+$('run').addEventListener('pointerdown', e => { e.stopPropagation(); runHeld = true; $('run').style.background = '#e8b85caa'; });
+const runUp = () => { runHeld = false; $('run').style.background = ''; }; addEventListener('pointerup', runUp); addEventListener('pointercancel', runUp);
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); interact(); });
 
 // ---------- audio ----------
@@ -320,7 +358,8 @@ function keypad() {
 }
 function openSecret() {
   creak(); sub('الباب السري اتفتح...', 4000); secret.open = true;
-  const m = secret.mesh; let t = 0; const iv = setInterval(() => { t += .03; m.position.z -= .05; m.material.opacity = 1; if (t > 1.4) { clearInterval(iv); m.visible = false; } }, 30);
+  const m = secret.mesh; const piv = new THREE.Group(); piv.position.set(10, 0, -6.2); scene.add(piv); m.removeFromParent(); piv.add(m); m.position.set(0, WALL_H / 2, .8);
+  let t = 0; const iv = setInterval(() => { t += .03; const e = Math.min(1, t / 1.6); piv.rotation.y = (1 - Math.pow(1 - e, 3)) * Math.PI * .5; if (e >= 1) clearInterval(iv); }, 30);
   storeLight.intensity = 10; objective(); thing(13.5, -5, 'خد خريطة أبوك', () => { S.map = true; mapM.visible = false; objective(); finish(); }, mapM, () => S.codeOk && !S.map);
 }
 const mapM = new THREE.Mesh(new THREE.PlaneGeometry(.7, .5), new THREE.MeshStandardMaterial({ color: 0xd8c08a, emissive: 0x4a3510, side: THREE.DoubleSide })); mapM.rotation.x = -Math.PI / 2; mapM.position.set(13.5, 1.0, -5); scene.add(mapM);
@@ -329,10 +368,12 @@ function finish() {
   S.done = true; beep(440); setTimeout(() => beep(660), 160);
   panel('<h3>نهاية الفصل الأول: العودة</h3>الخريطة مرسوم عليها طريق للقرية المهجورة وعلامة تحت الهضبة. وفي زاوية الورقة اسم مش بتاعه... «الظل».<br><br><small>ده الجزء التجريبي. الفصل التاني (القرية الصامتة) جاي في التحديث الجاي.</small>', [['العب من جديد', () => location.reload()], ['كمل استكشاف', closePanel]]);
 }
+const wallMeshes = walls.filter(w => w.mesh).map(w => w.mesh);
 let near = null;
-function interact() { if (!started || uiOpen) return; initAudio(); if (near) near.fn(); }
+function interact() { if (!started || uiOpen) return; initAudio(); if (near) { const a = acts.Interact || acts.PickUp; if (a) { actionBusy = true; a.reset().setLoop(THREE.LoopOnce).fadeIn(.1).play(); if (curAct && curAct !== a) curAct.fadeOut(.1); curAct = a; setTimeout(() => { actionBusy = false; }, 900); } near.fn(); } }
 
 // ---------- loop ----------
+let actionBusy = false, snapCam = false;
 const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(); let intro = 0;
 function frame() {
   requestAnimationFrame(frame);
@@ -341,17 +382,17 @@ function frame() {
     let fx = 0, fz = 0;
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
     fx += joy.x; fz += joy.y; const L = Math.hypot(fx, fz); if (L > 1) { fx /= L; fz /= L; }
+    let speed = 0;
     if (L > .08) {
-      const sp = (keys.ShiftLeft ? 5.5 : 3.2) * dt;
-      const dx = (fx * Math.cos(yaw) + fz * Math.sin(yaw)), dz = (-fx * Math.sin(yaw) + fz * Math.cos(yaw));
-      const nx = player.position.x + dx * sp, nz = player.position.z + dz * sp;
-      if (!collide(nx, player.position.z)) player.position.x = nx;
-      if (!collide(player.position.x, nz)) player.position.z = nz;
-      const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 12);
-      walkPhase += dt * 8; stepT += dt; if (stepT > .42) { stepT = 0; step(); }
-    }
-    const u = player.userData, sw = L > .08 ? Math.sin(walkPhase) * .6 : 0;
-    u.legL.rotation.x = sw; u.legR.rotation.x = -sw; u.armL.rotation.x = -sw * .7; u.armR.rotation.x = sw * .7;
+      const run = keys.ShiftLeft || keys.ShiftRight || runHeld;
+      speed = (run ? 5.0 : 2.4) * Math.min(1, L * 1.15);
+      const dx = (fx * Math.cos(yaw) + fz * Math.sin(yaw)) / Math.max(L, .001), dz = (-fx * Math.sin(yaw) + fz * Math.cos(yaw)) / Math.max(L, .001);
+      const p = { x: player.position.x + dx * speed * dt, z: player.position.z + dz * speed * dt }; resolve(p); player.position.x = p.x; player.position.z = p.z;
+      const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
+      stepT += dt * (speed / 2.4); if (stepT > .5) { stepT = 0; step(); }
+      playAct(run ? (acts.Running_A ? 'Running_A' : 'Walking_A') : 'Walking_A', .2);
+      if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4);
+    } else if (!actionBusy) playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', .3);
     // front door: player can't leave far
     player.position.x = Math.max(-60, Math.min(60, player.position.x)); player.position.z = Math.max(-60, Math.min(40, player.position.z));
     // interact prompt
@@ -361,11 +402,17 @@ function frame() {
   }
   flash.intensity = S.blackout && !S.codeOk ? 40 : (S.codeOk ? 25 : 0);
   if (!S.blackout || S.codeOk) { /* lights normal */ }
-  // camera
-  const dist = 4.2, cx = player.position.x + Math.sin(yaw) * Math.cos(pitch) * dist, cz = player.position.z + Math.cos(yaw) * Math.cos(pitch) * dist, cy = 1.5 + Math.sin(pitch) * dist;
-  let want = new THREE.Vector3(cx, Math.min(cy, WALL_H + .1 > cy ? cy : cy), cz);
-  camPos.lerp(want, 1 - Math.pow(.0005, dt)); camera.position.copy(camPos);
-  camera.lookAt(player.position.x, 1.5, player.position.z);
+  // camera: smoothed angles, wall-aware distance
+  const k = 1 - Math.pow(.0008, dt); yaw += (look.yaw - yaw) * k; pitch += (look.pitch - pitch) * k;
+  if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
+  if (mixer) mixer.update(dt);
+  { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
+  const head = new THREE.Vector3(player.position.x, 1.55, player.position.z);
+  let dist = 3.6; const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) + .15, Math.cos(yaw) * Math.cos(pitch)).normalize();
+  camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.9, hits[0].distance - .35);
+  const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, 2.75); }
+  camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false; camera.position.copy(camPos);
+  camera.lookAt(head.x, 1.35, head.z);
   // flashlight direction follows facing
   flash.target.position.set(0, 1.2, 6);
   renderer.render(scene, camera);
@@ -379,4 +426,4 @@ $('go').onclick = () => {
   if (window.matchMedia && isTouch) { try { document.documentElement.requestFullscreen?.(); } catch (e) {} }
 };
 // debug hook for testing
-window.__game = { models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z) => player.position.set(x, 0, z), things, interact, setYaw: v => yaw = v, get pyramid() { return pyramidLoaded; } };
+window.__game = { camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z) => { player.position.set(x, 0, z); snapCam = true; }, things, interact, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
