@@ -11,7 +11,7 @@ const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in wind
 if (isTouch) document.body.classList.add('touch');
 
 // ---------- renderer / scene ----------
-const renderer = new THREE.WebGLRenderer({ antialias: !isTouch });
+let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' }); } catch (e) { if (window.__showErr) __showErr('WebGL مش شغال على المتصفح ده: ' + e.message); throw e; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.toneMappingExposure = 1.15;
@@ -20,7 +20,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55; }
+try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55; } catch (e) { console.warn('env failed', e); }
 const SUNSET = new THREE.Color(0xd9824a);
 scene.background = SUNSET;
 scene.fog = new THREE.FogExp2(0xc98a58, 0.0065);
@@ -29,12 +29,13 @@ let composer = null;
 if (!isTouch) { try { composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .35, .6, .85)); composer.addPass(new OutputPass()); } catch (e) { composer = null; } }
 addEventListener('resize', () => { if (composer) composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
+let skyMat;
 // sky gradient dome
 {
   const g = new THREE.SphereGeometry(500, 24, 16);
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+  const m = skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { n: { value: 0 } },
     vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'varying vec3 p;void main(){float h=normalize(p).y;vec3 a=vec3(.95,.55,.28),b=vec3(.35,.22,.38),c=vec3(.08,.07,.17);vec3 col=mix(a,b,smoothstep(0.,.25,h));col=mix(col,c,smoothstep(.2,.8,h));gl_FragColor=vec4(col,1.);}' });
+    fragmentShader: 'uniform float n;varying vec3 p;void main(){float h=normalize(p).y;vec3 a=vec3(.95,.55,.28),b=vec3(.35,.22,.38),c=vec3(.08,.07,.17);vec3 col=mix(a,b,smoothstep(0.,.25,h));col=mix(col,c,smoothstep(.2,.8,h));col=mix(col,vec3(.02,.03,.08)+vec3(.04,.05,.1)*smoothstep(0.,.5,1.-h),n);gl_FragColor=vec4(col,1.);}' });
   scene.add(new THREE.Mesh(g, m));
 }
 const sun = new THREE.DirectionalLight(0xffb070, 2.2);
@@ -127,6 +128,7 @@ function loadModels() {
 
 // ---------- house ----------
 const walls = []; // AABBs {minX,maxX,minZ,maxZ, id}
+let LV = 0, level = 0; const FH = 3.2;
 const WALL_H = 3, T = 0.25;
 const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: 2, roughness: .95 });
 const doorFrameMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
@@ -134,8 +136,8 @@ function wall(x1, z1, x2, z2, id) {
   const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, w = Math.abs(x2 - x1) + (x1 === x2 ? T : 0), d = Math.abs(z2 - z1) + (z1 === z2 ? T : 0);
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, WALL_H, d), wallMat.clone());
   m.material.map = wallTex.clone(); m.material.map.repeat.set(Math.max(w, d) / 3, 1); m.material.map.needsUpdate = true; m.material.bumpMap = m.material.map;
-  m.position.set(cx, WALL_H / 2, cz); m.castShadow = m.receiveShadow = !isTouch; scene.add(m);
-  const bb = { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, id, mesh: m };
+  m.position.set(cx, LV * FH + WALL_H / 2, cz); m.castShadow = m.receiveShadow = !isTouch; scene.add(m);
+  const bb = { minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, id, mesh: m, lvl: LV };
   walls.push(bb); return bb;
 }
 // outer: x -10..10, z -8..8, front door gap on z=8 at x 1..3
@@ -159,18 +161,20 @@ floor.rotation.x = -Math.PI / 2; floor.position.set(0, .01, 0); floor.receiveSha
 const floor2 = new THREE.Mesh(new THREE.PlaneGeometry(5, 6), new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 1 }));
 floor2.rotation.x = -Math.PI / 2; floor2.position.set(12.5, .01, -5); scene.add(floor2);
 const roofMat = new THREE.MeshStandardMaterial({ color: 0x7a6a56, roughness: 1, side: THREE.BackSide });
-const roof = new THREE.Mesh(new THREE.BoxGeometry(20.4, .3, 16.4), roofMat); roof.position.set(0, WALL_H + .15, 0); scene.add(roof);
+const slabMat = new THREE.MeshStandardMaterial({ map: floorTex, bumpMap: floorTex, bumpScale: 1.5, roughness: .6, side: THREE.DoubleSide });
+[[-1.65, 0, 17.1, 16.4], [9.85, 0, .7, 16.4], [8.2, -3.6, 2.6, 9.2], [8.2, 8.05, 2.6, .3]].forEach(([x, z, w, d]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .2, d), slabMat); m.position.set(x, WALL_H + .1, z); m.receiveShadow = true; scene.add(m); });
+const roof = new THREE.Mesh(new THREE.BoxGeometry(20.4, .3, 16.4), roofMat); roof.position.set(0, WALL_H + FH + .15, 0); scene.add(roof);
 const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof2.position.set(12.5, WALL_H + .15, -5); scene.add(roof2);
 
 // exterior detail: parapet, plinth, windows, awning, palms, car
 {
   const sand = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: 2, color: 0xe6d2a8, roughness: 1 });
-  const par = (x, z, w, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .5, d), sand); m.position.set(x, WALL_H + .55, z); m.castShadow = !isTouch; scene.add(m); };
+  const par = (x, z, w, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .5, d), sand); m.position.set(x, WALL_H + FH + .55, z); m.castShadow = !isTouch; scene.add(m); };
   par(0, 8.15, 20.6, .25); par(0, -8.15, 20.6, .25); par(-10.15, 0, .25, 16.3); par(10.15, 0, .25, 16.3);
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(20.8, .45, 16.8), new THREE.MeshStandardMaterial({ color: 0x8a7556, roughness: 1 })); plinth.position.set(0, .22, 0); plinth.material.side = THREE.BackSide; scene.add(plinth);
   const glass = new THREE.MeshStandardMaterial({ color: 0x223344, emissive: 0xffb060, emissiveIntensity: .8, roughness: .2, metalness: .3 });
-  const win = (x, z, ry) => { const g = new THREE.Group(); const f = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, .12), doorFrameMat); const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, .14), glass); const c1 = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.1, .16), doorFrameMat), c2 = new THREE.Mesh(new THREE.BoxGeometry(1.4, .06, .16), doorFrameMat); g.add(f, p, c1, c2); g.position.set(x, 1.7, z); g.rotation.y = ry; scene.add(g); };
-  win(-7, 8.02, 0); win(-1.6, 8.02, 0); win(7, 8.02, 0); win(-10.02, 4, Math.PI / 2); win(-10.02, -4, Math.PI / 2); win(5, -8.02, 0);
+  const win = (x, z, ry, y = 1.7) => { const g = new THREE.Group(); const f = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, .12), doorFrameMat); const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, .14), glass); const c1 = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.1, .16), doorFrameMat), c2 = new THREE.Mesh(new THREE.BoxGeometry(1.4, .06, .16), doorFrameMat); g.add(f, p, c1, c2); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); };
+  win(-7, 8.02, 0); win(-1.6, 8.02, 0); win(7, 8.02, 0); win(-10.02, 4, Math.PI / 2); win(-10.02, -4, Math.PI / 2); win(5, -8.02, 0); win(-7, 8.02, 0, 4.9); win(-1.6, 8.02, 0, 4.9); win(7, 8.02, 0, 4.9); win(-10.02, 4, Math.PI / 2, 4.9); win(-10.02, -3, Math.PI / 2, 4.9); win(10.02, -2, Math.PI / 2, 4.9); win(10.02, 5, Math.PI / 2, 4.9);
   const aw = new THREE.Mesh(new THREE.BoxGeometry(3.6, .12, 1.8), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 })); aw.position.set(2, 2.7, 8.9); aw.rotation.x = .12; aw.castShadow = !isTouch; scene.add(aw);
   [[.7, 8.9], [3.3, 8.9]].forEach(([x, z]) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 2.7, 8), doorFrameMat); p.position.set(x, 1.35, z); p.castShadow = !isTouch; scene.add(p); });
   // palms
@@ -199,14 +203,14 @@ addDoor(-6.2, 0, 1.4, -Math.PI / 2 * .95); addDoor(3.6, 0, 1.4, Math.PI / 2 * .9
 // furniture (box props, with collision)
 const props = [];
 function prop(x, z, w, h, d, mat, solid = true, y0 = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y0 + h / 2, z); m.castShadow = m.receiveShadow = !isTouch; scene.add(m);
-  if (solid) walls.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, id: 'prop' });
+  y0 += LV * FH; const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y0 + h / 2, z); m.castShadow = m.receiveShadow = !isTouch; scene.add(m);
+  if (solid) walls.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, id: 'prop', lvl: LV });
   return m;
 }
 const wood = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 });
 const cloth = c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
 // living room
-prop(6, 6.8, 3.2, .9, .9, wood); prop(6, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(7.8, 3.6, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
+prop(5.0, 6.8, 2.4, .9, .9, wood); prop(5.4, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(-1.9, 3.0, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
 // karim room
 prop(-8.8, 6.6, 1.6, .6, 2.4, cloth(0x3e5a4a)); prop(-5.2, 7.2, 1.8, 1.0, .7, wood); prop(-8.8, 2.2, 2.2, .9, .8, wood);
 // father room
@@ -218,9 +222,71 @@ prop(13.8, -7, 1.3, 1.3, 1.3, wood); prop(14.2, -3, 1.0, 1.0, 1.0, wood); prop(1
 
 // interior lights
 const lights = [];
-function room(x, z, col, int, dist = 12) { const l = new THREE.PointLight(col, int, dist, 1.6); l.position.set(x, 2.4, z); scene.add(l); lights.push({ l, base: int }); const bulb = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), new THREE.MeshBasicMaterial({ color: col })); bulb.position.copy(l.position); scene.add(bulb); return l; }
+function room(x, z, col, int, dist = 12, lvl = 0) { const l = new THREE.PointLight(col, int, dist, 1.6); l.position.set(x, lvl * FH + 2.4, z); scene.add(l); lights.push({ l, base: int, lvl }); const bulb = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), new THREE.MeshBasicMaterial({ color: col })); bulb.position.copy(l.position); scene.add(bulb); return l; }
 room(4, 4, 0xffc27a, 14); room(-6.5, 4, 0xffc27a, 9); room(-5.5, -4, 0xffb060, 9); room(4.5, -4, 0xffc27a, 12);
-const storeLight = room(12.5, -5, 0x8fb0ff, 0, 8);
+const storeLight = room(12.5, -5, 0x8fb0ff, 0, 8); lights.pop();
+
+// ================= UPPER FLOOR: stairs + library =================
+const SX0 = 7.1, SX1 = 9.3, SZ0 = 1.4, SZ1 = 7.6;
+const woodDark = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .65, color: 0xcaa07a });
+{
+  // stairs
+  const n = 16; for (let i = 0; i < n; i++) { const top = (i + 1) * FH / n, d = (SZ1 - SZ0) / n; const m = new THREE.Mesh(new THREE.BoxGeometry(2.0, top, d + .01), woodDark); m.position.set(8.2, top / 2, SZ1 - (i + .5) * d); m.castShadow = m.receiveShadow = !isTouch; scene.add(m); }
+  const sw1 = wall(7.0, SZ0, 7.0, SZ1, 'S'); sw1.lvl = 'S'; const sw2 = wall(9.4, SZ0, 9.4, SZ1, 'S'); sw2.lvl = 'S';
+  LV = 1;
+  // outer walls, upper floor (north wall has the annex opening x -5..-2.5)
+  wall(-10, -8, -5, -8); wall(-2.5, -8, 10, -8); wall(-10, -8, -10, 8); wall(10, 8, 10, -8); wall(-10, 8, 10, 8);
+  wall(5, -8, 5, 0.4); wall(5, 2.0, 5, 8);                       // library door at z .4..2
+  wall(6.9, 1.0, 6.9, 7.9, 'rail'); wall(9.5, 1.0, 9.5, 7.9, 'rail'); wall(6.9, 7.9, 9.5, 7.9, 'rail');
+  // secret annex
+  wall(-5, -8, -5, -10.4); wall(-2.5, -8, -2.5, -10.4); wall(-5, -10.4, -2.5, -10.4);
+  const annexRoof = new THREE.Mesh(new THREE.BoxGeometry(2.9, .25, 2.9), roofMat); annexRoof.position.set(-3.75, FH + WALL_H + .1, -9.2); scene.add(annexRoof);
+  const annexFloor = new THREE.Mesh(new THREE.BoxGeometry(2.5, .2, 2.4), slabMat); annexFloor.position.set(-3.75, FH - .1 + .001, -9.2); scene.add(annexFloor);
+  // library floor rug + furniture
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.4), new THREE.MeshStandardMaterial({ color: 0x5a2a2a, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(-2.5, FH + .215, 2.2); scene.add(rug);
+  prop(-2.5, 2.2, 2.6, .8, 1.2, woodDark);                                       // reading table
+  prop(-4.6, 4.0, .9, .9, .9, cloth(0x4a2a1a)); prop(-0.4, 4.0, .9, .9, .9, cloth(0x4a2a1a));
+  prop(-8.5, 5.4, 1.6, .5, 1.0, cloth(0x2a3a4a));
+  // books
+  const palette = [0x7a1f1f, 0x1f3a5a, 0x2f4a2a, 0x5a3a1a, 0x3a2a4a, 0x8a6a2a, 0x222222, 0x6a2a3a, 0x4a5a5a];
+  const bookGeo = new THREE.BoxGeometry(1, 1, 1);
+  const bookMat = new THREE.MeshStandardMaterial({ roughness: .8 });
+  const boards = [.15, .7, 1.25, 1.8, 2.35];
+  function makeUnit(cx, cz, ry, w, withBooks = true) {
+    const g = new THREE.Group(); g.position.set(cx, FH, cz); g.rotation.y = ry; scene.add(g);
+    const add = (bw, bh, bd, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), woodDark); m.position.set(x, y, z); m.castShadow = !isTouch; m.receiveShadow = !isTouch; g.add(m); };
+    add(w, 3.0, .04, 0, 1.5, -.23); add(.06, 3.0, .5, -w / 2 + .03, 1.5, 0); add(.06, 3.0, .5, w / 2 - .03, 1.5, 0); add(w, .08, .5, 0, 2.98, 0);
+    boards.forEach(y => add(w - .1, .04, .46, 0, y, 0));
+    // books
+    let cnt = 0; const items = [];
+    boards.forEach((y, bi) => { if (bi === 4) return; let x = -w / 2 + .1; const end = w / 2 - .1; while (x < end - .08) { const bw = .035 + Math.random() * .045, bh = .2 + Math.random() * .14, bd = .26 + Math.random() * .08; if (Math.random() < .07) { x += .15; continue; } items.push([x + bw / 2, y + .02 + bh / 2, -.02 + (Math.random() - .5) * .04, bw, bh, bd, Math.random() < .05 ? (Math.random() - .5) * .35 : 0]); x += bw + .004; } });
+    const im = new THREE.InstancedMesh(bookGeo, bookMat, items.length); const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    items.forEach((it, i) => { e.set(0, 0, it[6]); q.setFromEuler(e); mm.compose(new THREE.Vector3(it[0], it[1], it[2]), q, new THREE.Vector3(it[3], it[4], it[5])); im.setMatrixAt(i, mm); im.setColorAt(i, new THREE.Color(palette[(Math.random() * palette.length) | 0]).multiplyScalar(.6 + Math.random() * .5)); });
+    im.castShadow = false; g.add(im); return g;
+  }
+  const coll = (cx, cz, ry, w) => { const hw = (ry === 0 ? w : .5) / 2, hd = (ry === 0 ? .5 : w) / 2; const b = { minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd, id: 'shelf', lvl: 1 }; walls.push(b); return b; };
+  // north wall units (index 2 is the secret one)
+  [-8.75, -6.25, -1.25, 1.25, 3.75].forEach(x => { makeUnit(x, -7.75, 0, 2.5); coll(x, -7.75, 0, 2.5); });
+  // west wall
+  [-6.25, -3.75, -1.25, 1.25, 3.75, 6.25].forEach(z => { makeUnit(-9.75, z, Math.PI / 2, 2.5); coll(-9.75, z, Math.PI / 2, 2.5); });
+  // east (library side of the x=5 wall)
+  [-6.25, -3.75, -1.25].forEach(z => { makeUnit(4.75, z, -Math.PI / 2, 2.5); coll(4.75, z, -Math.PI / 2, 2.5); });
+  [3.75, 6.25].forEach(z => { makeUnit(4.75, z, -Math.PI / 2, 2.5); coll(4.75, z, -Math.PI / 2, 2.5); });
+  // secret unit on a hinge at x=-2.5
+  const secretPivot = new THREE.Group(); secretPivot.position.set(-2.5, 0, -7.75); scene.add(secretPivot);
+  const su = makeUnit(0, 0, 0, 2.5); scene.remove(su); su.position.set(-1.25, FH, 0); secretPivot.add(su);
+  const secretShelf = coll(-3.75, -7.75, 0, 2.5);
+  const redBook = new THREE.Mesh(new THREE.BoxGeometry(.06, .3, .3), new THREE.MeshStandardMaterial({ color: 0x8a1010, roughness: .5, emissive: 0x220000 })); redBook.position.set(0, 1.25 + .02 + .15, .02); su.add(redBook);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(.065, .03, .31), new THREE.MeshStandardMaterial({ color: 0xd4a640, metalness: .8, roughness: .3 })); band.position.set(0, 1.25 + .2, .02); su.add(band); redBook.add(band); band.position.set(0, .08, 0);
+  window.__lib = { secretPivot, redBook, secretShelf, su };
+}
+LV = 0;
+const nicheMap = new THREE.Mesh(new THREE.PlaneGeometry(.7, .5), new THREE.MeshStandardMaterial({ color: 0xd8c08a, emissive: 0x4a3510, side: THREE.DoubleSide })); nicheMap.rotation.x = -Math.PI / 2; nicheMap.position.set(-3.75, FH + .95, -9.4); scene.add(nicheMap);
+const nicheTable = new THREE.Mesh(new THREE.BoxGeometry(1.2, .9, .8), woodDark); nicheTable.position.set(-3.75, FH + .45, -9.4); scene.add(nicheTable);
+const nicheLight = new THREE.PointLight(0xffc070, 0, 6, 1.6); nicheLight.position.set(-3.75, FH + 2, -9.2); scene.add(nicheLight);
+// library lights (upper level only)
+room(-2.5, 2.2, 0xffc27a, 10, 12, 1); room(-6, -3, 0xffb060, 7, 10, 1); room(1, -3, 0xffb060, 7, 10, 1); room(7.8, -4, 0xffc27a, 6, 9, 1);
+
 
 // dust motes
 const dust = (() => { const n = 260, g = new THREE.BufferGeometry(), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = -9 + Math.random() * 19; a[i * 3 + 1] = Math.random() * 2.8; a[i * 3 + 2] = -7 + Math.random() * 14; } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffd9a0, size: .035, transparent: true, opacity: .5, depthWrite: false })); scene.add(p); return p; })();
@@ -253,7 +319,7 @@ const flash = new THREE.SpotLight(0xfff0c8, 0, 18, .55, .5, 1.2); flash.position
 const R = .38;
 function resolve(p) {
   for (let it = 0; it < 3; it++) for (const w of walls) {
-    if (w.open) continue;
+    if (w.open) continue; if ((w.lvl || 0) !== level && w.lvl !== 'S') continue;
     const cx = Math.max(w.minX, Math.min(p.x, w.maxX)), cz = Math.max(w.minZ, Math.min(p.z, w.maxZ));
     let dx = p.x - cx, dz = p.z - cz; const d2 = dx * dx + dz * dz;
     if (d2 < R * R) {
@@ -289,7 +355,8 @@ $('act').addEventListener('pointerdown', e => { e.stopPropagation(); interact();
 
 // ---------- audio ----------
 let actx, master, droneGain;
-function initAudio() {
+function initAudio() { try { _initAudio(); } catch (e) { console.warn('audio init failed', e); } }
+function _initAudio() {
   if (actx) return; actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = .6; master.connect(actx.destination);
   droneGain = actx.createGain(); droneGain.gain.value = .05; droneGain.connect(master);
   [55, 82.4, 110.3].forEach((f, i) => { const o = actx.createOscillator(); o.type = i ? 'sine' : 'sawtooth'; o.frequency.value = f; const lf = actx.createBiquadFilter(); lf.type = 'lowpass'; lf.frequency.value = 220; o.connect(lf); lf.connect(droneGain); o.start(); });
@@ -324,18 +391,25 @@ function sfxWin() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, .08, 'tr
 function sfxHeartbeat() { thumpAt(0); thumpAt(.28); }
 
 // ---------- story state ----------
-const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, map: false, done: false };
-const inv = [];
+const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false };
+let lightsOn = true, flickerMul = 1;
 function objective() {
   let t;
-  if (!S.photo) t = 'استكشف البيت. دور على <b>صورة العيلة</b> في الصالة.';
+  if (S.ch === 2) {
+    if (!(S.d1 && S.d2)) t = 'القرية مهجورة. دور على <b>دفتري الحارس</b> جوه البيوت (' + ((S.d1 ? 1 : 0) + (S.d2 ? 1 : 0)) + '/2).';
+    else if (S.lant < 3) t = 'نوّر <b>الفوانيس التلاتة</b> حوالين البير بالترتيب اللي في الدفاتر (' + S.lant + '/3).';
+    else if (!S.talked) t = 'افتح باب <b>مبنى الحارس</b> وكلمه.';
+    else t = 'الفصل التاني خلص. (الفصل التالث: هضبة الجيزة، قريبًا)';
+  } else if (!S.photo) t = 'استكشف البيت. دور على <b>صورة العيلة</b> في الصالة.';
   else if (!S.key) t = 'الصورة فيها سر. دور على <b>المفتاح القديم</b> في أوضتك.';
   else if (!S.heard) t = 'افتح درج المكتب في <b>أوضة أبوك</b> وشغل جهاز التسجيل.';
   else if (!S.codeOk) t = 'في صوت فوق. دور على <b>الباب السري</b> في المطبخ واكتب الكود.';
-  else if (!S.map) t = 'ادخل المخزن وخد <b>خريطة أبوك</b>.';
+  else if (!S.note) t = 'ادخل المخزن وخد <b>الورقة الممزقة</b>.';
+  else if (!S.book) t = 'اطلع الدور اللي فوق (السلم في الصالة) ودور في <b>المكتبة</b> على الكتاب اللي مش في مكانه.';
+  else if (!S.map) t = 'الرف اتفتح. ادخل الغرفة السرية وخد <b>خريطة أبوك</b>.';
   else t = 'تمام. الفصل الأول خلص.';
   $('obj').innerHTML = '<span style="color:#e8b85c">المهمة</span><br>' + t;
-  const L = []; if (S.photo) L.push('📷 صورة العيلة'); if (S.key) L.push('🗝️ مفتاح قديم'); if (S.map) L.push('🗺️ خريطة الأب');
+  const L = []; if (S.photo) L.push('📷 صورة العيلة'); if (S.key) L.push('🗝️ مفتاح قديم'); if (S.note) L.push('📜 ورقة ممزقة'); if (S.map) L.push('🗺️ خريطة الأب'); if (S.d1) L.push('📕 دفتر ١'); if (S.d2) L.push('📕 دفتر ٢');
   $('items').style.display = L.length ? 'block' : 'none'; $('items').innerHTML = L.join('<br>');
 }
 let subTimer;
@@ -348,10 +422,10 @@ function closePanel() { uiOpen = false; $('panel').style.display = 'none'; }
 
 // interactables
 const things = [];
-function thing(x, z, label, fn, mesh, cond = () => true) { things.push({ x, z, label, fn, mesh, cond }); }
+function thing(x, z, label, fn, mesh, cond = () => true, lvl = 0) { things.push({ x, z, label, fn, mesh, cond, lvl }); }
 // photo
-const photoM = new THREE.Mesh(new THREE.BoxGeometry(.4, .04, .3), new THREE.MeshStandardMaterial({ color: 0xe8d8b8, emissive: 0x3a2a10 })); photoM.position.set(6, .92, 6.8); photoM.rotation.y = .4; scene.add(photoM);
-thing(6, 6.8, 'التقط صورة العيلة', () => {
+const photoM = new THREE.Mesh(new THREE.BoxGeometry(.4, .04, .3), new THREE.MeshStandardMaterial({ color: 0xe8d8b8, emissive: 0x3a2a10 })); photoM.position.set(5.0, .92, 6.8); photoM.rotation.y = .4; scene.add(photoM);
+thing(5.0, 6.8, 'التقط صورة العيلة', () => {
   S.photo = true; photoM.visible = false; objective();
   panel('<h3>صورة العيلة</h3>أبوك وأمك وكريم الصغير قدام البيت. وراها مكتوب بخط أبوك:<br><b>«المفتاح مستني في مكان نمت فيه كتير. والباب بيسمع الأرقام اللي بتفتكرها: <span style="color:#ffd98a;font-size:26px">٧ - ٢ - ٤</span>»</b>', [['تمام', closePanel]]); sfxPickup();
 }, photoM, () => !S.photo);
@@ -375,7 +449,7 @@ function playMessage() {
 }
 function startBlackout() {
   recLed.material.color.set(0x550000); S.blackout = true; objective();
-  let n = 0; const iv = setInterval(() => { lights.forEach(o => o.l.intensity = Math.random() < .5 ? 0 : o.base * .6); n++; if (n > 12) { clearInterval(iv); lights.forEach(o => o.l.intensity = 0); thump(50, .6, 1); } }, 110);
+  let n = 0; const iv = setInterval(() => { flickerMul = Math.random() < .5 ? 0 : .6; n++; if (n > 12) { clearInterval(iv); lightsOn = false; flickerMul = 1; thump(50, .6, 1); } }, 110);
   setTimeout(() => { sub('...<b>(صوت خطوات في الطابق العلوي)</b>', 5000); thump(80, .25, .9); setTimeout(() => thump(70, .25, .9), 600); setTimeout(() => thump(65, .3, 1), 1200); }, 2500);
   setTimeout(() => { sub('شغل الكشاف (F أو زر «كشاف»). الصوت جاي ناحية المطبخ.', 5000); sfxHeartbeat(); }, 8000);
 }
@@ -398,20 +472,99 @@ function openSecret() {
   sfxDoorOpen(); sfxStoneDoor(); sub('الباب السري اتفتح...', 4000); secret.open = true;
   const m = secret.mesh; const piv = new THREE.Group(); piv.position.set(10, 0, -6.2); scene.add(piv); m.removeFromParent(); piv.add(m); m.position.set(0, WALL_H / 2, .8);
   let t = 0; const iv = setInterval(() => { t += .03; const e = Math.min(1, t / 1.6); piv.rotation.y = (1 - Math.pow(1 - e, 3)) * Math.PI * .5; if (e >= 1) clearInterval(iv); }, 30);
-  storeLight.intensity = 10; objective(); thing(13.5, -5, 'خد خريطة أبوك', () => { S.map = true; mapM.visible = false; objective(); finish(); }, mapM, () => S.codeOk && !S.map);
+  storeLight.intensity = 10; objective(); thing(13.5, -5, 'خد الورقة الممزقة', () => { S.note = true; mapM.visible = false; objective(); sfxPickup(); panel('<h3>ورقة ممزقة</h3>بخط أبوك، نص الصفحة مقطوع:<br><b>«...الخريطة مش في المكان اللي بيدوروا عليه. عمرها ما كانت تحت. افتكر مكتبتي اللي فوق... كتاب واحد دايمًا مش في مكانه...»</b>', [['تمام', closePanel]]); }, mapM, () => S.codeOk && !S.note);
 }
 const mapM = new THREE.Mesh(new THREE.PlaneGeometry(.7, .5), new THREE.MeshStandardMaterial({ color: 0xd8c08a, emissive: 0x4a3510, side: THREE.DoubleSide })); mapM.rotation.x = -Math.PI / 2; mapM.position.set(13.5, 1.0, -5); scene.add(mapM);
 const mapMarker = prop(13.5, -5, 1.2, .8, 1.2, wood, false);
 function finish() {
   S.done = true; sfxWin();
-  panel('<h3>نهاية الفصل الأول: العودة</h3>الخريطة مرسوم عليها طريق للقرية المهجورة وعلامة تحت الهضبة. وفي زاوية الورقة اسم مش بتاعه... «الظل».<br><br><small>ده الجزء التجريبي. الفصل التاني (القرية الصامتة) جاي في التحديث الجاي.</small>', [['العب من جديد', () => location.reload()], ['كمل استكشاف', closePanel]]);
+  panel('<h3>نهاية الفصل الأول: العودة</h3>الخريطة مرسوم عليها طريق للقرية المهجورة وعلامة تحت الهضبة. وفي زاوية الورقة اسم مش بتاعه... «الظل».', [['الفصل الثاني: القرية الصامتة', startChapter2], ['كمل استكشاف', closePanel]]);
 }
-const wallMeshes = walls.filter(w => w.mesh).map(w => w.mesh);
+// secret book + library
+const lib = window.__lib;
+thing(-3.75, -6.9, 'اسحب الكتاب الأحمر', () => {
+  S.book = true; objective(); noiseBurst(.4, 900, 2, .15); tone(160, .3, .08, 'sawtooth', 0, 120);
+  const z0 = lib.redBook.position.z; let t = 0; const iv = setInterval(() => { t += .06; lib.redBook.position.z = z0 + Math.min(1, t) * .22; lib.redBook.rotation.z = -Math.min(1, t) * .12; if (t >= 1) clearInterval(iv); }, 30);
+  setTimeout(() => { sfxStoneDoor(); creak(); sub('حاجة اتحركت ورا الرف...', 4000); let a = 0; const iv2 = setInterval(() => { a += .02; const e = Math.min(1, a / 1.6); lib.secretPivot.rotation.y = (1 - Math.pow(1 - e, 3)) * Math.PI * .52; if (e > .35) lib.secretShelf.open = true; if (e >= 1) { clearInterval(iv2); nicheLight.intensity = 9; objective(); } }, 30); }, 700);
+}, null, () => S.note && !S.book, 1);
+thing(-3.75, -9.2, 'خد خريطة أبوك', () => { S.map = true; nicheMap.visible = false; objective(); sfxPickup(); finish(); }, null, () => S.book && !S.map, 1);
+const wallMeshes = walls.filter(w => w.mesh && !w.mesh.userData.noCam).map(w => w.mesh);
 let near = null;
 function interact() { if (!started || uiOpen) return; initAudio(); if (near) { sfxInteract(); const a = acts.Interact || acts.PickUp; if (a) { actionBusy = true; a.reset().setLoop(THREE.LoopOnce).fadeIn(.1).play(); if (curAct && curAct !== a) curAct.fadeOut(.1); curAct = a; setTimeout(() => { actionBusy = false; }, 900); } near.fn(); } }
 
+
+// ================= CHAPTER 2: the silent village =================
+let villageBuilt = false, shadowFig = null, guardNPC = null, guardDoor = null;
+const lanterns = [];
+function ruin(cx, cz, w, d) {
+  const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+  wall(x0, z0, x1, z0); wall(x0, z0, x0, z1); wall(x1, z0, x1, z1); wall(x0, z1, cx - .8, z1); wall(cx + .8, z1, x1, z1);
+}
+function shadowTick(dt) {
+  if (!shadowFig || S.ch !== 2) return;
+  const d = Math.hypot(player.position.x - shadowFig.position.x, player.position.z - shadowFig.position.z);
+  shadowFig.children.forEach(c => { if (c.userData.eye) c.material.emissiveIntensity = 1.5 + Math.sin(performance.now() * .01) * .8; });
+  if (shadowFig.visible && d < 13) { shadowFig.visible = false; sfxHeartbeat(); setTimeout(sfxHeartbeat, 700); sub('...في حاجة كانت واقفة هناك. اختفت.', 4000); }
+}
+function buildVillage() {
+  if (villageBuilt) return; villageBuilt = true;
+  ruin(46, 20, 6, 5); ruin(74, 20, 6, 5); ruin(46, 42, 7, 5); ruin(72, 44, 8, 6);
+  // well
+  const well = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, .9, 16), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 1 })); well.position.set(60, .45, 31); well.castShadow = !isTouch; scene.add(well);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(.85, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })); hole.rotation.x = -Math.PI / 2; hole.position.set(60, .91, 31); scene.add(hole);
+  walls.push({ minX: 58.8, maxX: 61.2, minZ: 29.8, maxZ: 32.2, id: 'well', lvl: 0 });
+  // lanterns E, S, W
+  [['الشرق', 66, 31], ['الجنوب', 60, 37], ['الغرب', 54, 31]].forEach(([nm, x, z], i) => {
+    const g = new THREE.Group(); const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, 1.6, 8), doorFrameMat); post.position.y = .8; const bulb = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xffaa44, emissiveIntensity: 0 })); bulb.position.y = 1.7; g.add(post, bulb); g.position.set(x, 0, z); g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g);
+    const l = new THREE.PointLight(0xffaa55, 0, 14, 1.6); l.position.set(x, 1.8, z); scene.add(l); lanterns.push({ bulb, l });
+    thing(x, z, 'نوّر فانوس ' + nm, () => {
+      if (S.lant === i) { S.lant++; bulb.material.emissiveIntensity = 3; l.intensity = 14; sfxPickup(); noiseBurst(.3, 800, 1, .1); if (S.lant === 3) { S.guardOpen = true; sub('كل الفوانيس منورة. سمعت صوت قفل بيتفتح ناحية مبنى الحارس.', 6000); thump(60, .5, .8); } else sub('الفانوس نور.', 2500); }
+      else if (S.lant < 3 && !(bulb.material.emissiveIntensity > 0)) { S.lant = 0; lanterns.forEach(o => { o.bulb.material.emissiveIntensity = 0; o.l.intensity = 0; }); sfxWrong(); sub('الترتيب غلط. الفوانيس انطفت كلها.', 4000); }
+      objective();
+    }, null, () => !(bulb.material.emissiveIntensity > 0 && S.lant > i));
+  });
+  // diaries
+  const dm = new THREE.MeshStandardMaterial({ color: 0x5a1a14, emissive: 0x220806 });
+  [[46, 19.2, 'd1', 'الدفتر الأول', '«الحارس سابلنا ورقة قبل ما يختفي: النور لازم يمشي مع الشمس. يبدأ من الجهة اللي بتطلع منها...»'], [74, 19.2, 'd2', 'الدفتر التاني', '«...وبعدها الجنوب، وفي الآخر الجهة اللي بتغيب فيها. الحارس مش بيفتح لحد ما القرية تنور. والظل بيخاف من النور.»']].forEach(([x, z, k, ttl, txt]) => {
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(.8, .6, .8), woodDark); crate.position.set(x, .3, z); scene.add(crate); walls.push({ minX: x - .4, maxX: x + .4, minZ: z - .4, maxZ: z + .4, id: 'crate', lvl: 0 });
+    const book = new THREE.Mesh(new THREE.BoxGeometry(.3, .05, .22), dm); book.position.set(x, .63, z); scene.add(book);
+    thing(x, z + .3, 'اقرأ ' + ttl, () => { S[k] = true; book.visible = false; objective(); sfxPickup(); panel('<h3>' + ttl + '</h3>' + txt, [['تمام', closePanel]]); }, null, () => !S[k]);
+  });
+  // house lights (dim, cold)
+  [[46, 20], [74, 20], [46, 42]].forEach(([x, z]) => { const l = new THREE.PointLight(0x6688cc, 3, 9, 1.8); l.position.set(x, 2.2, z); scene.add(l); });
+  // guard building door
+  { const piv = new THREE.Group(); piv.position.set(71.2, 0, 47); scene.add(piv); const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.5, .1), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 })); leaf.position.set(.8, 1.25, 0); piv.add(leaf);
+    const col = { minX: 71.2, maxX: 72.8, minZ: 46.94, maxZ: 47.06, id: 'gdoor', lvl: 0 }; walls.push(col); guardDoor = { piv, col, t: 0, opening: false };
+    thing(72, 46, 'افتح باب الحارس', () => { if (!S.guardOpen) { sub('الباب مقفول بقفل قديم. القرية لسه مظلمة.', 3500); sfxWrong(); return; } guardDoor.opening = true; col.open = true; sfxDoorOpen(); }, null, () => !guardDoor.opening); }
+  // guard NPC (KayKit Knight, CC0, rigged)
+  loader.load('assets/char/Knight.glb', gltf => {
+    const m = gltf.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (o.material) { o.material = o.material.clone(); o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .25) * vec3(.9,.85,.8) * .8;'); }; } } });
+    const bb = new THREE.Box3().setFromObject(m); m.scale.setScalar(1.9 / (bb.getSize(new THREE.Vector3()).y || 1.9)); const g = new THREE.Group(); g.add(m); g.position.set(72, 0, 42); g.rotation.y = 0; scene.add(g); guardNPC = g;
+    const mx = new THREE.AnimationMixer(m); const clip = gltf.animations.find(c => /^Idle$/.test(c.name)) || gltf.animations.find(c => /idle/i.test(c.name)); if (clip) mx.clipAction(clip).play(); extraMixers.push(mx);
+    thing(72, 42, 'كلّم الحارس', talkGuard, null, () => S.guardOpen && guardDoor.opening && !S.talked);
+  }, undefined, e => console.warn('guard failed', e));
+  // the Shadow (procedural, seen once at a distance)
+  { const g = new THREE.Group(); const bm = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1 }); const body = new THREE.Mesh(new THREE.CylinderGeometry(.18, .5, 2.6, 8), bm); body.position.y = 1.3; const head = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), bm); head.position.y = 2.75; g.add(body, head);
+    [-.1, .1].forEach(x => { const e = new THREE.Mesh(new THREE.SphereGeometry(.04, 6, 6), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff1111, emissiveIntensity: 2 })); e.position.set(x, 2.8, .24); e.userData.eye = true; g.add(e); });
+    g.position.set(60, 0, 56); g.rotation.y = Math.PI; scene.add(g); shadowFig = g; }
+  // props: broken carts and lamp posts
+  for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.4, .8, 1), woodDark); c.position.set(40 + Math.random() * 40, .4, 14 + Math.random() * 40); c.rotation.y = Math.random() * 3; c.castShadow = !isTouch; if (Math.hypot(c.position.x - 60, c.position.z - 31) > 8) scene.add(c); }
+}
+function talkGuard() {
+  const lines = ['<b>الحارس:</b> «كنت مستنيك يا كريم. أبوك سابلك أمانة.»', '<b>الحارس:</b> «الباب اللي تحت الهضبة بيتفتح بالنور. بس اللي بيتبعك مش بشري... الظل شافك.»', '<b>الحارس:</b> «ما تثقش في أي حد، حتى فيا. روح للهضبة، وأنا هفضل أراقب.»'];
+  let i = 0; const show = () => { if (i < lines.length) panel(lines[i], [['التالي', () => { i++; show(); }]]); else { S.talked = true; S.ch2done = true; objective(); sfxWin(); panel('<h3>نهاية الفصل التاني: القرية الصامتة</h3>الفصل التالت: <b>هضبة الجيزة</b> (قريبًا).', [['كمل استكشاف', closePanel], ['ارجع من الأول', () => location.reload()]]); } }; show();
+}
+function startChapter2() {
+  closePanel(); S.ch = 2; const f = $('fade'); f.style.opacity = 1;
+  setTimeout(() => {
+    buildVillage(); level = 0; player.position.set(36, 0, 26); player.rotation.y = Math.PI / 2; look.yaw = yaw = -Math.PI / 2; snapCam = true;
+    scene.fog.color.set(0x0a1020); scene.fog.density = .018; skyMat.uniforms.n.value = 1; sun.intensity = .12; sun.color.set(0x7788cc); hemi.intensity = .16; hemi.color.set(0x3a4a7a); scene.environmentIntensity = .08; renderer.toneMappingExposure = .85;
+    if (!flashOn) toggleFlash(); objective(); f.style.opacity = 0; sub('الفصل التاني: القرية الصامتة. الليل نزل، والقرية ساكتة... شغل الكشاف.', 7000);
+  }, 1400);
+}
+
 // ---------- loop ----------
-let actionBusy = false, snapCam = false, flashOn = false;
+let actionBusy = false, snapCam = false, flashOn = false, wasSt = false; const extraMixers = [];
 function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = !flashOn; sfxFlash(flashOn); $('fl').style.background = flashOn ? '#e8b85caa' : ''; }
 const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(); let intro = 0;
 function frame() {
@@ -432,11 +585,13 @@ function frame() {
       playAct(run ? (acts.Running_A ? 'Running_A' : 'Walking_A') : 'Walking_A', .2);
       if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4);
     } else if (!actionBusy) playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', .3);
-    // front door: player can't leave far
-    player.position.x = Math.max(-60, Math.min(60, player.position.x)); player.position.z = Math.max(-60, Math.min(40, player.position.z));
+    { const px = player.position.x, pz = player.position.z; const onSt = px > SX0 && px < SX1 && pz > SZ0 && pz < SZ1;
+      if (onSt) { player.position.y = THREE.MathUtils.clamp((SZ1 - pz) / (SZ1 - SZ0), 0, 1) * FH; wasSt = true; }
+      else { if (wasSt) { level = pz < 4 ? 1 : 0; wasSt = false; } player.position.y += (level * FH - player.position.y) * Math.min(1, dt * 15); } }
+    player.position.x = Math.max(-100, Math.min(100, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
     // interact prompt
     near = null; let bd = 1.9;
-    for (const th of things) { if (!th.cond()) continue; const d = Math.hypot(th.x - player.position.x, th.z - player.position.z); if (d < bd) { bd = d; near = th; } }
+    for (const th of things) { if (!th.cond() || (th.lvl || 0) !== level) continue; const d = Math.hypot(th.x - player.position.x, th.z - player.position.z); if (d < bd) { bd = d; near = th; } }
     $('prompt').textContent = near ? (isTouch ? '' : '[E] ') + near.label : '';
   }
   flash.intensity = flashOn ? (S.blackout ? 45 : 22) : 0;
@@ -445,14 +600,16 @@ function frame() {
   // camera: smoothed angles, wall-aware distance
   const k = 1 - Math.pow(.0008, dt); yaw += (look.yaw - yaw) * k; pitch += (look.pitch - pitch) * k;
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
-  if (mixer) mixer.update(dt);
+  if (mixer) mixer.update(dt); for (const m of extraMixers) m.update(dt);
+  for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
+  shadowTick(dt);
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
-  const head = new THREE.Vector3(player.position.x, 1.55, player.position.z);
+  const head = new THREE.Vector3(player.position.x, player.position.y + 1.55, player.position.z);
   let dist = 3.6; const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) + .15, Math.cos(yaw) * Math.cos(pitch)).normalize();
   camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.9, hits[0].distance - .35);
-  const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, 2.75); }
+  const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, (player.position.y > 1.6 ? FH : 0) + 2.75); }
   camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false; camera.position.copy(camPos);
-  camera.lookAt(head.x, 1.35, head.z);
+  camera.lookAt(head.x, head.y - .2, head.z);
   // flashlight direction follows facing
   flash.target.position.set(0, 1.2, 6);
   if (composer) composer.render(); else renderer.render(scene, camera);
@@ -460,10 +617,11 @@ function frame() {
 camPos.set(2, 3, 16);
 objective(); frame();
 
+$('go').textContent = 'ابدأ اللعب'; window.__ready = true;
 $('go').onclick = () => {
-  initAudio(); $('start').style.display = 'none'; started = true; if (!window.__noWorld) { loadWorld(); } loadModels();
+  initAudio(); $('start').style.display = 'none'; started = true; try { if (!window.__noWorld) { loadWorld(); } loadModels(); } catch (e) { console.warn(e); }
   sub('بعد المغرب. العربية وقفت قدام بيت أبوك، والريح بتصفّر...', 6000);
-  if (isTouch) { try { const p = document.documentElement.requestFullscreen?.(); (p && p.then ? p : Promise.resolve()).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  if (isTouch) { try { const p = (document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : null); (p && p.then ? p : Promise.resolve()).then(() => (screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : null)).catch(() => {}); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 };
 // debug hook for testing
-window.__game = { camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z) => { player.position.set(x, 0, z); snapCam = true; }, things, interact, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, things, interact, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
