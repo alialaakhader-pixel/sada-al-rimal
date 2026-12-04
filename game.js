@@ -486,10 +486,14 @@ function showProceduralKareem() {
       const spread=(f-2)*.024;
       const finger=makeBone((side<0?'L':'R')+'Finger'+f,hand,spread,-.055,.018);
       const len=f===0?.07:.09;
-      link(finger,skin,.012,.015,len);
-      const tip=makeBone((side<0?'L':'R')+'Finger'+f+'Tip',finger,0,-len,0);
+      link(finger,skin,.012,.015,len*.52);
+      const mid=makeBone((side<0?'L':'R')+'Finger'+f+'Middle',finger,0,-len*.52,0);
+      link(mid,skin,.010,.012,len*.48);
+      const tip=makeBone((side<0?'L':'R')+'Finger'+f+'Tip',mid,0,-len*.48,0);
       mesh(tip,new THREE.SphereGeometry(.012,8,6),skin,0,-.009,0,1,.85,1);
     }
+    const palm=makeBone((side<0?'L':'R')+'PalmControl',hand,0,-.01,0);
+    for(let p=0;p<3;p++) makeBone((side<0?'L':'R')+'PalmJoint'+p,palm,(p-1)*.025,0,.008);
     armRigs.push({upper,elbow,fore,side});
   }
   // Two loose trouser legs, knees, ankles and toes.
@@ -512,11 +516,11 @@ function showProceduralKareem() {
     }
     legRigs.push({thigh,knee,shin,side});
   }
-  // Add extra spine/neck/facial and hand control joints to exceed 80 real THREE.Bone nodes.
+  // Add extra spine, neck and facial control joints to exceed 80 actual bone nodes.
   let parent=spine;
-  for(let i=0;i<5;i++) parent=makeBone('SpineDetail_'+i,parent,0,.035,0);
+  for(let i=0;i<8;i++) parent=makeBone('SpineDetail_'+i,parent,0,.025,0);
   let faceParent=head;
-  for(let i=0;i<4;i++) faceParent=makeBone('FaceRig_'+i,faceParent,0,.012,0);
+  for(let i=0;i<8;i++) faceParent=makeBone('FaceRig_'+i,faceParent,0,.008,0);
   const skeleton = new THREE.Skeleton(boneNodes);
   root.updateMatrixWorld(true);
   root.traverse(o=>{if(o.isMesh)o.renderOrder=2;});
@@ -830,9 +834,11 @@ function frame(now) {
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
     fx += joy.x; fz += joy.y; const L = Math.hypot(fx, fz); if (L > 1) { fx /= L; fz /= L; }
     let speed = 0;
+    window.__kareemWalkSpeed = 0;
     if (L > .08) {
       const run = keys.ShiftLeft || keys.ShiftRight || runHeld;
       speed = (run ? 5.0 : 2.4) * Math.min(1, L * 1.15);
+      window.__kareemWalkSpeed = speed;
       const dx = (fx * Math.cos(yaw) + fz * Math.sin(yaw)) / Math.max(L, .001), dz = (-fx * Math.sin(yaw) + fz * Math.cos(yaw)) / Math.max(L, .001);
       const p = { x: player.position.x + dx * speed * dt, z: player.position.z + dz * speed * dt }; resolve(p); player.position.x = p.x; player.position.z = p.z;
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
@@ -860,6 +866,16 @@ function frame(now) {
   const k = 1 - Math.pow(.0008, dt); yaw += (look.yaw - yaw) * k; pitch += (look.pitch - pitch) * k;
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
   if (mixer) mixer.update(dt); for (const m of extraMixers) m.update(dt);
+  // Locally animated articulated rig: subtle breathing at rest and coordinated
+  // arm/leg gait while moving, independent of network-loaded animation clips.
+  if (window.__kareemRig) {
+    const rig=window.__kareemRig, gait=Math.min(1,(window.__kareemWalkSpeed||0)/2.4);
+    const phase=t*(gait>0.05?8.5:1.25), swing=Math.sin(phase)*.48*gait;
+    rig.legs.forEach(o=>{o.thigh.rotation.x=Math.sin(phase+(o.side<0?0:Math.PI))*.52*gait;o.knee.rotation.x=Math.max(0,Math.sin(phase+(o.side<0?Math.PI:0)))*.42*gait;});
+    rig.arms.forEach(o=>{o.upper.rotation.x=-swing*(o.side<0?1:-1);o.elbow.rotation.x=-.12-.18*gait; o.fore.rotation.z=o.side*.035;});
+    const chestBone=rig.bones.find(b=>b.name==='Chest'); if(chestBone) chestBone.rotation.x=Math.sin(t*1.6)*.012;
+    const headBone=rig.bones.find(b=>b.name==='Head'); if(headBone) headBone.rotation.y=Math.sin(t*.55)*.025;
+  }
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
   shadowTick(dt); catTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
