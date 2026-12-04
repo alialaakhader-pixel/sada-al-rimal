@@ -383,6 +383,35 @@ function configureHero(gltf, sourceName) {
   console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
 }
 let heroPriority = 0;
+// Guaranteed local silhouette: visible immediately even if either GLB fails to load.
+function showProceduralKareem() {
+  if (heroVisualRoot) return;
+  const root = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({color:0x9a6849,roughness:.88});
+  const suit = new THREE.MeshStandardMaterial({color:0x111619,roughness:.92});
+  const trim = new THREE.MeshStandardMaterial({color:0x9b7138,metalness:.55,roughness:.45});
+  const boot = new THREE.MeshStandardMaterial({color:0x090b0d,roughness:.9});
+  const add=(geo,mat,x,y,z,sx=1,sy=1,sz=1)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;root.add(m);return m;};
+  // 1.8m readable human proportions, facing +Z.
+  add(new THREE.CylinderGeometry(.22,.27,.66,12),suit,0,1.18,0,1,.95,.72);
+  add(new THREE.SphereGeometry(.25,14,12),skin,0,1.72,.015,.82,1.05,.82);
+  add(new THREE.SphereGeometry(.115,12,10),skin,0,1.98,.015,1,.78,.9);
+  add(new THREE.BoxGeometry(.18,.055,.08),suit,0,2.055,.035);
+  for(const side of [-1,1]){
+    add(new THREE.CylinderGeometry(.105,.09,.72,10),suit,side*.145,.57,0,1,1,1);
+    add(new THREE.SphereGeometry(.11,10,8),suit,side*.145,.12,.04,1.25,.55,1.5);
+    add(new THREE.CylinderGeometry(.075,.09,.56,10),suit,side*.29,1.22,0,1,1,1);
+    add(new THREE.SphereGeometry(.075,10,8),skin,side*.29,.91,.015);
+    add(new THREE.CylinderGeometry(.075,.085,.13,10),boot,side*.145,.065,.08,1,1,1.5);
+    add(new THREE.BoxGeometry(.055,.22,.09),trim,side*.145,1.22,.205);
+  }
+  add(new THREE.BoxGeometry(.48,.09,.1),trim,0,.91,.12);
+  add(new THREE.TorusGeometry(.18,.035,7,16),trim,0,1.72,.01,1,.75,1);
+  add(new THREE.SphereGeometry(.035,8,6),new THREE.MeshBasicMaterial({color:0x19b9b1}),0,1.73,.23);
+  const rootWrap=new THREE.Group(); rootWrap.add(root); heroVisualRoot=rootWrap; player.add(rootWrap);
+  rootWrap.position.y=0; window.__heroLoaded=true; window.__heroSource='procedural guaranteed local Kareem';
+}
+showProceduralKareem();
 function loadFallbackHero() {
   loader.load('assets/char/Rogue_Hooded.glb', gltf => {
     if (heroPriority >= 2) return;
@@ -726,11 +755,14 @@ function frame(now) {
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + 1.58, player.position.z);
-  let dist = 3.6; const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) + .15, Math.cos(yaw) * Math.cos(pitch)).normalize();
+  // Slightly lower, tighter over-shoulder camera keeps Kareem in frame and
+  // avoids looking down from an excessively high angle.
+  let dist = isTouch ? 3.0 : 3.35;
+  const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) * .72 + .035, Math.cos(yaw) * Math.cos(pitch)).normalize();
   camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.9, hits[0].distance - .35);
   const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, (player.position.y > 1.6 ? FH : 0) + 2.75); }
   camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false; camera.position.copy(camPos);
-  camera.lookAt(head.x, head.y - .08, head.z);
+  camera.lookAt(head.x, head.y - .22, head.z);
   // flashlight direction follows facing
   flash.target.position.set(0, 1.2, 6);
   if (composer) composer.render(); else renderer.render(scene, camera);
@@ -802,8 +834,14 @@ function decorHouse() {
     b.rotation.y=(Math.random()-.5)*.04; b.rotation.z=(Math.random()-.5)*.025;
   }
   // Interior beams, hanging fabric, wall lamps and lived-in clutter.
-  for(const x of [-7.5,-2.2,3.1,8.2]){
+  for(const x of [-7.5,-2.2,3.1]){
     const beam=detail(new THREE.BoxGeometry(.16,.18,15.2),woodDark,x,2.83,0);
+    beam.castShadow=!isTouch;
+  }
+  // Keep the stairwell completely clear: split the ceiling beam on both sides
+  // of the stair run (z=1.4..7.6) so no lintel crosses the player's head.
+  for(const [z,len] of [[-3.0,9.0],[8.05,.9]]){
+    const beam=detail(new THREE.BoxGeometry(.16,.18,len),woodDark,8.2,2.83,z);
     beam.castShadow=!isTouch;
   }
   const fabric = new THREE.MeshStandardMaterial({color:0x6b3c2e,roughness:1,side:THREE.DoubleSide});
