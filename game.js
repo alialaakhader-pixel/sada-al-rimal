@@ -408,7 +408,7 @@ function showProceduralKareem() {
   add(new THREE.BoxGeometry(.48,.09,.1),trim,0,.91,.12);
   add(new THREE.TorusGeometry(.18,.035,7,16),trim,0,1.72,.01,1,.75,1);
   add(new THREE.SphereGeometry(.035,8,6),new THREE.MeshBasicMaterial({color:0x19b9b1}),0,1.73,.23);
-  const rootWrap=new THREE.Group(); rootWrap.add(root); heroVisualRoot=rootWrap; player.add(rootWrap);
+  const rootWrap=new THREE.Group(); rootWrap.add(root); heroVisualRoot=rootWrap; player.add(rootWrap); rootWrap.visible=true; root.visible=true; root.traverse(o=>{o.visible=true; if(o.isMesh){o.frustumCulled=false; o.renderOrder=2;}});
   rootWrap.position.y=0; window.__heroLoaded=true; window.__heroSource='procedural guaranteed local Kareem';
 }
 showProceduralKareem();
@@ -419,17 +419,11 @@ function loadFallbackHero() {
     configureHero(gltf,'KayKit offline fallback');
   }, undefined, e => console.warn('fallback character failed',e));
 }
-// Load the bundled character first so Kareem is visible even when the remote model is blocked.
-loadFallbackHero();
-// Upgrade to the realistic CC0 human when the network model finishes loading.
-{
-  const remoteHero = 'https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb';
-  loader.load(remoteHero, gltf => {
-    if (heroPriority >= 2) return;
-    heroPriority = 2;
-    configureHero(gltf,'Grab3D Man Base Mesh CC0 rigged');
-  }, undefined, e => console.warn('remote realistic hero unavailable; keeping offline character',e));
-}
+// Keep the guaranteed visible local Kareem mesh active. The imported GLBs
+// previously replaced him with assets that could render off-camera/invisible.
+// Re-enable skeletal GLB replacement only after validating the asset bounds.
+window.__heroLoaded = true;
+window.__heroSource = 'local visible Kareem mesh';
 
 player.position.set(2, 0, 11); scene.add(player);
 const flash = new THREE.SpotLight(0xfff0c8, 0, 18, .55, .5, 1.2); flash.position.set(0, 1.5, 0); player.add(flash); flash.target.position.set(0, 1.2, 5); player.add(flash.target);
@@ -754,15 +748,14 @@ function frame(now) {
   shadowTick(dt); catTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
-  const head = new THREE.Vector3(player.position.x, player.position.y + 1.58, player.position.z);
-  // Slightly lower, tighter over-shoulder camera keeps Kareem in frame and
-  // avoids looking down from an excessively high angle.
-  let dist = isTouch ? 3.0 : 3.35;
-  const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) * .72 + .035, Math.cos(yaw) * Math.cos(pitch)).normalize();
+  const head = new THREE.Vector3(player.position.x, player.position.y + 1.25, player.position.z);
+  // True third-person follow camera: keep the whole 1.8m avatar visible.
+  let dist = isTouch ? 5.0 : 5.6;
+  const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) * .38 + .045, Math.cos(yaw) * Math.cos(pitch)).normalize();
   camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.9, hits[0].distance - .35);
   const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, (player.position.y > 1.6 ? FH : 0) + 2.75); }
   camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false; camera.position.copy(camPos);
-  camera.lookAt(head.x, head.y - .22, head.z);
+  camera.lookAt(head.x, head.y - .18, head.z);
   // flashlight direction follows facing
   flash.target.position.set(0, 1.2, 6);
   if (composer) composer.render(); else renderer.render(scene, camera);
