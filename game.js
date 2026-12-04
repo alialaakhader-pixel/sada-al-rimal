@@ -12,10 +12,13 @@ const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in wind
 if (isTouch) document.body.classList.add('touch');
 
 // ---------- renderer / scene ----------
-let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' }); } catch (e) { if (window.__showErr) __showErr('WebGL مش شغال على المتصفح ده: ' + e.message); throw e; }
-renderer.setPixelRatio(isTouch ? 1 : Math.min(devicePixelRatio, 2));
+let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance', precision: 'highp' }); } catch (e) { if (window.__showErr) __showErr('WebGL مش شغال على المتصفح ده: ' + e.message); throw e; }
+// Higher internal resolution and hardware anisotropy reduce the soft/pixelated look without forcing full native 3x DPR on mobile.
+const renderDpr = isTouch ? Math.min(devicePixelRatio || 1, 1.65) : Math.min(devicePixelRatio || 1, 2.25);
+renderer.setPixelRatio(renderDpr);
+renderer.capabilities.getMaxAnisotropy && (renderer.userData.maxAnisotropy = renderer.capabilities.getMaxAnisotropy());
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = !isTouch; renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true; renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -41,7 +44,7 @@ let skyMat;
 }
 const sun = new THREE.DirectionalLight(0xffb070, 2.2);
 sun.position.set(-60, 28, -40);
-sun.castShadow = !isTouch; sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+sun.castShadow = true; sun.shadow.mapSize.set(isTouch ? 1536 : 3072, isTouch ? 1536 : 3072); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 200 });
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xffc89a, 0x5a3a24, 1.0);
@@ -52,7 +55,7 @@ function canvasTex(w, h, draw, rep = [1, 1]) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = isTouch ? 1 : 4; return t;
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(renderer.userData.maxAnisotropy || 4, isTouch ? 4 : 8); return t;
 }
 const noise = (ctx, w, h, n, a) => { for (let i = 0; i < n; i++) { ctx.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); } };
 const sandTex = canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#c99a5f'; x.fillRect(0, 0, w, h); noise(x, w, h, 9000, .12); for (let i = 0; i < 30; i++) { x.strokeStyle = 'rgba(120,80,40,.12)'; x.beginPath(); const y = Math.random() * h; x.moveTo(0, y); x.bezierCurveTo(w / 3, y + 12, 2 * w / 3, y - 12, w, y); x.stroke(); } }, [60, 60]);
@@ -330,22 +333,28 @@ function configureHero(gltf, sourceName) {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const mat of mats) {
+    o.material = Array.isArray(o.material) ? o.material.map(v=>v.clone()) : o.material.clone();
+    const uniqueMats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const mat of uniqueMats) {
       if (!mat || !mat.color) continue;
       const tag = (String(o.name||'')+' '+String(mat.name||'')).toLowerCase();
       // Turn the neutral base outfit into a matte-black field uniform while preserving skin.
-      if (/shirt|top|short|trouser|pant|cloth|fabric|jacket|boot|shoe/i.test(tag)) {
-        mat.color.set(/short|trouser|pant/i.test(tag) ? 0x171a1d : 0x111518);
-        mat.roughness = .88; mat.metalness = .08;
+      if (/shirt|top|short|trouser|pant|cloth|fabric|jacket|boot|shoe|uniform|suit/i.test(tag)) {
+        mat.color.set(/short|trouser|pant|boot|shoe/i.test(tag) ? 0x171a1d : 0x111518);
+        mat.roughness = .9; mat.metalness = .035;
+      } else if (/skin|face|body|arm|leg/i.test(tag)) {
+        mat.color.set(0xb9825e); mat.roughness = .82; mat.metalness = 0;
       }
-      mat.envMapIntensity = .72;
+      mat.envMapIntensity = .9;
     }
   });
-  player.add(m);
-  // The gear is deliberately separate so the hero remains usable with alternate rigs.
+  // Keep the body and equipment in one visual root so the outfit never drifts away from Kareem.
+  const visualRoot = new THREE.Group();
+  visualRoot.add(m);
   const fieldGear = createKareemFieldGear(THREE);
   fieldGear.scale.setScalar(.94);
-  player.add(fieldGear);
+  visualRoot.add(fieldGear);
+  player.add(visualRoot);
   handBone = null;
   m.traverse(o => {
     if (!handBone && (o.isBone || /hand.*r|r.*hand|handslot\.r/i.test(o.name||''))) {
