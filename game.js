@@ -980,7 +980,10 @@ function buildVillage() {
     const g = new THREE.Group(); g.add(m); g.position.copy(ADV_A); scene.add(g); adventurerNPC = g;
     groundChild(g, m, 1.45);
     advGLTF = gltf;
-    const clip = gltf.animations && gltf.animations[0];
+    // Root position tracks from the Sketchfab export drift the mesh away from
+    // its group, so only the bone rotations are kept.
+    const raw = gltf.animations && gltf.animations[0];
+    const clip = raw ? new THREE.AnimationClip(raw.name, raw.duration, raw.tracks.filter(t => !/\.position$/.test(t.name))) : null;
     if (clip) { const mx = new THREE.AnimationMixer(m); advAct = mx.clipAction(clip); advAct.play(); advAct.timeScale = 1; extraMixers.push(mx); }
     const glow = new THREE.PointLight(0xffb066, 3.2, 9, 1.8); glow.position.set(0, 1.25, 0); g.add(glow);
   }, undefined, e => console.warn('adventurer failed', e));
