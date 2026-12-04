@@ -12,9 +12,9 @@ if (isTouch) document.body.classList.add('touch');
 
 // ---------- renderer / scene ----------
 let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' }); } catch (e) { if (window.__showErr) __showErr('WebGL مش شغال على المتصفح ده: ' + e.message); throw e; }
-renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
+renderer.setPixelRatio(isTouch ? 1 : Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = !isTouch; renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -40,7 +40,7 @@ let skyMat;
 }
 const sun = new THREE.DirectionalLight(0xffb070, 2.2);
 sun.position.set(-60, 28, -40);
-sun.castShadow = true; sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+sun.castShadow = !isTouch; sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 200 });
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xffc89a, 0x5a3a24, 1.0);
@@ -51,7 +51,7 @@ function canvasTex(w, h, draw, rep = [1, 1]) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = isTouch ? 1 : 4; return t;
 }
 const noise = (ctx, w, h, n, a) => { for (let i = 0; i < n; i++) { ctx.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); } };
 const sandTex = canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#c99a5f'; x.fillRect(0, 0, w, h); noise(x, w, h, 9000, .12); for (let i = 0; i < 30; i++) { x.strokeStyle = 'rgba(120,80,40,.12)'; x.beginPath(); const y = Math.random() * h; x.moveTo(0, y); x.bezierCurveTo(w / 3, y + 12, 2 * w / 3, y - 12, w, y); x.stroke(); } }, [60, 60]);
@@ -72,7 +72,7 @@ for (let i = 0; i < 26; i++) {
 }
 // pyramid (user-supplied, CC-BY 4.0, credits in credits.html)
 const loader = new GLTFLoader();
-loader.load('assets/pyramid/scene.gltf', gltf => {
+loader.load('assets/pyramid/scene.glb', gltf => {
   const m = gltf.scene;
   const box = new THREE.Box3().setFromObject(m); const size = box.getSize(new THREE.Vector3());
   const s = 90 / Math.max(size.x, size.z);
@@ -102,9 +102,11 @@ function loadWorld() {
 
 
 // ---------- user-supplied models (all CC0 / CC-BY / CC-BY-SA, see credits.html) ----------
+const gltfCache = {};
+function getGLTF(url) { return gltfCache[url] || (gltfCache[url] = new Promise((res, rej) => loader.load(url, res, undefined, rej))); }
 function placeModel(url, { size, along = 'max', x, y = 0, z, ry = 0, rx = 0, rz = 0, solid = 0, name }) {
-  loader.load(url, gltf => {
-    const m = gltf.scene; m.updateMatrixWorld(true);
+  getGLTF(url).then(gltf => {
+    const m = gltf.scene.clone(true); m.updateMatrixWorld(true);
     let b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3());
     const dim = along === 'y' ? sz.y : Math.max(sz.x, sz.y, sz.z);
     const s = size / dim; m.scale.setScalar(s);
@@ -116,14 +118,14 @@ function placeModel(url, { size, along = 'max', x, y = 0, z, ry = 0, rx = 0, rz 
     scene.add(g); models[name] = g;
     if (solid) walls.push({ minX: x - solid, maxX: x + solid, minZ: z - solid, maxZ: z + solid, id: name });
     console.log('model', name, 'ok');
-  }, undefined, e => console.warn(name, 'failed', e));
+  }).catch(e => console.warn(name, 'failed', e));
 }
 const models = {};
 function loadModels() {
-  placeModel('assets/scarab/scene.gltf', { size: .16, x: -9.3, y: .8, z: -6.7, name: 'scarab' });
-  placeModel('assets/cat/scene.gltf', { size: .55, along: 'y', x: -1.8, y: 1.8, z: 7.2, ry: Math.PI, name: 'cat' });
-  placeModel('assets/khopesh/scene.gltf', { size: 1.3, x: -9.82, y: 1.5, z: -3.6, ry: Math.PI / 2, rz: Math.PI / 2, name: 'khopesh' });
-  placeModel('assets/pillars/scene.gltf', { size: 2.9, along: 'y', x: 14.3, y: 0, z: -5, ry: -Math.PI / 2, solid: .7, name: 'pillars' });
+  placeModel('assets/scarab/scene.glb', { size: .16, x: -9.3, y: .8, z: -6.7, name: 'scarab' });
+  placeModel('assets/cat/scene.glb', { size: .55, along: 'y', x: -1.8, y: 1.8, z: 7.2, ry: Math.PI, name: 'cat' });
+  placeModel('assets/khopesh/scene.glb', { size: 1.3, x: -9.82, y: 1.5, z: -3.6, ry: Math.PI / 2, rz: Math.PI / 2, name: 'khopesh' });
+  placeModel('assets/pillars/scene.glb', { size: 2.9, along: 'y', x: 14.3, y: 0, z: -5, ry: -Math.PI / 2, solid: .7, name: 'pillars' });
   decorHouse();
 }
 
@@ -284,7 +286,7 @@ const woodDark = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .65, 
 LV = 0;
 const nicheMap = new THREE.Mesh(new THREE.PlaneGeometry(.7, .5), new THREE.MeshStandardMaterial({ color: 0xd8c08a, emissive: 0x4a3510, side: THREE.DoubleSide })); nicheMap.rotation.x = -Math.PI / 2; nicheMap.position.set(-3.75, FH + .95, -9.4); scene.add(nicheMap);
 const nicheTable = new THREE.Mesh(new THREE.BoxGeometry(1.2, .9, .8), woodDark); nicheTable.position.set(-3.75, FH + .45, -9.4); scene.add(nicheTable);
-const nicheLight = new THREE.PointLight(0xffc070, 0, 6, 1.6); nicheLight.position.set(-3.75, FH + 2, -9.2); scene.add(nicheLight);
+const nicheLight = new THREE.PointLight(0xffc070, 0, 6, 1.6); window.__nicheLight = nicheLight; nicheLight.position.set(-3.75, FH + 2, -9.2); scene.add(nicheLight);
 // library lights (upper level only)
 room(-2.5, 2.2, 0xffc27a, 10, 12, 1); room(-6, -3, 0xffb060, 7, 10, 1); room(1, -3, 0xffb060, 7, 10, 1); room(7.8, -4, 0xffc27a, 6, 9, 1);
 
@@ -503,7 +505,7 @@ function interact() { if (!started || uiOpen) return; initAudio(); if (near) { s
 
 
 // ================= CHAPTER 2: the silent village =================
-let villageBuilt = false, shadowFig = null, guardNPC = null, guardDoor = null;
+const villageLights = []; let villageBuilt = false, shadowFig = null, guardNPC = null, guardDoor = null;
 const lanterns = [];
 function ruin(cx, cz, w, d) {
   const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
@@ -527,7 +529,7 @@ function buildVillage() {
   // lanterns E, S, W
   [['الشرق', 66, 31], ['الجنوب', 60, 37], ['الغرب', 54, 31]].forEach(([nm, x, z], i) => {
     const g = new THREE.Group(); const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, 1.6, 8), doorFrameMat); post.position.y = .8; const bulb = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xffaa44, emissiveIntensity: 0 })); bulb.position.y = 1.7; g.add(post, bulb); g.position.set(x, 0, z); g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g);
-    const l = new THREE.PointLight(0xffaa55, 0, 14, 1.6); l.position.set(x, 1.8, z); scene.add(l); lanterns.push({ bulb, l });
+    const l = new THREE.PointLight(0xffaa55, 0, 14, 1.6); l.position.set(x, 1.8, z); scene.add(l); lanterns.push({ bulb, l }); villageLights.push(l);
     thing(x, z, 'نوّر فانوس ' + nm, () => {
       if (S.lant === i) { S.lant++; bulb.material.emissiveIntensity = 3; l.intensity = 14; sfxPickup(); noiseBurst(.3, 800, 1, .1); if (S.lant === 3) { S.guardOpen = true; sub('كل الفوانيس منورة. سمعت صوت قفل بيتفتح ناحية مبنى الحارس.', 6000); thump(60, .5, .8); } else sub('الفانوس نور.', 2500); }
       else if (S.lant < 3 && !(bulb.material.emissiveIntensity > 0)) { S.lant = 0; lanterns.forEach(o => { o.bulb.material.emissiveIntensity = 0; o.l.intensity = 0; }); sfxWrong(); sub('الترتيب غلط. الفوانيس انطفت كلها.', 4000); }
@@ -543,7 +545,7 @@ function buildVillage() {
     thing(x, z + .3, 'اقرأ ' + ttl, () => { S[k] = true; book.visible = false; objective(); sfxPickup(); panel('<h3>' + ttl + '</h3>' + txt, [['تمام', closePanel]]); }, null, () => !S[k]);
   });
   // house lights (dim, cold)
-  [[46, 20], [74, 20], [46, 42]].forEach(([x, z]) => { const l = new THREE.PointLight(0x6688cc, 3, 9, 1.8); l.position.set(x, 2.2, z); scene.add(l); });
+  [[46, 20], [74, 20], [46, 42]].forEach(([x, z]) => { const l = new THREE.PointLight(0x6688cc, 3, 9, 1.8); l.position.set(x, 2.2, z); scene.add(l); villageLights.push(l); });
   // guard building door
   { const piv = new THREE.Group(); piv.position.set(71.2, 0, 47); scene.add(piv); const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.5, .1), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 })); leaf.position.set(.8, 1.25, 0); piv.add(leaf);
     const col = { minX: 71.2, maxX: 72.8, minZ: 46.94, maxZ: 47.06, id: 'gdoor', lvl: 0 }; walls.push(col); guardDoor = { piv, col, t: 0, opening: false };
@@ -569,7 +571,7 @@ function talkGuard() {
 function startChapter2() {
   closePanel(); S.ch = 2; const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
-    buildVillage(); level = 0; player.position.set(36, 0, 26); player.rotation.y = Math.PI / 2; look.yaw = yaw = -Math.PI / 2; snapCam = true;
+    lights.forEach(o => { o.l.visible = false; }); if (window.__nicheLight) window.__nicheLight.visible = false; buildVillage(); level = 0; player.position.set(36, 0, 26); player.rotation.y = Math.PI / 2; look.yaw = yaw = -Math.PI / 2; snapCam = true;
     scene.fog.color.set(0x0a1020); scene.fog.density = .018; skyMat.uniforms.n.value = 1; sun.intensity = .12; sun.color.set(0x7788cc); hemi.intensity = .16; hemi.color.set(0x3a4a7a); scene.environmentIntensity = .08; renderer.toneMappingExposure = .85;
     if (!flashOn) toggleFlash(); objective(); f.style.opacity = 0; sub('الفصل التاني: القرية الصامتة. الليل نزل، والقرية ساكتة... شغل الكشاف.', 7000);
   }, 1400);
@@ -579,8 +581,9 @@ function startChapter2() {
 let actionBusy = false, snapCam = false, flashOn = false, wasSt = false; const extraMixers = [];
 function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = !flashOn; sfxFlash(flashOn); $('fl').style.background = flashOn ? '#e8b85caa' : ''; }
 const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(); let intro = 0;
-function frame() {
+function frame(now) {
   requestAnimationFrame(frame);
+  now = now || performance.now(); if (capMs && now - lastRender < capMs - 2) return; lastRender = now; qTick(now);
   const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; hudRPG(); const t = clock.elapsedTime;
   if (started && !uiOpen) {
     let fx = 0, fz = 0;
@@ -659,8 +662,8 @@ function urn(x, z, s = 1) {
   const ucol = { minX: x - .3 * s, maxX: x + .3 * s, minZ: z - .3 * s, maxZ: z + .3 * s, id: 'urn', lvl: 0 }; walls.push(ucol); urns.push({ g, x, z, col: ucol, hit: false });
 }
 function decorHouse() {
-  placeModel('assets/cat/scene.gltf', { size: 1.7, along: 'y', x: -2.4, y: 0, z: 8.75, ry: Math.PI, solid: .45, name: 'catL' });
-  placeModel('assets/cat/scene.gltf', { size: 1.7, along: 'y', x: 6.4, y: 0, z: 8.75, ry: Math.PI, solid: .45, name: 'catR' });
+  placeModel('assets/cat/scene.glb', { size: 1.7, along: 'y', x: -2.4, y: 0, z: 8.75, ry: Math.PI, solid: .45, name: 'catL' });
+  placeModel('assets/cat/scene.glb', { size: 1.7, along: 'y', x: 6.4, y: 0, z: 8.75, ry: Math.PI, solid: .45, name: 'catR' });
   obelisk(-4.6, 9.6, 3.4); obelisk(8.4, 9.6, 3.4);
   urn(-1.2, 8.9); urn(5.2, 8.9);
 }
@@ -668,7 +671,8 @@ function decorHouse() {
 // ================= CHAPTER 3: the catacombs =================
 const CB = { x0: 146, x1: 212, z0: -9, z1: 9 };
 let catBuilt = false, catDoor = null;
-const catSpikes = [], catBlades = [], catLights = [], catPlates = [];
+const catSpikes = [], catBlades = [], catLights = [], catPlates = [], catPool = [], catCull = ['catC1', 'catC2', 'catC3', 'catC4', 'catPil1', 'catPil2'];
+let catPoolT = 0;
 const CAT_ORDER = [2, 0, 3, 1]; // III, I, IV, II
 function catStone() { return new THREE.MeshStandardMaterial({ map: sandTex, color: 0x8f8676, bumpMap: sandTex, bumpScale: 1.2, roughness: 1 }); }
 const catWallMat = catStone();
@@ -684,8 +688,7 @@ function torch(x, z, y = 2.3) {
   const stick = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, .5, 6), woodDark); stick.position.y = -.25;
   const flame = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffbb66, emissive: 0xff7722, emissiveIntensity: 3 })); flame.scale.y = 1.5;
   g.add(stick, flame); g.position.set(x, y, z); scene.add(g);
-  const l = new THREE.PointLight(0xff9a44, 6, 10, 1.8); l.position.set(x, y + .15, z); scene.add(l);
-  catLights.push({ l, flame, base: 6 });
+  catLights.push({ pos: new THREE.Vector3(x, y + .15, z), flame, base: 7.5 });
 }
 function spikeTrap(x, z, off = 0) {
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x8d8d8d, metalness: .75, roughness: .35 });
@@ -727,10 +730,17 @@ function catTick(dt) {
     b.col.open = true; { const bm = b.piv.children[1], wp = bm.getWorldPosition(new THREE.Vector3()); if (Math.abs(player.position.x - wp.x) < .95 && Math.abs(player.position.z - wp.z) < .6 && jy < .7) hurt(20); }
   }
   if (catDoor) { catDoor.t += ((catDoor.open ? 1 : 0) - catDoor.t) * Math.min(1, dt * 2); catDoor.piv.position.y = -catDoor.t * 3.2; catDoor.col.open = catDoor.t > .5; }
-  for (const o of catLights) { const f = .85 + Math.sin(t * 9 + o.l.position.x) * .1 + Math.sin(t * 23 + o.l.position.z) * .05; o.l.intensity = o.base * f; o.flame.material.emissiveIntensity = 2.6 * f; }
+  catPoolT -= dt;
+  if (catPoolT <= 0) { catPoolT = .25; const px = player.position.x, pz = player.position.z;
+    for (const o of catLights) o.d = Math.hypot(o.pos.x - px, o.pos.z - pz);
+    const near = catLights.slice().sort((a, b) => a.d - b.d); catPool.forEach((l, i) => { l.userData.src = near[i] || null; });
+    for (const k of catCull) { const m = models[k]; if (m) m.visible = Math.hypot(m.position.x - px, m.position.z - pz) < 30; } }
+  catPool.forEach(l => { const o = l.userData.src; if (!o) { l.intensity = 0; return; } const f = .85 + Math.sin(t * 9 + o.pos.x) * .1 + Math.sin(t * 23 + o.pos.z) * .05; l.position.copy(o.pos); l.intensity = o.base * f; });
+  for (const o of catLights) { const f = .85 + Math.sin(t * 9 + o.pos.x) * .1; o.flame.material.emissiveIntensity = 2.6 * f; }
 }
 function buildCatacombs() {
   if (catBuilt) return; catBuilt = true;
+  for (let i = 0; i < (isTouch ? 4 : 8); i++) { const l = new THREE.PointLight(0xff9a44, 0, 11, 1.8); scene.add(l); catPool.push(l); }
   // floor + ceiling
   const fm = new THREE.MeshStandardMaterial({ map: sandTex, color: 0x7d7464, roughness: 1 });
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(CB.x1 - CB.x0, CB.z1 - CB.z0), fm); fl.rotation.x = -Math.PI / 2; fl.position.set((CB.x0 + CB.x1) / 2, .03, 0); fl.receiveShadow = !isTouch; scene.add(fl);
@@ -744,8 +754,8 @@ function buildCatacombs() {
   cw(196, -9, 196, -1); cw(196, 1, 196, 9);
   // entrance chamber decorations
   torch(148.6, -3.2); torch(148.6, 3.2);
-  placeModel('assets/cat/scene.gltf', { size: 2.0, along: 'y', x: 152, y: 0, z: -2.6, ry: 0, solid: .55, name: 'catC1' });
-  placeModel('assets/cat/scene.gltf', { size: 2.0, along: 'y', x: 152, y: 0, z: 2.6, ry: 0, solid: .55, name: 'catC2' });
+  placeModel('assets/cat/scene.glb', { size: 2.0, along: 'y', x: 152, y: 0, z: -2.6, ry: 0, solid: .55, name: 'catC1' });
+  placeModel('assets/cat/scene.glb', { size: 2.0, along: 'y', x: 152, y: 0, z: 2.6, ry: 0, solid: .55, name: 'catC2' });
   urn(150, -1.6); urn(150, 1.6);
   thing(148.8, 0, 'اطلع من البير', exitCatacombs, null, () => S.ch === 3);
   // blade corridor
@@ -768,16 +778,16 @@ function buildCatacombs() {
   // burial chamber
   torch(199, -3.5); torch(199, 3.5); torch(207, -3.5); torch(207, 3.5); torch(201.5, -3.5); torch(201.5, 3.5);
   { const sl = new THREE.PointLight(0xffbb66, 9, 14, 1.8); sl.position.set(204, 2.8, -1.2); scene.add(sl); }
-  placeModel('assets/cat/scene.gltf', { size: 2.3, along: 'y', x: 199.5, y: 0, z: -2.6, ry: Math.PI / 2, solid: .6, name: 'catC3' });
-  placeModel('assets/cat/scene.gltf', { size: 2.3, along: 'y', x: 199.5, y: 0, z: 2.6, ry: -Math.PI / 2, solid: .6, name: 'catC4' });
-  placeModel('assets/pillars/scene.gltf', { size: 3.1, along: 'y', x: 203, y: 0, z: -3.2, ry: 0, solid: .8, name: 'catPil1' });
-  placeModel('assets/pillars/scene.gltf', { size: 3.1, along: 'y', x: 203, y: 0, z: 3.2, ry: 0, solid: .8, name: 'catPil2' });
+  placeModel('assets/cat/scene.glb', { size: 2.3, along: 'y', x: 199.5, y: 0, z: -2.6, ry: Math.PI / 2, solid: .6, name: 'catC3' });
+  placeModel('assets/cat/scene.glb', { size: 2.3, along: 'y', x: 199.5, y: 0, z: 2.6, ry: -Math.PI / 2, solid: .6, name: 'catC4' });
+  placeModel('assets/pillars/scene.glb', { size: 3.1, along: 'y', x: 203, y: 0, z: -3.2, ry: 0, solid: .8, name: 'catPil1' });
+  placeModel('assets/pillars/scene.glb', { size: 3.1, along: 'y', x: 203, y: 0, z: 3.2, ry: 0, solid: .8, name: 'catPil2' });
   // sarcophagus
   { const sm = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xb9a684, roughness: .9 });
     const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 1.3), sm); base.position.set(204, .5, -1.4); base.castShadow = !isTouch; scene.add(base);
     const lid = new THREE.Mesh(new THREE.BoxGeometry(2.7, .22, 1.4), sm); lid.position.set(204, 1.11, -1.4); lid.rotation.z = .04; scene.add(lid);
     walls.push({ minX: 202.7, maxX: 205.3, minZ: -2.1, maxZ: -.7, id: 'sarc', lvl: 0 });
-    placeModel('assets/scarab/scene.gltf', { size: .5, x: 204, y: 1.22, z: -1.4, name: 'catScarab' }); }
+    placeModel('assets/scarab/scene.glb', { size: .5, x: 204, y: 1.22, z: -1.4, name: 'catScarab' }); }
   thing(204, -2.9, 'خد الجعران الدهب من التابوت', stealArtifact, null, () => S.ch === 3 && !S.artifact && !S.sold);
   [[156, 3], [156, -3], [166, 3], [166, -3], [208, -3], [208, 3]].forEach(([x, z]) => urn(x, z));
   thing(204, -.2, 'اقرأ نقش التابوت', () => {
@@ -788,6 +798,7 @@ function buildCatacombs() {
 }
 function exitCatacombs() {
   const f = $('fade'); f.style.opacity = 1;
+  villageLights.forEach(l => l.visible = true);
   setTimeout(() => { S.ch = 2; player.position.set(60, 0, 33.5); player.rotation.y = Math.PI; look.yaw = yaw = Math.PI; snapCam = true;
     scene.fog.color.set(0x0a1020); scene.fog.density = .018; sun.intensity = .12; sun.color.set(0x7788cc); hemi.intensity = .16; hemi.color.set(0x3a4a7a); scene.environmentIntensity = .08; renderer.toneMappingExposure = .85;
     objective(); f.style.opacity = 0; sub('رجعت للقرية.', 3000); }, 1200);
@@ -795,7 +806,7 @@ function exitCatacombs() {
 function enterCatacombs() {
   closePanel(); S.ch = 3; const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
-    buildCatacombs(); level = 0; player.position.set(148.5, 0, 0); player.rotation.y = Math.PI / 2; look.yaw = yaw = Math.PI / 2; snapCam = true;
+    villageLights.forEach(l => l.visible = false); buildCatacombs(); level = 0; player.position.set(148.5, 0, 0); player.rotation.y = Math.PI / 2; look.yaw = yaw = Math.PI / 2; snapCam = true;
     scene.fog.color.set(0x0b0906); scene.fog.density = .055; skyMat.uniforms.n.value = 1; sun.intensity = .04; hemi.intensity = .10; hemi.color.set(0x6a5a44); scene.environmentIntensity = .04; renderer.toneMappingExposure = 1.05;
     if (!flashOn) toggleFlash();
     objective(); f.style.opacity = 0; sub('تحت البير. سلم حجر، هوا ساقع، وريحة تراب قديم...', 7000);
@@ -816,7 +827,7 @@ S.hp = 100; S.money = 0; S.artifact = false; S.sold = false; S.weapons = { dagge
 {
   const h = document.createElement('div'); h.id = 'hpwrap'; h.style.cssText = 'position:absolute;left:8px;top:8px;width:150px;direction:rtl;font-size:13px;color:#fff;text-shadow:0 1px 3px #000';
   h.innerHTML = '<div style="width:150px;height:12px;border:1px solid #e8b85c;background:#2a0a0a;border-radius:6px;overflow:hidden"><div id="hpbar" style="height:100%;width:100%;background:linear-gradient(#e0483a,#a01a14)"></div></div><div id="moneyline" style="margin-top:3px"></div>';
-  $('hud').appendChild(h); $('items').style.top = '62px';
+  $('hud').appendChild(h); 
   const hu = document.createElement('div'); hu.id = 'hurt'; hu.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:radial-gradient(transparent 35%,#b00000cc);opacity:0;transition:opacity .35s;z-index:5'; document.body.appendChild(hu);
 }
 function hudRPG() {
@@ -891,4 +902,28 @@ function stealArtifact() {
   sub('خدت الجعران الدهب! الفخاخ اتنشطت وبقت أسرع. اهرب!', 6000);
 }
 
-window.__game = { camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, enterCatacombs, hurt, doJump, attack, openDealer, equip, stealArtifact, catTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+
+// ================= Quality: auto tiers for weak phones =================
+const QNAMES = ['تلقائي', 'عالي', 'متوسط', 'منخفض'], QKEYS = ['auto', 'high', 'mid', 'low'];
+let qMode = 0; try { qMode = Math.max(0, QKEYS.indexOf(localStorage.getItem('sada_q') || 'auto')); } catch (e) { }
+let qTier = qMode >= 1 ? qMode - 1 : 0, capMs = 0, lastRender = 0, fpsN = 0, fpsT0 = 0, qCool = 0;
+const qBase = isTouch ? 1 : Math.min(devicePixelRatio, 2);
+function applyTier() {
+  const pr = qBase * [1, .75, .55][qTier]; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight);
+  capMs = qTier >= 2 ? 1000 / 30 : 0; dust.visible = qTier < 2; if (!isTouch) { sun.castShadow = qTier === 0; }
+  const b = $('qbtn'); if (b) b.textContent = 'جودة: ' + QNAMES[qMode] + (qMode === 0 ? ' (' + ['١', '٢', '٣'][qTier] + ')' : '');
+}
+function qTick(now) {
+  if (!fpsT0) fpsT0 = now; fpsN++;
+  if (now - fpsT0 > 2500) { const fps = fpsN * 1000 / (now - fpsT0); fpsN = 0; fpsT0 = now; window.__fps = fps;
+    if (qMode === 0 && started && now > qCool && fps < 40 && qTier < 2) { qTier++; qCool = now + 3000; applyTier(); } }
+}
+{
+  const b = document.createElement('div'); b.id = 'qbtn'; b.style.cssText = 'pointer-events:auto;position:absolute;left:8px;top:58px;direction:rtl;font-size:11px;color:#fff;background:#0008;border:1px solid #e8b85c88;border-radius:10px;padding:2px 8px;z-index:4'; $('hud').appendChild(b);
+  b.addEventListener('pointerdown', e => { e.stopPropagation(); qMode = (qMode + 1) % 4; qTier = qMode >= 1 ? qMode - 1 : 0; qCool = performance.now() + 4000; try { localStorage.setItem('sada_q', QKEYS[qMode]); } catch (er) { } applyTier(); });
+  $('items').style.top = '84px';
+  if (isTouch) { const g = $('grain'); if (g) g.style.display = 'none'; }
+  applyTier();
+}
+
+window.__game = { THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, enterCatacombs, hurt, doJump, attack, openDealer, equip, stealArtifact, catTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };

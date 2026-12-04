@@ -43,16 +43,21 @@ canvas{display:block;position:fixed;inset:0}
 #start button{background:#c9a25a;color:#1a110b;border:0;border-radius:10px;padding:14px 36px;font-size:22px;margin:8px;font-family:inherit}
 #start small{opacity:.6;margin-top:14px;display:block}
 #start a{color:#e8b85c}
+#start{padding:0;background:#0b0705}
+#art{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9;background:#0b0705 url(assets/start.webp) center/100% 100% no-repeat}
+#start #go{position:absolute;left:63.3%;top:64.4%;width:26.4%;height:12.8%;background:linear-gradient(#2b1c0e,#120c06);color:#f3c35e;border:2px solid #d9a441;border-radius:14px;font-size:clamp(14px,2.6vw,34px);padding:0;margin:0;box-shadow:0 0 18px #d9a44188;font-weight:bold}
+#start #go:active{transform:scale(.97)}
+#hint{position:absolute;left:0;right:0;bottom:1%;text-align:center;font-size:clamp(9px,1.2vw,14px);color:#e8d3a8;text-shadow:0 0 4px #000,0 0 8px #000;direction:rtl}
+#hint a{color:#f3c35e}
 </style>
 </head>
 <body>
 <div id="start">
-  <h1>صدى الرمال</h1>
-  <p>رعب نفسي ومغامرة. كريم يرجع لبيت عيلته جنب هضبة الجيزة بعد اختفاء أبوه.<br><b>النسخة التجريبية: الفصل الأول، العودة</b></p>
-  <button id="go">جاري التحميل...</button>
-  <div id="err" style="display:none;color:#ff9a7a;font-size:13px;max-width:420px;margin:6px;direction:rtl;word-break:break-word"></div>
-  <p style="font-size:14px">التحرك: W A S D أو الأسهم، الكاميرا: اسحب بالماوس، التفاعل: E<br>الجري: Shift (أو اضغط زر «جري» على الموبايل). على الموبايل: عصا التحرك + اسحب على الشاشة + زر التفاعل</p>
-  <small>الأصوات مولدة بالكود (بدون ملفات خارجية)</small><small><a href="credits.html" style="pointer-events:auto">حقوق الأصول (Credits)</a></small>
+  <div id="art">
+    <button id="go">جاري التحميل...</button>
+    <div id="err" style="display:none;color:#ff9a7a;font-size:13px;max-width:420px;margin:6px;direction:rtl;word-break:break-word;position:absolute;left:4%;top:4%;background:#000a;padding:4px 8px"></div>
+    <div id="hint">WASD / الأسهم + الماوس، E للتفاعل، Shift للجري. على الموبايل: عصا + سحب + زر التفاعل &nbsp;|&nbsp; <a href="credits.html">حقوق الأصول</a></div>
+  </div>
 </div>
 <div id="rot"><i>📱</i><span>الأفضل تلعب والموبايل بالعرض</span><button id="rotx">تمام</button></div>
 <div id="vig"></div><div id="grain"></div>
@@ -84,6 +89,6 @@ setTimeout(function(){if(!window.__ready){__showErr('اللعبة لسه بتت�
 </script>
 <script async src="lib/es-module-shims.js"></script>
 <script type="importmap-shim">{"imports":{"three":"./lib/three.module.js"}}</script>
-<script type="module-shim" src="game.js?v=5"></script>
+<script type="module-shim" src="game.js?v=6"></script>
 </body>
 </html>
