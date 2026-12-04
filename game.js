@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
+import { EffectComposer } from './lib/postprocessing/EffectComposer.js';
+import { RenderPass } from './lib/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './lib/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from './lib/postprocessing/OutputPass.js';
 
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
@@ -21,7 +25,9 @@ const SUNSET = new THREE.Color(0xd9824a);
 scene.background = SUNSET;
 scene.fog = new THREE.FogExp2(0xc98a58, 0.0065);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 900);
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+let composer = null;
+if (!isTouch) { try { composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .35, .6, .85)); composer.addPass(new OutputPass()); } catch (e) { composer = null; } }
+addEventListener('resize', () => { if (composer) composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 // sky gradient dome
 {
@@ -174,6 +180,16 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
   [[-.95, 1.3], [.95, 1.3], [-.95, -1.3], [.95, -1.3]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .25, 14), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .9 })); w.rotation.z = Math.PI / 2; w.position.set(x, .36, z); car.add(w); });
   car.position.set(-6.5, 0, 13); car.rotation.y = .35; car.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(car); walls.push({ minX: -8, maxX: -5, minZ: 11, maxZ: 15, id: 'car' });
 }
+// auto doors (pivot-hinged leaves)
+const autoDoors = [];
+function addDoor(hx, hz, len, openAngle) {
+  const piv = new THREE.Group(); piv.position.set(hx, 0, hz); scene.add(piv);
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(len, 2.5, .08), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 })); leaf.position.set(len / 2, 1.25, 0); leaf.castShadow = !isTouch; piv.add(leaf);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 6), new THREE.MeshStandardMaterial({ color: 0xc9a25a, metalness: .9, roughness: .3 })); knob.position.set(len - .12, 1.05, .06); piv.add(knob);
+  const col = { minX: hx, maxX: hx + len, minZ: hz - .06, maxZ: hz + .06, id: 'door' }; walls.push(col);
+  autoDoors.push({ piv, col, cx: hx + len / 2, cz: hz, t: 0, target: 0, openAngle });
+}
+addDoor(-6.2, 0, 1.4, -Math.PI / 2 * .95); addDoor(3.6, 0, 1.4, Math.PI / 2 * .95);
 // front door frame + rug
 {
   const d = new THREE.Mesh(new THREE.BoxGeometry(2.8, .2, .3), doorFrameMat); d.position.set(2, 2.5, 8); scene.add(d);
@@ -249,7 +265,7 @@ const camRay = new THREE.Raycaster();
 
 // ---------- input ----------
 const keys = {}; let runHeld = false;
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Space') interact(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') toggleFlash(); if (e.code === 'KeyE' || e.code === 'Space') interact(); });
 addEventListener('keyup', e => keys[e.code] = false);
 const look = { yaw: Math.PI, pitch: .3 }; let yaw = Math.PI, pitch = .3, uiOpen = false, started = false;
 const lookTouch = {}; const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
@@ -267,6 +283,7 @@ const upH = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 
 addEventListener('pointerup', upH); addEventListener('pointercancel', upH);
 $('run').addEventListener('pointerdown', e => { e.stopPropagation(); runHeld = true; $('run').style.background = '#e8b85caa'; });
 const runUp = () => { runHeld = false; $('run').style.background = ''; }; addEventListener('pointerup', runUp); addEventListener('pointercancel', runUp);
+$('fl').addEventListener('pointerdown', e => { e.stopPropagation(); toggleFlash(); });
 $('act').addEventListener('pointerdown', e => { e.stopPropagation(); interact(); });
 
 // ---------- audio ----------
@@ -283,7 +300,27 @@ function initAudio() {
 function thump(freq = 60, len = .4, vol = .8) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.setValueAtTime(freq, actx.currentTime); o.frequency.exponentialRampToValueAtTime(freq / 3, actx.currentTime + len); g.gain.setValueAtTime(vol, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + len); o.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + len); }
 function creak() { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(90, actx.currentTime); o.frequency.linearRampToValueAtTime(140, actx.currentTime + .8); f.type = 'bandpass'; f.frequency.value = 300; g.gain.setValueAtTime(.0, actx.currentTime); g.gain.linearRampToValueAtTime(.2, actx.currentTime + .1); g.gain.linearRampToValueAtTime(0, actx.currentTime + .9); o.connect(f); f.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + 1); }
 function beep(f = 660) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.12, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .15); o.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + .16); }
-let stepT = 0; function step() { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = 'triangle'; o.frequency.value = 70 + Math.random() * 20; g.gain.setValueAtTime(.15, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .09); o.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + .1); }
+let stepT = 0;
+function noiseBurst(dur, f, q, vol, type = 'bandpass', delay = 0) { if (!actx) return; const n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); const src = actx.createBufferSource(); src.buffer = buf; const fl = actx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = actx.createGain(); g.gain.value = vol; src.connect(fl); fl.connect(g); g.connect(master); src.start(actx.currentTime + delay); }
+function tone(f, dur, vol = .1, type = 'sine', delay = 0, f2) { if (!actx) return; const t0 = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + dur); o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + .02); }
+const indoors = () => { const p = player.position; return (p.x > -10 && p.x < 10 && p.z > -8 && p.z < 8) || (p.x > 10 && p.x < 15 && p.z > -8 && p.z < -2); };
+function step(run) { if (!actx) return; const wood = indoors(); const v = (run ? .22 : .13) * (.8 + Math.random() * .4); if (wood) { noiseBurst(.09, 180 + Math.random() * 60, 1.2, v * 3, 'lowpass'); tone(85 + Math.random() * 15, .07, v * .8, 'triangle'); } else noiseBurst(run ? .16 : .2, 1400 + Math.random() * 500, .5, v * 1.6, 'bandpass'); }
+function sfxPickup() { tone(784, .12, .1, 'triangle'); tone(1175, .25, .1, 'triangle', .09); noiseBurst(.08, 3000, 1, .05); }
+function sfxInteract() { tone(220, .06, .12, 'square'); noiseBurst(.05, 1200, 2, .08); }
+function sfxFlash(on) { noiseBurst(.03, 2500, 3, .12); tone(on ? 900 : 600, .04, .06, 'square'); }
+function sfxUI() { tone(520, .06, .06, 'triangle'); }
+function sfxWrong() { tone(140, .35, .14, 'sawtooth', 0, 90); tone(150, .35, .1, 'square'); }
+function sfxDrawer() { noiseBurst(.35, 500, 1.5, .15, 'lowpass'); tone(110, .3, .1, 'sawtooth', 0, 160); thumpAt(.3); }
+function thumpAt(d) { tone(70, .2, .25, 'sine', d, 40); }
+function sfxDoorOpen() { // wood door: latch click, long creak, soft thud
+  tone(1800, .03, .08, 'square'); noiseBurst(.04, 3200, 4, .1);
+  if (!actx) return; const t0 = actx.currentTime + .08, o = actx.createOscillator(), o2 = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter(); o.type = 'sawtooth'; o2.type = 'square'; o.frequency.setValueAtTime(95, t0); o.frequency.linearRampToValueAtTime(190, t0 + 1.4); o2.frequency.setValueAtTime(96.5, t0); o2.frequency.linearRampToValueAtTime(205, t0 + 1.4); f.type = 'bandpass'; f.frequency.setValueAtTime(420, t0); f.frequency.linearRampToValueAtTime(900, t0 + 1.4); f.Q.value = 6; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.16, t0 + .25); g.gain.linearRampToValueAtTime(.1, t0 + 1.0); g.gain.linearRampToValueAtTime(0, t0 + 1.5); o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(t0); o2.start(t0); o.stop(t0 + 1.6); o2.stop(t0 + 1.6);
+  thumpAt(1.5); noiseBurst(.4, 300, 1, .12, 'lowpass', 1.5);
+}
+function sfxStoneDoor() { noiseBurst(1.6, 220, .8, .22, 'lowpass'); tone(55, 1.6, .2, 'sawtooth', 0, 40); thumpAt(1.6); }
+function sfxPhone() { tone(660, .08, .08, 'sine'); tone(880, .08, .08, 'sine', .1); }
+function sfxWin() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, .08, 'triangle', i * .15)); }
+function sfxHeartbeat() { thumpAt(0); thumpAt(.28); }
 
 // ---------- story state ----------
 const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, map: false, done: false };
@@ -304,7 +341,7 @@ let subTimer;
 function sub(text, ms = 4500) { $('sub').innerHTML = '<span>' + text + '</span>'; clearTimeout(subTimer); subTimer = setTimeout(() => $('sub').innerHTML = '', ms); }
 function panel(html, buttons) {
   uiOpen = true; $('panel').style.display = 'flex'; $('pbox').innerHTML = html;
-  const row = document.createElement('div'); buttons.forEach(([label, fn]) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { fn && fn(); }; row.appendChild(b); }); $('pbox').appendChild(row);
+  const row = document.createElement('div'); buttons.forEach(([label, fn]) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { sfxUI(); fn && fn(); }; row.appendChild(b); }); $('pbox').appendChild(row);
 }
 function closePanel() { uiOpen = false; $('panel').style.display = 'none'; }
 
@@ -315,17 +352,17 @@ function thing(x, z, label, fn, mesh, cond = () => true) { things.push({ x, z, l
 const photoM = new THREE.Mesh(new THREE.BoxGeometry(.4, .04, .3), new THREE.MeshStandardMaterial({ color: 0xe8d8b8, emissive: 0x3a2a10 })); photoM.position.set(6, .92, 6.8); photoM.rotation.y = .4; scene.add(photoM);
 thing(6, 6.8, 'التقط صورة العيلة', () => {
   S.photo = true; photoM.visible = false; objective();
-  panel('<h3>صورة العيلة</h3>أبوك وأمك وكريم الصغير قدام البيت. وراها مكتوب بخط أبوك:<br><b>«المفتاح مستني في مكان نمت فيه كتير. والباب بيسمع الأرقام اللي بتفتكرها: <span style="color:#ffd98a;font-size:26px">٧ - ٢ - ٤</span>»</b>', [['تمام', closePanel]]); beep(880);
+  panel('<h3>صورة العيلة</h3>أبوك وأمك وكريم الصغير قدام البيت. وراها مكتوب بخط أبوك:<br><b>«المفتاح مستني في مكان نمت فيه كتير. والباب بيسمع الأرقام اللي بتفتكرها: <span style="color:#ffd98a;font-size:26px">٧ - ٢ - ٤</span>»</b>', [['تمام', closePanel]]); sfxPickup();
 }, photoM, () => !S.photo);
 // key
 const keyM = new THREE.Group(); { const m = new THREE.MeshStandardMaterial({ color: 0xd4a640, metalness: .8, roughness: .35, emissive: 0x332200 }); const a = new THREE.Mesh(new THREE.TorusGeometry(.07, .02, 8, 16), m), b = new THREE.Mesh(new THREE.BoxGeometry(.04, .04, .22), m); b.position.z = .17; keyM.add(a, b); keyM.position.set(-8.8, 1.0, 6.6); keyM.rotation.x = -Math.PI / 2; scene.add(keyM); }
-thing(-8.8, 6.6, 'خد المفتاح القديم من تحت المخدة', () => { S.key = true; keyM.visible = false; objective(); sub('مفتاح نحاس قديم. شكله لدرج مكتب.'); beep(990); }, keyM, () => S.photo && !S.key);
+thing(-8.8, 6.6, 'خد المفتاح القديم من تحت المخدة', () => { S.key = true; keyM.visible = false; objective(); sub('مفتاح نحاس قديم. شكله لدرج مكتب.'); sfxPickup(); }, keyM, () => S.photo && !S.key);
 // recorder + drawer
 const recM = prop(-8.6, -6.9, .5, .15, .3, new THREE.MeshStandardMaterial({ color: 0x222, metalness: .5, roughness: .5 }), false, .8); recM.visible = true;
 const recLed = new THREE.Mesh(new THREE.SphereGeometry(.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0x550000 })); recLed.position.set(-8.4, .98, -6.75); scene.add(recLed);
 thing(-8.6, -6.2, 'افتح الدرج وشغل جهاز التسجيل', () => {
-  if (!S.key) { sub('الدرج مقفول. محتاج مفتاح.'); creak(); return; }
-  S.drawer = true; playMessage();
+  if (!S.key) { sub('الدرج مقفول. محتاج مفتاح.'); sfxWrong(); return; }
+  S.drawer = true; sfxDrawer(); setTimeout(playMessage, 700);
 }, recM, () => !S.heard);
 const MSG = 'لو الرسالة دي وصلتلك، يبقى أنا فشلت في إني أقفل الباب... متثقش في أي حد يقولك إنه عارف الحقيقة.';
 function playMessage() {
@@ -339,7 +376,7 @@ function startBlackout() {
   recLed.material.color.set(0x550000); S.blackout = true; objective();
   let n = 0; const iv = setInterval(() => { lights.forEach(o => o.l.intensity = Math.random() < .5 ? 0 : o.base * .6); n++; if (n > 12) { clearInterval(iv); lights.forEach(o => o.l.intensity = 0); thump(50, .6, 1); } }, 110);
   setTimeout(() => { sub('...<b>(صوت خطوات في الطابق العلوي)</b>', 5000); thump(80, .25, .9); setTimeout(() => thump(70, .25, .9), 600); setTimeout(() => thump(65, .3, 1), 1200); }, 2500);
-  setTimeout(() => { sub('شغل كشاف الموبايل. الصوت جاي ناحية المطبخ.', 5000); }, 8000);
+  setTimeout(() => { sub('شغل الكشاف (F أو زر «كشاف»). الصوت جاي ناحية المطبخ.', 5000); sfxHeartbeat(); }, 8000);
 }
 // keypad
 const doorThing = { x: 8.9, z: -5.4 };
@@ -352,12 +389,12 @@ function keypad() {
   let v = '';
   const draw = () => {
     panel('<h3>قفل الباب السري</h3><div id="code">' + v.padEnd(3, '_').split('').join(' ') + '</div><div class="keys" id="kk"></div>', [['إغلاق', closePanel]]);
-    const kk = $('kk'); '123456789C0⌫'.split('').forEach(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = () => { beep(500 + (+k || 0) * 30); if (k === 'C' || k === '⌫') v = v.slice(0, -1); else if (v.length < 3) v += k; if (v.length === 3) { if (v === '724') { S.codeOk = true; closePanel(); openSecret(); } else { sub('الكود غلط.'); thump(90, .3, .6); v = ''; draw(); return; } } draw(); }; kk.appendChild(b); });
+    const kk = $('kk'); '123456789C0⌫'.split('').forEach(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = () => { sfxUI(); if (k === 'C' || k === '⌫') v = v.slice(0, -1); else if (v.length < 3) v += k; if (v.length === 3) { if (v === '724') { S.codeOk = true; closePanel(); openSecret(); } else { sub('الكود غلط.'); sfxWrong(); v = ''; draw(); return; } } draw(); }; kk.appendChild(b); });
   };
   draw();
 }
 function openSecret() {
-  creak(); sub('الباب السري اتفتح...', 4000); secret.open = true;
+  sfxDoorOpen(); sfxStoneDoor(); sub('الباب السري اتفتح...', 4000); secret.open = true;
   const m = secret.mesh; const piv = new THREE.Group(); piv.position.set(10, 0, -6.2); scene.add(piv); m.removeFromParent(); piv.add(m); m.position.set(0, WALL_H / 2, .8);
   let t = 0; const iv = setInterval(() => { t += .03; const e = Math.min(1, t / 1.6); piv.rotation.y = (1 - Math.pow(1 - e, 3)) * Math.PI * .5; if (e >= 1) clearInterval(iv); }, 30);
   storeLight.intensity = 10; objective(); thing(13.5, -5, 'خد خريطة أبوك', () => { S.map = true; mapM.visible = false; objective(); finish(); }, mapM, () => S.codeOk && !S.map);
@@ -365,15 +402,16 @@ function openSecret() {
 const mapM = new THREE.Mesh(new THREE.PlaneGeometry(.7, .5), new THREE.MeshStandardMaterial({ color: 0xd8c08a, emissive: 0x4a3510, side: THREE.DoubleSide })); mapM.rotation.x = -Math.PI / 2; mapM.position.set(13.5, 1.0, -5); scene.add(mapM);
 const mapMarker = prop(13.5, -5, 1.2, .8, 1.2, wood, false);
 function finish() {
-  S.done = true; beep(440); setTimeout(() => beep(660), 160);
+  S.done = true; sfxWin();
   panel('<h3>نهاية الفصل الأول: العودة</h3>الخريطة مرسوم عليها طريق للقرية المهجورة وعلامة تحت الهضبة. وفي زاوية الورقة اسم مش بتاعه... «الظل».<br><br><small>ده الجزء التجريبي. الفصل التاني (القرية الصامتة) جاي في التحديث الجاي.</small>', [['العب من جديد', () => location.reload()], ['كمل استكشاف', closePanel]]);
 }
 const wallMeshes = walls.filter(w => w.mesh).map(w => w.mesh);
 let near = null;
-function interact() { if (!started || uiOpen) return; initAudio(); if (near) { const a = acts.Interact || acts.PickUp; if (a) { actionBusy = true; a.reset().setLoop(THREE.LoopOnce).fadeIn(.1).play(); if (curAct && curAct !== a) curAct.fadeOut(.1); curAct = a; setTimeout(() => { actionBusy = false; }, 900); } near.fn(); } }
+function interact() { if (!started || uiOpen) return; initAudio(); if (near) { sfxInteract(); const a = acts.Interact || acts.PickUp; if (a) { actionBusy = true; a.reset().setLoop(THREE.LoopOnce).fadeIn(.1).play(); if (curAct && curAct !== a) curAct.fadeOut(.1); curAct = a; setTimeout(() => { actionBusy = false; }, 900); } near.fn(); } }
 
 // ---------- loop ----------
-let actionBusy = false, snapCam = false;
+let actionBusy = false, snapCam = false, flashOn = false;
+function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = !flashOn; sfxFlash(flashOn); $('fl').style.background = flashOn ? '#e8b85caa' : ''; }
 const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(); let intro = 0;
 function frame() {
   requestAnimationFrame(frame);
@@ -389,7 +427,7 @@ function frame() {
       const dx = (fx * Math.cos(yaw) + fz * Math.sin(yaw)) / Math.max(L, .001), dz = (-fx * Math.sin(yaw) + fz * Math.cos(yaw)) / Math.max(L, .001);
       const p = { x: player.position.x + dx * speed * dt, z: player.position.z + dz * speed * dt }; resolve(p); player.position.x = p.x; player.position.z = p.z;
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
-      stepT += dt * (speed / 2.4); if (stepT > .5) { stepT = 0; step(); }
+      stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
       playAct(run ? (acts.Running_A ? 'Running_A' : 'Walking_A') : 'Walking_A', .2);
       if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4);
     } else if (!actionBusy) playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', .3);
@@ -400,8 +438,9 @@ function frame() {
     for (const th of things) { if (!th.cond()) continue; const d = Math.hypot(th.x - player.position.x, th.z - player.position.z); if (d < bd) { bd = d; near = th; } }
     $('prompt').textContent = near ? (isTouch ? '' : '[E] ') + near.label : '';
   }
-  flash.intensity = S.blackout && !S.codeOk ? 40 : (S.codeOk ? 25 : 0);
+  flash.intensity = flashOn ? (S.blackout ? 45 : 22) : 0;
   if (!S.blackout || S.codeOk) { /* lights normal */ }
+  for (const d of autoDoors) { const dist = Math.hypot(player.position.x - d.cx, player.position.z - d.cz); const want = dist < 2.9 ? 1 : 0; if (want !== d.target) { d.target = want; if (started) { sfxDoorOpen(); } } d.t += (d.target - d.t) * Math.min(1, dt * 4); d.piv.rotation.y = d.t * d.openAngle; d.col.open = d.t > .5; }
   // camera: smoothed angles, wall-aware distance
   const k = 1 - Math.pow(.0008, dt); yaw += (look.yaw - yaw) * k; pitch += (look.pitch - pitch) * k;
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
@@ -415,7 +454,7 @@ function frame() {
   camera.lookAt(head.x, 1.35, head.z);
   // flashlight direction follows facing
   flash.target.position.set(0, 1.2, 6);
-  renderer.render(scene, camera);
+  if (composer) composer.render(); else renderer.render(scene, camera);
 }
 camPos.set(2, 3, 16);
 objective(); frame();
@@ -423,7 +462,7 @@ objective(); frame();
 $('go').onclick = () => {
   initAudio(); $('start').style.display = 'none'; started = true; if (!window.__noWorld) { loadWorld(); } loadModels();
   sub('بعد المغرب. العربية وقفت قدام بيت أبوك، والريح بتصفّر...', 6000);
-  if (window.matchMedia && isTouch) { try { document.documentElement.requestFullscreen?.(); } catch (e) {} }
+  if (isTouch) { try { const p = document.documentElement.requestFullscreen?.(); (p && p.then ? p : Promise.resolve()).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch (e) {} }
 };
 // debug hook for testing
 window.__game = { camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z) => { player.position.set(x, 0, z); snapCam = true; }, things, interact, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };

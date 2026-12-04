@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b0705"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>صدى الرمال</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
@@ -28,6 +29,13 @@ canvas{display:block;position:fixed;inset:0}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
 #grain{position:fixed;inset:-50%;pointer-events:none;z-index:2;opacity:.07;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");animation:gr .6s steps(4) infinite}
 @keyframes gr{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
+#rot{display:none;position:fixed;inset:0;z-index:99;background:#0b0705;color:#e8b85c;align-items:center;justify-content:center;flex-direction:column;font-size:22px;text-align:center}
+#rot i{font-size:64px;display:block;margin-bottom:12px;font-style:normal;animation:rt 2s ease-in-out infinite}
+@keyframes rt{0%,30%{transform:rotate(0)}70%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
+#obj{top:max(10px,env(safe-area-inset-top))!important;right:max(10px,env(safe-area-inset-right))!important}
+#items{left:max(10px,env(safe-area-inset-left))}
+@media (max-height:480px){#start{justify-content:flex-start;overflow:auto;padding:8px}#start h1{font-size:34px}#start p{font-size:13px;line-height:1.5;margin:4px}#start button{padding:8px 26px;font-size:18px}#obj{font-size:13px;padding:5px 9px}#sub{bottom:60px;font-size:16px}#prompt{bottom:100px;font-size:15px}#act{width:70px;height:70px;bottom:16px}#panel .box{font-size:15px;padding:12px}.keys button{padding:6px 14px}}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s;z-index:4}
 #start{position:fixed;inset:0;z-index:9;background:radial-gradient(#3a2412,#0b0705);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
 #start h1{font-size:54px;margin:0;color:#e8b85c;text-shadow:0 0 30px #c9792a}
@@ -43,8 +51,9 @@ canvas{display:block;position:fixed;inset:0}
   <p>رعب نفسي ومغامرة. كريم يرجع لبيت عيلته جنب هضبة الجيزة بعد اختفاء أبوه.<br><b>النسخة التجريبية: الفصل الأول، العودة</b></p>
   <button id="go">ابدأ اللعب</button>
   <p style="font-size:14px">التحرك: W A S D أو الأسهم، الكاميرا: اسحب بالماوس، التفاعل: E<br>الجري: Shift (أو اضغط زر «جري» على الموبايل). على الموبايل: عصا التحرك + اسحب على الشاشة + زر التفاعل</p>
-  <small><a href="credits.html" style="pointer-events:auto">حقوق الأصول (Credits)</a></small>
+  <small>الأصوات مولدة بالكود (بدون ملفات خارجية)</small><small><a href="credits.html" style="pointer-events:auto">حقوق الأصول (Credits)</a></small>
 </div>
+<div id="rot"><i>📱</i>لف الموبايل بالعرض عشان تلعب</div>
 <div id="vig"></div><div id="grain"></div>
 <div id="fade"></div>
 <div id="hud">
@@ -53,6 +62,7 @@ canvas{display:block;position:fixed;inset:0}
   <div id="prompt"></div>
   <div id="sub"></div>
   <div class="btn" id="joy"><div id="knob"></div></div>
+  <div class="btn" id="fl" style="right:210px;bottom:40px;width:64px;height:64px;font-size:15px">كشاف</div>
   <div class="btn" id="act">تفاعل</div>
   <div class="btn" id="run" style="right:130px;bottom:40px;width:64px;height:64px;font-size:15px">جري</div>
 </div>
