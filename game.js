@@ -320,25 +320,46 @@ function playAct(name, fade = .25) {
   a.reset().fadeIn(fade).play(); if (curAct) curAct.fadeOut(fade); curAct = a;
 }
 {
-  // placeholder until the model loads
-  const ph = new THREE.Mesh(new THREE.CapsuleGeometry(.28, 1.0, 4, 8), new THREE.MeshStandardMaterial({ color: 0x2c3e55 })); ph.position.y = .8; player.add(ph);
-  loader.load('assets/char/Rogue_Hooded.glb', gltf => {
+  // Realistic human CC0 hero, with bundled KayKit retained only as an offline fallback.
+  const ph = new THREE.Mesh(new THREE.CapsuleGeometry(.28, 1.0, 4, 8), new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: .9 })); ph.position.y = .8; player.add(ph);
+  const legacyHero = 'assets/char/Rogue_Hooded.glb';
+  const realisticHero = 'https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb';
+  function installHero(gltf, isRealistic) {
     const m = gltf.scene; player.remove(ph);
     const hide = /knife|crossbow|1h_|2h_|dagger|bow|throwable/i;
-    m.traverse(o => { if (hide.test(o.name) && !/arm|hand|wrist|upper|lower|slot/i.test(o.name)) { if (o.isMesh || o.isGroup || o.type === 'Object3D' && o.children.length === 0) o.visible = false; } if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material && o.material.color) { o.material = o.material.clone(); o.material.roughness = .85; o.material.metalness = 0; o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .3) * vec3(1.0,.88,.75) * .85;'); }; } } });
-    const bb = new THREE.Box3().setFromObject(m); const h = bb.getSize(new THREE.Vector3()).y; m.scale.setScalar(1.68 / (h || 1.68)); 
+    m.traverse(o => {
+      if (hide.test(o.name) && !/arm|hand|wrist|upper|lower|slot/i.test(o.name)) {
+        if (o.isMesh || o.isGroup || (o.type === 'Object3D' && o.children.length === 0)) o.visible = false;
+      }
+      if (o.isMesh) { o.castShadow = !isTouch; o.receiveShadow = !isTouch; o.frustumCulled = false; }
+    });
+    const bb = new THREE.Box3().setFromObject(m), height = bb.getSize(new THREE.Vector3()).y;
+    m.scale.setScalar(1.8 / (height || 1.8));
+    const scaled = new THREE.Box3().setFromObject(m); m.position.y -= scaled.min.y;
     player.add(m);
     player.add(createKareemFieldGear(THREE));
-    handBone = m.getObjectByName('handslot.r') || m.getObjectByName('hand.r');
-    attachWhip();
-    setTimeout(() => equip(S.weapon), 0);
+    const bones = []; m.traverse(o => { if (o.isBone) bones.push(o); });
+    const findBone = re => bones.find(b => re.test(b.name));
+    handBone = m.getObjectByName('handslot.r') || m.getObjectByName('hand.r') || findBone(/right.?hand|hand.?r|mixamorig:right.?hand/i);
+    attachWhip(); setTimeout(() => equip(S.weapon), 0);
     mixer = new THREE.AnimationMixer(m);
     for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
+    const walk = gltf.animations.find(c => /walk/i.test(c.name));
+    const run = gltf.animations.find(c => /run/i.test(c.name));
+    if (!acts.Walking_A && walk) acts.Walking_A = mixer.clipAction(walk);
+    if (!acts.Running_A && run) acts.Running_A = mixer.clipAction(run);
+    if (!acts.Unarmed_Idle && walk) { const idle = walk.clone(); idle.name = 'Unarmed_Idle'; acts.Unarmed_Idle = mixer.clipAction(idle); acts.Unarmed_Idle.timeScale = 0; }
     ['Unarmed_Idle', 'Idle', 'Walking_A', 'Running_A'].forEach(n => { if (acts[n]) acts[n].setLoop(THREE.LoopRepeat); });
     for (const n of ['Interact', 'PickUp', 'Use_Item']) if (acts[n]) { acts[n].setLoop(THREE.LoopOnce); acts[n].clampWhenFinished = false; }
     playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', 0);
-    window.__charLoaded = gltf.animations.map(c => c.name).length;
-  }, undefined, e => console.warn('character failed', e));
+    window.__charLoaded = gltf.animations.map(c => c.name);
+    window.__heroModel = isRealistic ? 'realistic-cc0' : 'legacy-fallback';
+    console.info('Hero model loaded:', window.__heroModel, window.__charLoaded);
+  }
+  loader.load(realisticHero, gltf => installHero(gltf, true), undefined, e => {
+    console.warn('Realistic hero unavailable; loading bundled fallback', e);
+    loader.load(legacyHero, gltf => installHero(gltf, false), undefined, err => console.warn('Character fallback failed', err));
+  });
 }
 player.position.set(2, 0, 11); scene.add(player);
 const flash = new THREE.SpotLight(0xfff0c8, 0, 18, .55, .5, 1.2); flash.position.set(0, 1.5, 0); player.add(flash); flash.target.position.set(0, 1.2, 5); player.add(flash.target);
