@@ -318,7 +318,7 @@ function attachWhip() {
   if(handBone){handBone.add(whipTool);whipTool.position.set(0,0,0);whipTool.scale.setScalar(.82);}
   else {player.add(whipTool);whipTool.position.set(.34,1.02,.24);whipTool.scale.setScalar(.72);}
 }
-let mixer = null; const acts = {}; let curAct = null;
+let mixer = null; const acts = {}; let curAct = null; let heroVisualRoot = null; let heroPriority = 0;
 function playAct(name, fade = .25) {
   const a = acts[name]; if (!a || a === curAct) return;
   a.reset().fadeIn(fade).play(); if (curAct) curAct.fadeOut(fade); curAct = a;
@@ -330,6 +330,7 @@ function configureHero(gltf, sourceName) {
   m.scale.setScalar(1.8 / h);
   m.position.y -= before.min.y * (1.8 / h);
   m.traverse(o => {
+    o.visible = true;
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true; o.frustumCulled = true;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -348,8 +349,11 @@ function configureHero(gltf, sourceName) {
       mat.envMapIntensity = .9;
     }
   });
-  // Keep the body and equipment in one visual root so the outfit never drifts away from Kareem.
+  // Replace the previous placeholder/fallback cleanly; keep Kareem at a consistent 1.8m world height.
+  if (heroVisualRoot) heroVisualRoot.removeFromParent();
   const visualRoot = new THREE.Group();
+  heroVisualRoot = visualRoot;
+  visualRoot.visible = true;
   visualRoot.add(m);
   const fieldGear = createKareemFieldGear(THREE);
   fieldGear.scale.setScalar(.94);
@@ -378,30 +382,24 @@ function configureHero(gltf, sourceName) {
   window.__charLoaded = clips.length;
   console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
 }
-let heroResolved = false;
+let heroPriority = 0;
 function loadFallbackHero() {
-  if (heroResolved) return;
   loader.load('assets/char/Rogue_Hooded.glb', gltf => {
-    if (heroResolved) return;
-    heroResolved = true;
-    // Offline fallback only; normal online play uses the realistic CC0 human.
+    if (heroPriority >= 2) return;
+    heroPriority = 1;
     configureHero(gltf,'KayKit offline fallback');
   }, undefined, e => console.warn('fallback character failed',e));
 }
+// Load the bundled character first so Kareem is visible even when the remote model is blocked.
+loadFallbackHero();
+// Upgrade to the realistic CC0 human when the network model finishes loading.
 {
-  const ph = new THREE.Mesh(new THREE.CapsuleGeometry(.25, 1.15, 5, 10), new THREE.MeshStandardMaterial({color:0x171a1d,roughness:.9,metalness:.08}));
-  ph.position.y=.9; player.add(ph);
   const remoteHero = 'https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb';
   loader.load(remoteHero, gltf => {
-    if (heroResolved) return;
-    heroResolved = true; player.remove(ph);
+    if (heroPriority >= 2) return;
+    heroPriority = 2;
     configureHero(gltf,'Grab3D Man Base Mesh CC0 rigged');
-  }, undefined, e => {
-    console.warn('remote realistic hero unavailable; loading offline fallback',e);
-    player.remove(ph); loadFallbackHero();
-  });
-  // Avoid leaving a capsule placeholder on screen if a mobile connection stalls.
-  setTimeout(() => { if (!heroResolved) { player.remove(ph); loadFallbackHero(); } }, 14000);
+  }, undefined, e => console.warn('remote realistic hero unavailable; keeping offline character',e));
 }
 
 player.position.set(2, 0, 11); scene.add(player);
@@ -434,7 +432,7 @@ dom.addEventListener('pointerdown', e => {
 addEventListener('pointermove', e => {
   if (e.pointerId === joy.id) { let dx = (e.clientX - joy.ox) / 55, dy = (e.clientY - joy.oy) / 55; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } const dz = .08; joy.x = Math.abs(dx) < dz ? 0 : dx; joy.y = Math.abs(dy) < dz ? 0 : dy; $('knob').style.transform = `translate(${dx * 35}px,${dy * 35}px)`; return; }
   const t = lookTouch[e.pointerId]; if (!t) return; const k = isTouch ? .0075 : .005;
-  look.yaw -= (e.clientX - t.x) * k; look.pitch = Math.max(.08, Math.min(1.1, look.pitch + (e.clientY - t.y) * k * .7)); t.x = e.clientX; t.y = e.clientY;
+  look.yaw -= (e.clientX - t.x) * k; look.pitch = Math.max(-.12, Math.min(1.28, look.pitch + (e.clientY - t.y) * k * .7)); t.x = e.clientX; t.y = e.clientY;
 });
 const upH = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; const j = $('joy'); j.style.left = '24px'; j.style.top = 'auto'; j.style.bottom = '30px'; j.style.opacity = .5; } delete lookTouch[e.pointerId]; };
 addEventListener('pointerup', upH); addEventListener('pointercancel', upH);
@@ -727,12 +725,12 @@ function frame(now) {
   shadowTick(dt); catTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
-  const head = new THREE.Vector3(player.position.x, player.position.y + 1.55, player.position.z);
+  const head = new THREE.Vector3(player.position.x, player.position.y + 1.58, player.position.z);
   let dist = 3.6; const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) + .15, Math.cos(yaw) * Math.cos(pitch)).normalize();
   camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.9, hits[0].distance - .35);
   const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, (player.position.y > 1.6 ? FH : 0) + 2.75); }
   camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false; camera.position.copy(camPos);
-  camera.lookAt(head.x, head.y - .2, head.z);
+  camera.lookAt(head.x, head.y - .08, head.z);
   // flashlight direction follows facing
   flash.target.position.set(0, 1.2, 6);
   if (composer) composer.render(); else renderer.render(scene, camera);
