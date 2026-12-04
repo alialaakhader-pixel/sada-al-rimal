@@ -670,6 +670,8 @@ function configureHero(gltf, sourceName) {
   heroVisualRoot = visualRoot;
   captureRest(m);
   heroBones = logicalBones(m);
+  window.__heroBones = heroBones;
+  heroFlex = flexAxes(heroBones);
   visualRoot.visible = true;
   visualRoot.add(m);
   // Keep the reference character's original clothing silhouette; no floating
@@ -1126,6 +1128,55 @@ function startChapter2() {
 let actionBusy = false, snapCam = false, flashOn = false, wasSt = false, isProne = false, proneBlend = 0; const extraMixers = [];
 // Crawl: prone clips only carry a still pose, so the limbs are driven on the
 // real skeleton while he moves. Arms and legs alternate, the spine counter-rotates.
+let heroFlex = {};
+// Hinge axis for each knee and ankle, measured once from the rig itself so the
+// bend goes the right way on any skeleton instead of guessing an axis.
+function flexAxes(bones) {
+  const out = {};
+  const wp = o => { const p = new THREE.Vector3(); o.getWorldPosition(p); return p; };
+  const pairs = [['thigh_l', 'calf_l', 'foot_l'], ['thigh_r', 'calf_r', 'foot_r']];
+  for (const [t, c, f] of pairs) {
+    if (!bones[t] || !bones[c]) continue;
+    const hip = wp(bones[t]), knee = wp(bones[c]);
+    let ax = new THREE.Vector3();
+    if (bones[f]) { const ankle = wp(bones[f]); ax.copy(knee).sub(hip).cross(ankle.clone().sub(knee)); }
+    if (ax.length() < 1e-4) ax.set(1, 0, 0);
+    ax.normalize();
+    for (const [k, b] of [[t, bones[t]], [c, bones[c]], [f, bones[f]]]) {
+      if (!b) continue;
+      const q = new THREE.Quaternion(); b.getWorldQuaternion(q); q.invert();
+      out[k] = ax.clone().applyQuaternion(q).normalize();
+    }
+  }
+  return out;
+}
+let legPh = 0, airTuck = 0;
+// Knee and ankle flex on top of the clip: the walk keeps the knees moving and
+// the ankles roll with each stride, and the airborne phase tucks the legs
+// instead of leaving them straight.
+function legOverlay(dt) {
+  if (!heroBones || isProne) return;
+  const moving = (window.__kareemWalkSpeed || 0) > .05;
+  const air = jy > .02;
+  airTuck += ((air ? 1 : 0) - airTuck) * Math.min(1, dt * 10);
+  legPh += dt * (moving ? (window.__kareemWalkSpeed > 3.4 ? 9.5 : 6.4) : 0);
+  const turn = (k, ang) => {
+    const o = heroBones[k], ax = heroFlex[k];
+    if (!o || !ax) return;
+    o.quaternion.multiply(_rq.setFromAxisAngle(ax, ang));
+  };
+  if (airTuck > .02) {
+    const t = airTuck;
+    turn('thigh_l', -.55 * t); turn('thigh_r', -.35 * t);
+    turn('calf_l', .95 * t); turn('calf_r', .75 * t);
+    turn('foot_l', .3 * t); turn('foot_r', .26 * t);
+  }
+  if (moving) {
+    const s = Math.sin(legPh);
+    turn('calf_l', Math.max(0, -s) * .28); turn('calf_r', Math.max(0, s) * .28);
+    turn('foot_l', -.2 * s); turn('foot_r', .2 * s);
+  }
+}
 let crawlPh = 0;
 function crawlOverlay(dt) {
   if (!heroVisualRoot) return;
@@ -1206,6 +1257,7 @@ function frame(now) {
   if (mixer) mixer.update(dt);
   for (const mx of extraMixers) mx.update(dt);
   crawlOverlay(dt);
+  legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
   shadowTick(dt); catTick(dt); npcTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
