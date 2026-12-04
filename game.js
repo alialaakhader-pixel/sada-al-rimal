@@ -16,7 +16,7 @@ let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha:
 // Higher internal resolution and hardware anisotropy reduce the soft/pixelated look without forcing full native 3x DPR on mobile.
 const renderDpr = isTouch ? Math.min(devicePixelRatio || 1, 1.65) : Math.min(devicePixelRatio || 1, 2.25);
 renderer.setPixelRatio(renderDpr);
-renderer.capabilities.getMaxAnisotropy && (renderer.userData.maxAnisotropy = renderer.capabilities.getMaxAnisotropy());
+const maxAnisotropy = renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function' ? renderer.capabilities.getMaxAnisotropy() : 4;
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -55,7 +55,7 @@ function canvasTex(w, h, draw, rep = [1, 1]) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(renderer.userData.maxAnisotropy || 4, isTouch ? 4 : 8); return t;
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.max(1, Math.min(maxAnisotropy || 4, isTouch ? 4 : 8)); return t;
 }
 const noise = (ctx, w, h, n, a) => { for (let i = 0; i < n; i++) { ctx.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); } };
 const sandTex = canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#c99a5f'; x.fillRect(0, 0, w, h); noise(x, w, h, 9000, .12); for (let i = 0; i < 30; i++) { x.strokeStyle = 'rgba(120,80,40,.12)'; x.beginPath(); const y = Math.random() * h; x.moveTo(0, y); x.bezierCurveTo(w / 3, y + 12, 2 * w / 3, y - 12, w, y); x.stroke(); } }, [60, 60]);
