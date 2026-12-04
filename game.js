@@ -173,28 +173,50 @@ function loadModels() {
 // Every clip is retargeted at runtime onto the active hero rig with
 // rest-relative deltas, so the hero keeps his own mesh and skeleton.
 const HERO_RETARGET = !/[?&]nort=1/.test(location.search);
-const KAYKIT_TO_HERO = {
+// KayKit clip bones -> logical joint, and logical joint -> whatever the target
+// rig calls it. Works for the Mixamo boy (mixamorig:LeftArm_09) and for the
+// Tevy human (upperarm_L) without a per-rig table.
+const KAYKIT_SRC = {
   hips: 'hips', spine: 'spine', chest: 'chest', head: 'head',
-  'upperarm.l': 'upperarm_L', 'lowerarm.l': 'forearm_L', 'hand.l': 'hand_L',
-  'upperarm.r': 'upperarm_R', 'lowerarm.r': 'forearm_R', 'hand.r': 'hand_R',
-  'upperleg.l': 'thigh_L', 'lowerleg.l': 'calf_L', 'foot.l': 'foot_L', 'toes.l': 'toe_L',
-  'upperleg.r': 'thigh_R', 'lowerleg.r': 'calf_R', 'foot.r': 'foot_R', 'toes.r': 'toe_R'
+  'upperarm.l': 'upperarm_l', 'lowerarm.l': 'forearm_l', 'hand.l': 'hand_l',
+  'upperarm.r': 'upperarm_r', 'lowerarm.r': 'forearm_r', 'hand.r': 'hand_r',
+  'upperleg.l': 'thigh_l', 'lowerleg.l': 'calf_l', 'foot.l': 'foot_l', 'toes.l': 'toe_l',
+  'upperleg.r': 'thigh_r', 'lowerleg.r': 'calf_r', 'foot.r': 'foot_r', 'toes.r': 'toe_r'
 };
+const LOGICAL = {
+  hips: ['hips'], spine: ['spine'], chest: ['spine2', 'chest'], neck: ['neck'], head: ['head'],
+  upperarm_l: ['leftarm', 'upperarml'], forearm_l: ['leftforearm', 'lowerarml'], hand_l: ['lefthand', 'handl'],
+  upperarm_r: ['rightarm', 'upperarmr'], forearm_r: ['rightforearm', 'lowerarmr'], hand_r: ['righthand', 'handr'],
+  thigh_l: ['leftupleg', 'upperlegl'], calf_l: ['leftleg', 'lowerlegl'], foot_l: ['leftfoot', 'footl'], toe_l: ['lefttoebase', 'toesl'],
+  thigh_r: ['rightupleg', 'upperlegr'], calf_r: ['rightleg', 'lowerlegr'], foot_r: ['rightfoot', 'footr'], toe_r: ['righttoebase', 'toesr']
+};
+function normBone(n) { return String(n || '').toLowerCase().replace(/^mixamorig:?/, '').replace(/_\d+$/, '').replace(/[^a-z0-9]/g, ''); }
 function boneIndex(root) {
   const byName = {};
-  root.traverse(o => { if (o.isBone) { const n = (o.name || '').toLowerCase(); if (!byName[n]) byName[n] = o; } });
+  root.traverse(o => { if (o.isBone) { const n = normBone(o.name); if (n && !byName[n]) byName[n] = o; } });
   return byName;
+}
+function pickBone(idx, patterns) {
+  for (const p of patterns) if (idx[p]) return idx[p];
+  for (const p of patterns) for (const k in idx) if (k.indexOf(p) === 0) return idx[k];
+  return null;
+}
+function logicalBones(root) {
+  const idx = boneIndex(root), out = {};
+  for (const k in LOGICAL) out[k] = pickBone(idx, LOGICAL[k]);
+  return out;
 }
 function captureRest(root) {
   root.traverse(o => { if (o.isBone && !o.userData.__rest) o.userData.__rest = o.quaternion.clone(); });
 }
 function retargetHumanoid(clip, srcRoot, dstRoot) {
-  const src = boneIndex(srcRoot), dst = boneIndex(dstRoot), tracks = [];
+  const src = boneIndex(srcRoot), dstLog = logicalBones(dstRoot), tracks = [];
   for (const t of clip.tracks) {
     const m = /^([^.]+)\.quaternion$/.exec(t.name); if (!m) continue;
     const sname = m[1].toLowerCase();
-    const dname = KAYKIT_TO_HERO[sname]; if (!dname) continue;
-    const sb = src[sname], db = dst[dname.toLowerCase()]; if (!sb || !db) continue;
+    const logical = KAYKIT_SRC[sname]; if (!logical) continue;
+    const db = dstLog[logical]; if (!db) continue;
+    const sb = src[normBone(sname)] || src[normBone(m[1])]; if (!sb) continue;
     const restS = sb.userData.__rest || sb.quaternion.clone();
     const restD = db.userData.__rest || db.quaternion.clone();
     const inv = restS.clone().invert(), q = new THREE.Quaternion(), tmp = new THREE.Quaternion();
@@ -209,6 +231,62 @@ function retargetHumanoid(clip, srcRoot, dstRoot) {
   }
   if (!tracks.length) return null;
   return new THREE.AnimationClip('rt_' + clip.name, clip.duration, tracks);
+}
+// World-space bake: the source and target rigs have different rest
+// orientations (KayKit is Blender-native, the boy is Mixamo), so copying local
+// quaternion deltas tips the body the wrong way on the big poses such as lying
+// down. This samples the clip, converts each bone to a world-space delta and
+// solves the target's local rotation parent-first, which keeps the pose intact
+// on any rig.
+function worldQuat(o) { const q = new THREE.Quaternion(); o.getWorldQuaternion(q); return q; }
+function boneDepth(o) { let d = 0, p = o.parent; while (p) { d++; p = p.parent; } return d; }
+function bakeRetarget(clip, srcRoot, dstRoot, fps) {
+  fps = fps || 24;
+  const srcIdx = boneIndex(srcRoot), dstLog = logicalBones(dstRoot), pairs = [];
+  for (const sname in KAYKIT_SRC) {
+    const sb = srcIdx[normBone(sname)], db = dstLog[KAYKIT_SRC[sname]];
+    if (sb && db) pairs.push({ sb, db });
+  }
+  if (pairs.length < 8) return null;
+  pairs.sort((a, b) => boneDepth(a.db) - boneDepth(b.db));
+  srcRoot.updateMatrixWorld(true); dstRoot.updateMatrixWorld(true);
+  const srcRest = new Map(), dstRest = new Map(), dstRestLocal = new Map();
+  for (const p of pairs) {
+    srcRest.set(p, worldQuat(p.sb));
+    dstRest.set(p, worldQuat(p.db));
+    dstRestLocal.set(p, p.db.quaternion.clone());
+  }
+  const mixer = new THREE.AnimationMixer(srcRoot);
+  const act = mixer.clipAction(clip); act.play();
+  const times = [], samples = new Map(pairs.map(p => [p, []]));
+  const dur = clip.duration, step = 1 / fps;
+  for (let t = 0; t <= dur + 1e-4; t += step) {
+    mixer.setTime(Math.min(t, dur));
+    srcRoot.updateMatrixWorld(true);
+    for (const p of pairs) { p.db.quaternion.copy(dstRestLocal.get(p)); }
+    dstRoot.updateMatrixWorld(true);
+    for (const p of pairs) {
+      const delta = worldQuat(p.sb).multiply(srcRest.get(p).clone().invert());
+      const desired = delta.multiply(dstRest.get(p));
+      const parentW = p.db.parent ? worldQuat(p.db.parent) : new THREE.Quaternion();
+      const local = parentW.invert().multiply(desired).normalize();
+      p.db.quaternion.copy(local);
+      p.db.updateMatrixWorld(true);
+      samples.get(p).push(local.clone());
+    }
+    times.push(t);
+  }
+  act.stop(); mixer.uncacheClip(clip);
+  for (const p of pairs) p.db.quaternion.copy(dstRestLocal.get(p));
+  dstRoot.updateMatrixWorld(true);
+  const tracks = [];
+  for (const p of pairs) {
+    const vals = new Float32Array(times.length * 4);
+    const arr = samples.get(p);
+    for (let i = 0; i < arr.length; i++) { vals[i * 4] = arr[i].x; vals[i * 4 + 1] = arr[i].y; vals[i * 4 + 2] = arr[i].z; vals[i * 4 + 3] = arr[i].w; }
+    tracks.push(new THREE.QuaternionKeyframeTrack(p.db.uuid + '.quaternion', times.slice(), Array.from(vals)));
+  }
+  return new THREE.AnimationClip('bake_' + clip.name, dur, tracks);
 }
 function groundChild(g, m, targetH) {
   g.updateMatrixWorld(true);
@@ -554,9 +632,15 @@ function playAct(name, fade = .25) {
 function configureHero(gltf, sourceName) {
   const m = gltf.scene;
   m.updateMatrixWorld(true);
-  const before = new THREE.Box3().setFromObject(m), h = before.getSize(new THREE.Vector3()).y || 1.8;
-  m.scale.setScalar(1.8 / h);
-  m.position.y -= before.min.y * (1.8 / h);
+  const heroH = /boy/i.test(sourceName || '') ? 1.68 : 1.8;
+  const before = new THREE.Box3().setFromObject(m), h = before.getSize(new THREE.Vector3()).y || heroH;
+  m.scale.setScalar(heroH / h);
+  m.position.y -= before.min.y * (heroH / h);
+  // Centre the mesh over the player origin so the body sits under the camera
+  // and the collision capsule instead of standing off to one side.
+  m.updateMatrixWorld(true);
+  { const b2 = new THREE.Box3().setFromObject(m), c2 = b2.getCenter(new THREE.Vector3());
+    m.position.x -= c2.x; m.position.z -= c2.z; }
   m.traverse(o => {
     o.visible = true;
     if (!o.isMesh) return;
@@ -585,7 +669,7 @@ function configureHero(gltf, sourceName) {
   const visualRoot = new THREE.Group();
   heroVisualRoot = visualRoot;
   captureRest(m);
-  heroBones = boneIndex(m);
+  heroBones = logicalBones(m);
   visualRoot.visible = true;
   visualRoot.add(m);
   // Keep the reference character's original clothing silhouette; no floating
@@ -598,6 +682,7 @@ function configureHero(gltf, sourceName) {
     }
   });
   attachWhip();
+  if (!/boy/i.test(sourceName || '')) {
   // Sculpted field kit: bevelled leather pack, rolled top, curved padded straps,
   // stitched soft pouches and metal hardware (no primitive cube props).
   const gear=new THREE.Group();
@@ -631,6 +716,7 @@ function configureHero(gltf, sourceName) {
   // Short layered hair locks attached to the head joint, with spring-like sway.
   let hairAnchor=null;m.traverse(o=>{if(!hairAnchor&&o.isBone&&/head/i.test(o.name||''))hairAnchor=o;});
   if(hairAnchor){const hm=new THREE.MeshStandardMaterial({color:0x171512,roughness:.96});const cap=new THREE.Mesh(new THREE.SphereGeometry(.115,12,8),hm);cap.scale.set(1.18,.62,1.08);cap.position.set(0,.105,-.005);hairAnchor.add(cap);const locks=[];for(let i=0;i<7;i++){const joint=new THREE.Bone();joint.name='KareemHairJoint_'+i;const a=i/7*Math.PI*2;joint.position.set(Math.cos(a)*.095,.075,Math.sin(a)*.08);hairAnchor.add(joint);const lock=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.10,3,6),hm);lock.position.y=-.045;lock.rotation.z=.25+Math.cos(a)*.24;lock.rotation.x=Math.sin(a)*.18;joint.add(lock);locks.push({mesh:joint,base:joint.rotation.clone(),phase:i*.9});}window.__kareemHair={locks};}
+  }
   setTimeout(() => equip(S.weapon), 0);
   // Use the source GLB's authored skeletal animation clips. Avoid hand-written
   // Euler rotations on unknown skeleton axes: they distort the imported bind pose.
@@ -668,7 +754,7 @@ function buildHeroClips() {
   let built = 0;
   for (const key in map) {
     const clip = find(map[key]); if (!clip) continue;
-    const rt = retargetHumanoid(clip, kkLib.scene, heroVisualRoot); if (!rt) continue;
+    const rt = bakeRetarget(clip, kkLib.scene, heroVisualRoot, 24) || retargetHumanoid(clip, kkLib.scene, heroVisualRoot); if (!rt) continue;
     const a = mixer.clipAction(rt); acts[key] = a; built++;
   }
   for (const k of ['LieDown', 'LieStand', 'Dodge', 'JumpStart', 'JumpLand', 'Interact', 'PickUp']) {
@@ -693,8 +779,9 @@ function loadFallbackHero() {
 }
 // CC0 Casual Walker: textured, skinned human in a grey hoodie, dark trousers and light trainers.
 loadFallbackHero();
-// Bundled copy first so the hero is there offline and inside the APK; the
-// publisher's CDN stays as a fallback for the web build.
+// Hero is the Adventurer boy (Sketchfab "Adventurer boy - Walking" by Mono
+// Sapiens, CC-BY-4.0), bundled locally so he works offline and in the APK.
+// The realistic human stays as a fallback silhouette if the boy fails to load.
 const kareemUrls = isTouch
   ? ['assets/char/casual_walker_lod1.glb', 'https://tevy.dev/models/casual-walker/v1/lod1.glb']
   : ['assets/char/casual_walker_lod0.glb', 'https://tevy.dev/models/casual-walker/v1/lod0.glb'];
@@ -702,17 +789,15 @@ function loadKareem(i) {
   const url = kareemUrls[i]; if (!url) return;
   loader.load(url, gltf => {
     if (heroPriority >= 2) return;
-    try {
-      heroPriority = 2;
-      configureHero(gltf, 'Tevy Casual Walker CC0 1.0 — 55-bone skinned Kareem');
-      console.info('Kareem CC0 model loaded:', url);
-    } catch (e) {
-      heroPriority = Math.min(heroPriority, 1);
-      console.warn('CC0 Kareem model setup failed; keeping offline character.', e);
-    }
-  }, undefined, e => { console.warn('Kareem source failed, trying next:', url, e); loadKareem(i + 1); });
+    try { heroPriority = 2; configureHero(gltf, 'Tevy Casual Walker CC0 1.0'); }
+    catch (e) { heroPriority = Math.min(heroPriority, 1); console.warn('fallback hero failed', e); }
+  }, undefined, e => { console.warn('hero source failed, trying next:', url); loadKareem(i + 1); });
 }
-loadKareem(0);
+loader.load('assets/char/Adventurer.glb', gltf => {
+  if (heroPriority >= 3) return;
+  try { heroPriority = 3; configureHero(gltf, 'Adventurer boy hero (CC-BY-4.0)'); }
+  catch (e) { heroPriority = 0; console.warn('boy hero setup failed', e); loadKareem(0); }
+}, undefined, e => { console.warn('boy hero failed to load', e); loadKareem(0); });
 
 
 // Critical scene attachment: the player group must be in the active Three.js scene.
@@ -967,24 +1052,24 @@ function buildVillage() {
     }, null, () => !(bulb.material.emissiveIntensity > 0 && S.lant > i));
   });
   buildDealer();
-  // adventurer boy: Sketchfab "Adventurer boy - Walking" by Mono Sapiens, CC-BY-4.0 (credit in credits.html)
-  loader.load('assets/char/Adventurer.glb', gltf => {
+  // village NPC: the realistic human (Tevy Casual Walker, CC0) walks the boy's
+  // old path and carries the same dialogue.
+  loader.load('assets/char/casual_walker_lod1.glb', gltf => {
     const m = gltf.scene;
-    m.traverse(o => {
-      if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
-      if (o.material) { o.material = o.material.clone(); o.material.roughness = .95; o.material.metalness = 0;
-        o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .4) * vec3(.9,.88,.86) * .8;'); }; }
-    });
+    m.traverse(o => { if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false; });
+    captureRest(m);
     const g = new THREE.Group(); g.add(m); g.position.copy(ADV_A); scene.add(g); adventurerNPC = g;
-    groundChild(g, m, 1.45);
-    advGLTF = gltf;
-    // Root position tracks from the Sketchfab export drift the mesh away from
-    // its group, so only the bone rotations are kept.
-    const raw = gltf.animations && gltf.animations[0];
-    const clip = raw ? new THREE.AnimationClip(raw.name, raw.duration, raw.tracks.filter(t => !/\.position$/.test(t.name))) : null;
-    if (clip) { const mx = new THREE.AnimationMixer(m); advAct = mx.clipAction(clip); advAct.play(); advAct.timeScale = 1; extraMixers.push(mx); }
+    groundChild(g, m, 1.72);
+    const mx = new THREE.AnimationMixer(m); extraMixers.push(mx);
+    const attachWalk = () => {
+      if (!kkLib) { setTimeout(attachWalk, 500); return; }
+      const c = (kkLib.animations || []).find(x => /^Walking_A$/.test(x.name)); if (!c) return;
+      const rt = retargetHumanoid(c, kkLib.scene, m); if (!rt) return;
+      advAct = mx.clipAction(rt); advAct.play(); advAct.timeScale = .95;
+    };
+    attachWalk();
     const glow = new THREE.PointLight(0xffb066, 3.2, 9, 1.8); glow.position.set(0, 1.25, 0); g.add(glow);
-  }, undefined, e => console.warn('adventurer failed', e));
+  }, undefined, e => console.warn('village npc failed', e));
   // obelisk landmark: model provided by the owner (credit in credits.html), textures downscaled for mobile
   loader.load('assets/props/obelisk.glb', gltf => {
     const m = gltf.scene;
@@ -1043,6 +1128,13 @@ let actionBusy = false, snapCam = false, flashOn = false, wasSt = false, isProne
 // real skeleton while he moves. Arms and legs alternate, the spine counter-rotates.
 let crawlPh = 0;
 function crawlOverlay(dt) {
+  if (!heroVisualRoot) return;
+  // Prone is posed on the rig itself: the whole body tips forward around the
+  // hips and settles near the floor, then the limbs are driven on top.
+  const k = Math.min(1, dt * 9);
+  heroVisualRoot.rotation.x += ((isProne ? -1.42 : 0) - heroVisualRoot.rotation.x) * k;
+  heroVisualRoot.position.y += ((isProne ? .02 : 0) - heroVisualRoot.position.y) * k;
+  heroVisualRoot.position.z += ((isProne ? .82 : 0) - heroVisualRoot.position.z) * k;
   if (!isProne || !heroBones) return;
   const moving = (window.__kareemWalkSpeed || 0) > .05;
   crawlPh += dt * (moving ? 5.2 : 1.1);
@@ -1079,9 +1171,9 @@ function frame(now) {
       const moveDist=speed*dt,steps=Math.max(1,Math.ceil(moveDist/.16));for(let si=0;si<steps;si++){const p={x:player.position.x+dx*moveDist/steps,z:player.position.z+dz*moveDist/steps};resolve(p);player.position.x=p.x;player.position.z=p.z;}
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
       stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
-      playAct(isProne ? 'Crawl' : (run ? 'Run' : 'Walk'), .18);
+      playAct(run ? 'Run' : 'Walk', .18);
       if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4); if (acts.Running_A) acts.Running_A.timeScale = Math.max(.8, speed / 5.0);
-    } else if (!actionBusy) playAct(isProne ? 'LieIdle' : 'Idle', .25);
+    } else if (!actionBusy) playAct('Idle', .25);
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z;
       // One continuous stair volume from the lower landing (SZB) to the upper landing (SZ0).
