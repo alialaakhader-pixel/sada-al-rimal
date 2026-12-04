@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createAnubisGuardian, createMummyGuardian, createKareemFieldGear } from './models-pro.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { EffectComposer } from './lib/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/postprocessing/RenderPass.js';
@@ -100,6 +102,11 @@ for (let i = 0; i < 26; i++) {
 }
 // pyramid (user-supplied, CC-BY 4.0, credits in credits.html)
 const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+const ktx2Loader = new KTX2Loader()
+  .setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/')
+  .detectSupport(renderer);
+loader.setKTX2Loader(ktx2Loader);
 loader.load('assets/pyramid/scene.glb', gltf => {
   const m = gltf.scene;
   const box = new THREE.Box3().setFromObject(m); const size = box.getSize(new THREE.Vector3());
