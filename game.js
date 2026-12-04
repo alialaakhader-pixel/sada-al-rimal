@@ -282,10 +282,8 @@ function loadMummyModel(g, bar) {
       if (o.material) { o.material = o.material.clone(); o.material.userData.e = 0x000000; o.material.userData.i = 0;
         o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .55) * vec3(1.0,.95,.86) * .8;'); }; }
     });
-    g.updateMatrixWorld(true);
-    const bb = new THREE.Box3().setFromObject(m);
-    m.scale.multiplyScalar(2.05 / ((bb.getSize(new THREE.Vector3()).y || 2.05) * 5.7));
-    m.position.set(0, 0.2, 0);
+    // Measure in group space and scale to a real 2.05 m mummy standing on the floor.
+    groundChild(g, m, 2.05);
     g.userData.rig = rigBones(m);
     const walkSrc = (kkLib && kkLib.animations.find(c => /^Walking_A$/.test(c.name))) || (advGLTF && advGLTF.animations && advGLTF.animations[0]);
     if (walkSrc) {
