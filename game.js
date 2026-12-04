@@ -368,9 +368,12 @@ function configureHero(gltf, sourceName) {
       if (!mat || !mat.color) continue;
       const tag = (String(o.name||'')+' '+String(mat.name||'')).toLowerCase();
       // Turn the neutral base outfit into a matte-black field uniform while preserving skin.
-      if (/shirt|top|short|trouser|pant|cloth|fabric|jacket|boot|shoe|uniform|suit/i.test(tag)) {
-        mat.color.set(/short|trouser|pant|boot|shoe/i.test(tag) ? 0x171a1d : 0x111518);
-        mat.roughness = .9; mat.metalness = .035;
+      if (/hoodie|sweater|shirt|top|cloth|fabric|jacket/i.test(tag)) {
+        mat.color.set(0x88877f); mat.roughness = .96; mat.metalness = 0;
+      } else if (/jean|trouser|pant|short/i.test(tag)) {
+        mat.color.set(0x454a4a); mat.roughness = .94; mat.metalness = 0;
+      } else if (/boot|shoe|trainer/i.test(tag)) {
+        mat.color.set(0x77756e); mat.roughness = .9; mat.metalness = 0;
       } else if (/skin|face|body|arm|leg/i.test(tag)) {
         mat.color.set(0xb9825e); mat.roughness = .82; mat.metalness = 0;
       }
@@ -532,6 +535,11 @@ function showProceduralKareem() {
   rootWrap.userData.rig=window.__kareemRig;
 }
 showProceduralKareem();
+// Replace the primitive placeholder only after a continuous, rigged human GLB loads.
+loader.load('https://tevy.dev/models/casual-walker/v1/lod0.glb', gltf => {
+  try { configureHero(gltf, 'Tevy Casual Walker CC0 — rigged human mesh'); }
+  catch (e) { console.warn('Rigged Kareem setup failed; keeping local fallback.', e); }
+}, undefined, e => console.warn('Rigged Kareem asset failed; keeping local fallback.', e));
 function loadFallbackHero() {
   loader.load('assets/char/Rogue_Hooded.glb', gltf => {
     if (heroPriority >= 2) return;
@@ -555,7 +563,12 @@ scene.add(player);
 const flash = new THREE.SpotLight(0xfff0c8, 0, 18, .55, .5, 1.2); flash.position.set(0, 1.5, 0); player.add(flash); flash.target.position.set(0, 1.2, 5); player.add(flash.target);
 const R = .38;
 function resolve(p) {
-  for (let it = 0; it < 3; it++) for (const w of walls) {
+  // The stairwell uses a dedicated traversal volume. Its overlapping decorative
+  // rail colliders were trapping the player capsule at the entrance.
+  const inStairwell = p.x > SX0 - .55 && p.x < SX1 + .55 && p.z > SZ0 - .35 && p.z < SZ1 + .35;
+  if (inStairwell) p.x = THREE.MathUtils.clamp(p.x, SX0 + .42, SX1 - .42);
+  for (let it = 0; it < 4; it++) for (const w of walls) {
+    if (inStairwell && (w.id === 'S' || w.id === 'rail')) continue;
     if (w.open) continue; if ((w.lvl || 0) !== level && w.lvl !== 'S') continue;
     const cx = Math.max(w.minX, Math.min(p.x, w.maxX)), cz = Math.max(w.minZ, Math.min(p.z, w.maxZ));
     let dx = p.x - cx, dz = p.z - cz; const d2 = dx * dx + dz * dz;
@@ -853,9 +866,13 @@ function frame(now) {
       if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4); if (acts.Running_A) acts.Running_A.timeScale = Math.max(.8, speed / 5.0);
     } else if (!actionBusy) playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', .3);
     player.position.y -= lastJy;
-    { const px = player.position.x, pz = player.position.z; const onSt = px > SX0 && px < SX1 && pz > SZ0 && pz < SZ1;
-      if (onSt) { player.position.y = THREE.MathUtils.clamp((SZB - pz) / (SZB - SZ0), 0, 1) * FH; wasSt = true; }
-      else { if (wasSt) { level = pz < 4 ? 1 : 0; wasSt = false; } player.position.y += (level * FH - player.position.y) * Math.min(1, dt * 15); } }
+    { const px = player.position.x, pz = player.position.z; const onSt = px > SX0 - .25 && px < SX1 + .25 && pz > SZ0 && pz < SZ1;
+      if (onSt) {
+        const tread = THREE.MathUtils.clamp(Math.floor((SZB - pz) / ((SZB - SZ0) / 16)) + 1, 0, 16);
+        const targetY = tread * (FH / 16);
+        player.position.y += (targetY - player.position.y) * Math.min(1, dt * 24);
+        wasSt = true;
+      } else { if (wasSt) { level = pz < SZ0 ? 1 : 0; wasSt = false; } player.position.y += (level * FH - player.position.y) * Math.min(1, dt * 15); } }
     if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; noiseBurst(.08, 300, 1, .1); } if (acts.Jump_Idle) playAct('Jump_Idle', .1); }
     player.position.y += jy; lastJy = jy;
     enemyTick(dt);
