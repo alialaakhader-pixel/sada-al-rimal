@@ -588,6 +588,22 @@ const lanterns = [];
 function ruin(cx, cz, w, d) {
   const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
   wall(x0, z0, x1, z0); wall(x0, z0, x0, z1); wall(x1, z0, x1, z1); wall(x0, z1, cx - .8, z1); wall(cx + .8, z1, x1, z1);
+  // Partial roofs and deep stone reveals make each ruin read as a real house shell.
+  const stone = new THREE.MeshStandardMaterial({color:0x88765c,roughness:1,bumpMap:wallTex,bumpScale:1.1});
+  const pale = new THREE.MeshStandardMaterial({color:0xc1a77d,roughness:1});
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(w*.58,.22,d*.42),stone);
+  slab.position.set(cx-w*.18,2.92,cz-d*.18); slab.rotation.z=(Math.random()-.5)*.035; slab.castShadow=!isTouch; slab.receiveShadow=!isTouch; scene.add(slab);
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.9,.24,.42),pale); lintel.position.set(cx,2.55,z1); lintel.castShadow=!isTouch; scene.add(lintel);
+  for(const x of [x0+.22,x1-.22]){
+    const pier=new THREE.Mesh(new THREE.BoxGeometry(.42,2.8,.48),stone); pier.position.set(x,1.4,z1); pier.castShadow=!isTouch; scene.add(pier);
+    for(let y=.35;y<2.7;y+=.58){const course=new THREE.Mesh(new THREE.BoxGeometry(.48,.07,.53),pale);course.position.set(x,y,z1+.02);scene.add(course);}
+  }
+  // Broken plaster, exposed masonry and debris at the foot of the walls.
+  for(let i=0;i<8;i++){
+    const rubble=new THREE.Mesh(new THREE.DodecahedronGeometry(.18+Math.random()*.2,0),i%2?stone:pale);
+    rubble.position.set(cx+(Math.random()-.5)*w*.9,.16+Math.random()*.12,cz+(Math.random()-.5)*d*.9);
+    rubble.rotation.set(Math.random(),Math.random(),Math.random()); rubble.castShadow=!isTouch; scene.add(rubble);
+  }
 }
 function shadowTick(dt) {
   if (!shadowFig || S.ch !== 2) return;
@@ -745,6 +761,63 @@ function decorHouse() {
   placeModel('assets/cat/scene.glb', { size: 1.7, along: 'y', x: 6.4, y: 0, z: 8.75, ry: Math.PI, solid: .45, name: 'catR' });
   obelisk(-4.6, 9.6, 3.4); obelisk(8.4, 9.6, 3.4);
   urn(-1.2, 8.9); urn(5.2, 8.9);
+
+  // Architectural pass: layered sandstone plinths, pilasters, carved lintels and weathered stone courses.
+  const limestone = new THREE.MeshStandardMaterial({ color: 0xd2b98f, roughness: .96, bumpMap: wallTex, bumpScale: .8 });
+  const wornStone = new THREE.MeshStandardMaterial({ color: 0x927b5c, roughness: 1, bumpMap: wallTex, bumpScale: 1.4 });
+  const bronzeTrim = new THREE.MeshStandardMaterial({ color: 0x8d6734, metalness: .62, roughness: .48 });
+  const detail = (geo, mat, x, y, z, rx=0, ry=0, rz=0) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz);
+    m.castShadow = !isTouch; m.receiveShadow = !isTouch; scene.add(m); return m;
+  };
+  // Front elevation is deliberately layered instead of one flat wall.
+  detail(new THREE.BoxGeometry(20.35,.32,.48), limestone, 0,.28,8.12);
+  detail(new THREE.BoxGeometry(20.45,.22,.42), wornStone, 0,3.02,8.12);
+  detail(new THREE.BoxGeometry(20.55,.12,.5), limestone, 0,3.18,8.12);
+  [-9.35,-3.35,3.45,9.35].forEach((x,i)=>{
+    detail(new THREE.BoxGeometry(.42,2.85,.38), wornStone,x,1.5,8.18);
+    detail(new THREE.BoxGeometry(.5,.16,.48),limestone,x,2.92,8.18);
+    detail(new THREE.BoxGeometry(.5,.14,.48),limestone,x,.42,8.18);
+    for(let k=0;k<5;k++) detail(new THREE.BoxGeometry(.045,.34,.405),bronzeTrim,x-.12+k*.06,1.48,8.405);
+  });
+  // A recessed carved entrance surround with a worn semicircular crown.
+  detail(new THREE.BoxGeometry(3.25,.18,.42),limestone,2,2.78,8.2);
+  detail(new THREE.BoxGeometry(.2,2.5,.42),wornStone,.38,1.28,8.2);
+  detail(new THREE.BoxGeometry(.2,2.5,.42),wornStone,3.62,1.28,8.2);
+  const arch = detail(new THREE.TorusGeometry(1.48,.105,8,28,Math.PI),bronzeTrim,2,2.45,8.28);
+  arch.rotation.z = Math.PI;
+  // Carved courses and irregular repairs break up the large plaster surfaces.
+  for(let row=0;row<3;row++) for(let col=0;col<15;col++){
+    const x=-9.3+col*1.32+(row%2)*.25;
+    if(x>-.1&&x<4.1) continue;
+    const b=detail(new THREE.BoxGeometry(.92,.16,.055),row%2?limestone:wornStone,x,.62+row*.2,8.28);
+    b.rotation.y=(Math.random()-.5)*.04; b.rotation.z=(Math.random()-.5)*.025;
+  }
+  // Interior beams, hanging fabric, wall lamps and lived-in clutter.
+  for(const x of [-7.5,-2.2,3.1,8.2]){
+    const beam=detail(new THREE.BoxGeometry(.16,.18,15.2),woodDark,x,2.83,0);
+    beam.castShadow=!isTouch;
+  }
+  const fabric = new THREE.MeshStandardMaterial({color:0x6b3c2e,roughness:1,side:THREE.DoubleSide});
+  for(const [x,z,ry] of [[-7,7.78,0],[-1.6,7.78,0],[7,7.78,0],[-9.78,4,Math.PI/2]]){
+    const curtain=detail(new THREE.PlaneGeometry(.72,1.08),fabric,x,1.65,z);
+    curtain.rotation.y=ry; curtain.position.y=1.65;
+    for(let k=0;k<4;k++) detail(new THREE.BoxGeometry(.025,.95,.035),bronzeTrim,x-.25+k*.16,1.65,z+.025);
+  }
+  // Tabletop pottery, scattered scrolls and a hanging lamp create scale and domestic detail.
+  const clay=new THREE.MeshStandardMaterial({color:0x8a4d2d,roughness:.9});
+  for(const [x,z,s] of [[4.2,6.7,.28],[5.7,6.5,.2],[-7.8,2.3,.24],[11.8,-6.2,.3]]){
+    const pot=new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(0,0),new THREE.Vector2(s*.65,s*.08),new THREE.Vector2(s,s*.42),new THREE.Vector2(s*.78,s*.82),new THREE.Vector2(s*.42,s)],10),clay);
+    pot.position.set(x,.92,z); pot.castShadow=!isTouch; scene.add(pot);
+  }
+  const lamp=detail(new THREE.CylinderGeometry(.12,.2,.3,8),bronzeTrim,4.8,2.65,4.1);
+  detail(new THREE.SphereGeometry(.09,8,6),new THREE.MeshBasicMaterial({color:0xffb65c}),4.8,2.42,4.1);
+  // Rubble and cracked plaster along the exterior walls.
+  for(let i=0;i<18;i++){
+    const x=-10+Math.random()*20, z=9.1+Math.random()*.9, s=.12+Math.random()*.22;
+    const stone=detail(new THREE.DodecahedronGeometry(s,0),wornStone,x,s*.45,z);
+    stone.rotation.set(Math.random(),Math.random(),Math.random());
+  }
 }
 
 // ================= CHAPTER 3: the catacombs =================
@@ -850,35 +923,53 @@ function buildCatacombs() {
   { const st = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.8, 1.2), catStone()); st.position.set(185, .9, 3.5); st.castShadow = !isTouch; scene.add(st); walls.push({ minX: 184.8, maxX: 185.2, minZ: 2.9, maxZ: 4.1, id: 'stele', lvl: 0 }); }
   thing(185, 2.6, 'اقرأ اللوحة الحجرية', () => { sfxPickup(); panel('<h3>اللوحة الحجرية</h3>«اللي بيدخل بيت الوزن، يمشي على البلاطات بترتيب الشمس:<br><b style="font-size:24px">التالتة، الأولى، الرابعة، التانية</b><br>ولو غلط، الحجر بيرجع من الأول.»', [['تمام', closePanel]]); }, null, () => S.ch === 3);
   pressurePlate(188, -3, 0); pressurePlate(190, 3, 1); pressurePlate(189, -1, 2); pressurePlate(191.5, 1, 3);
-  // Optional whip puzzle: three hanging stone glyphs conceal a bonus cache.
+  // Mechanical alignment puzzle replaces the old memorize-and-whip sequence.
   {
-    const order=[1,0,2]; const localTargets=[];
-    const positions=[[187.2,-3.72],[190,-3.72],[192.8,-3.72]];
-    const gold=new THREE.MeshStandardMaterial({color:0xb98a42,metalness:.72,roughness:.3,emissive:0x241300});
-    const dark=new THREE.MeshStandardMaterial({color:0x37332b,roughness:.9});
+    const dialPositions=[[187.2,-3.72],[190,-3.72],[192.8,-3.72]];
+    const required=[1,2,3]; // east, south, west
+    const dialNames=['قرص الشمس','قرص الهلال','قرص الجعران'];
+    const brass=new THREE.MeshStandardMaterial({color:0xb98a42,metalness:.78,roughness:.28,emissive:0x2a1705});
+    const stone=new THREE.MeshStandardMaterial({color:0x38352e,roughness:.92});
+    const turquoise=new THREE.MeshStandardMaterial({color:0x1a7774,metalness:.45,roughness:.3,emissive:0x063b38});
     const chest=new THREE.Group();
-    const base=new THREE.Mesh(new THREE.BoxGeometry(.9,.48,.58),dark); base.position.y=.25; chest.add(base);
-    const lid=new THREE.Mesh(new THREE.BoxGeometry(.94,.18,.62),gold); lid.position.y=.58; chest.add(lid);
-    const lock=new THREE.Mesh(new THREE.BoxGeometry(.12,.2,.06),gold); lock.position.set(0,.42,.32); chest.add(lock);
-    chest.position.set(194,0,2.8); scene.add(chest);
-    positions.forEach(([x,z],i)=>{
-      const g=new THREE.Group();
-      const chain=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.5,6),gold); chain.position.y=2.55; g.add(chain);
-      const plate=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.12,8),dark); plate.rotation.x=Math.PI/2; plate.position.set(0,2.22,0); g.add(plate);
-      const mark=new THREE.Mesh(i===0?new THREE.TorusGeometry(.17,.045,6,14):i===1?new THREE.TorusGeometry(.18,.035,6,14):new THREE.OctahedronGeometry(.2,0),gold);
-      mark.position.set(0,2.22,.08); g.add(mark); g.position.set(x,0,z); scene.add(g);
-      const targetData={x,z,chapter:3,used:false,mark,hit:()=>{
-        if(whipPuzzleSolved)return;
-        if(i===order[whipPuzzleIndex]){
-          targetData.used=true; whipPuzzleIndex++; mark.material=gold.clone(); mark.material.emissive.setHex(0x9b5b12); mark.material.emissiveIntensity=1.3;
-          sfxPickup(); sub('رمز صحيح! '+whipPuzzleIndex+'/3',1600);
-          if(whipPuzzleIndex===3){whipPuzzleSolved=true;chest.userData.open=true;chest.children[1].rotation.x=-1.05;chest.children[1].position.y=.72;S.money+=250;hudRPG();sfxWin();sub('الصندوق السري اتفتح! لقيت 250 جنيه وقطعة أثرية.',4200);}
-        }else{whipPuzzleIndex=0;for(const obj of localTargets){obj.used=false;obj.mark.material.emissiveIntensity=0;}sfxWrong();sub('ترتيب غلط! الرموز رجعت تنطفي. اقرأ النقش تاني.',2400);}
-      }}; whipTargets.push(targetData); localTargets.push(targetData);
+    const base=new THREE.Mesh(new THREE.BoxGeometry(1.25,.62,.82),stone); base.position.y=.32; chest.add(base);
+    const lid=new THREE.Mesh(new THREE.BoxGeometry(1.3,.2,.88),brass); lid.position.set(0,.72,0); chest.add(lid);
+    const lock=new THREE.Mesh(new THREE.BoxGeometry(.16,.24,.08),brass); lock.position.set(0,.53,.45); chest.add(lock);
+    chest.position.set(194.2,0,2.8); scene.add(chest);
+    const dials=[];
+    dialPositions.forEach(([x,z],i)=>{
+      const stand=new THREE.Mesh(new THREE.CylinderGeometry(.34,.42,.78,10),stone); stand.position.set(x,.39,z); stand.castShadow=!isTouch; scene.add(stand);
+      const pivot=new THREE.Group(); pivot.position.set(x,1.28,z); scene.add(pivot);
+      const disc=new THREE.Mesh(new THREE.CylinderGeometry(.56,.56,.16,12),brass); disc.rotation.x=Math.PI/2; pivot.add(disc);
+      const face=new THREE.Mesh(new THREE.CircleGeometry(.47,12),stone); face.position.z=.09; pivot.add(face);
+      const needle=new THREE.Group(); pivot.add(needle);
+      const shaft=new THREE.Mesh(new THREE.BoxGeometry(.075,.64,.07),turquoise); shaft.position.y=.04; needle.add(shaft);
+      const tip=new THREE.Mesh(new THREE.ConeGeometry(.12,.22,5),brass); tip.position.y=.46; needle.add(tip);
+      for(let k=0;k<4;k++){
+        const bead=new THREE.Mesh(new THREE.SphereGeometry(.065,7,6),k===i?brass:turquoise);
+        bead.position.set(Math.sin(k*Math.PI/2)*.39,Math.cos(k*Math.PI/2)*.39,.15); pivot.add(bead);
+      }
+      const data={x,z,i,state:0,pivot,needle};
+      dials.push(data);
+      thing(x,z,'دوّر '+dialNames[i],()=>{
+        if(dialPuzzleSolved)return;
+        data.state=(data.state+1)%4;
+        data.needle.rotation.z=data.state*Math.PI/2;
+        data.pivot.rotation.z=.025*Math.sin(data.state*Math.PI/2);
+        sfxDrawer();
+        const solved=dials.every((d,j)=>d.state===required[j]);
+        if(solved){
+          dialPuzzleSolved=true; chest.children[1].rotation.x=-1.05; chest.children[1].position.y=.92;
+          S.money+=350; hudRPG(); sfxWin(); sub('اتزنت الأقراص وفتح الصندوق الحجري: 350 جنيه وقطعة أثرية!',4800);
+        }else{
+          const right=dials.filter((d,j)=>d.state===required[j]).length;
+          sub('آلية الأقراص تحركت... '+right+'/3 اتجاهات صحيحة',1900);
+        }
+      },null,()=>S.ch===3&&!dialPuzzleSolved);
     });
-    thing(185.4,-2.6,'اقرأ لغز الرموز المعلّقة',()=>{
-      panel('<h3>لغز الكرباج</h3>«ابدأ بالعين التي ترى ما خفي، ثم الهلال الذي يضيء الليل، واختم بالجعران الذي يحمل سرّ الحياة.»<br><br>اضرب الرموز الثلاثة بالكرباج بالترتيب الصحيح. المسافة مهمة، فلا تضيّع وقتك قرب الفخاخ.',[['فهمت',closePanel]]);
-    },null,()=>S.ch===3);
+    thing(185.4,-2.6,'افحص لوحة اتجاهات الأقراص',()=>{
+      panel('<h3>نقش ميزان الجهات</h3>«الشمس لا تستقر إلا عند مطلعها، والهلال يتجه إلى موضع الظلال، والجعران يحرس جهة الغروب. أدر كل قرص حتى يشير سهمه إلى الجهة التي تخص رمزه.»<br><br>كل تفاعل يدوّر القرص ربع دورة. راقب العلامات الأربع حول كل قرص، ويمكنك إعادة ضبطه بالدوران مرة أخرى.',[['فهمت',closePanel]]);
+    },null,()=>S.ch===3&&!dialPuzzleSolved);
   }
   // the stone door
   { const piv = new THREE.Group(); piv.position.set(196, 0, 0); scene.add(piv);
@@ -925,7 +1016,7 @@ function enterCatacombs() {
 
 // ================= RPG: health, jump, loot, dealer, weapons =================
 let jy = 0, jv = 0, lastJy = 0, slowT = 0, slowMul = 1, hurtT = 0, catAlarm = false, atkCD = 0, handBone = null, weaponMesh = null;
-const whipTargets = []; let whipPuzzleIndex = 0, whipPuzzleSolved = false;
+const whipTargets = []; let dialPuzzleSolved = false;
 const urns = [];
 const WEAPONS = {
   dagger: { name: 'خنجر صدئ', price: 0, dmg: 1 },
@@ -1087,10 +1178,24 @@ function enemyTick(dt) {
     const home = Math.hypot(e.hx - e.x, e.hz - e.z);
     let tx = null;
     if (S.hp > 0 && d < e.aggro && level === 0) tx = [player.position.x, player.position.z]; else if (home > .5) tx = [e.hx, e.hz];
-    if (tx && d > 1.5) { const ex = tx[0] - e.x, ez = tx[1] - e.z, l = Math.hypot(ex, ez) || 1; const sp = e.speed * dt; e.x += ex / l * sp; e.z += ez / l * sp; resolve(e); g.rotation.y = Math.atan2(ex, ez); g.position.y = Math.abs(Math.sin(e.t * 5)) * .06; }
-    if (d < 1.9 && S.hp > 0) { g.rotation.y = Math.atan2(dx, dz); if (e.cd <= 0) { e.cd = e.kind === 'anubis' ? 1.8 : 1.2; hurt(e.dmg); noiseBurst(.1, 300, 1, .15); e.lunge = .25; } }
+    if (tx && d > 1.5) { const ex = tx[0] - e.x, ez = tx[1] - e.z, l = Math.hypot(ex, ez) || 1; const sp = e.speed * dt; e.x += ex / l * sp; e.z += ez / l * sp; resolve(e); g.rotation.y = Math.atan2(ex, ez); g.position.y = Math.abs(Math.sin(e.t * 5)) * .035; e.moving = true; } else e.moving = false;
+    if (d < 1.9 && S.hp > 0) {
+      g.rotation.y = Math.atan2(dx, dz);
+      if (e.cd <= 0) { e.cd = e.kind === 'anubis' ? 1.8 : 1.2; hurt(e.dmg); noiseBurst(.1, 300, 1, .15); e.lunge = .25; e.attackT = .48; }
+    }
     if (e.lunge > 0) { e.lunge -= dt; g.scale.setScalar(1 + e.lunge * .5); } else g.scale.setScalar(1);
-    if (g.userData.arm1) { const s = Math.sin(e.t * 5) * (tx ? .6 : .05); g.userData.arm1.rotation.x = s; g.userData.arm2.rotation.x = -s; }
+    // Procedural locomotion: alternating arm swing, torso counter-rotation, breathing and a committed attack wind-up.
+    const gait = e.moving ? Math.sin(e.t * (e.kind === 'anubis' ? 7.2 : 8.5)) : Math.sin(e.t * 1.8) * .07;
+    if (e.attackT > 0) e.attackT -= dt;
+    if (g.userData.arm1) {
+      const attackPose = e.attackT > 0 ? Math.sin((.48-e.attackT)/.48*Math.PI) : 0;
+      g.userData.arm1.rotation.x = -gait*.72 - attackPose*.95;
+      g.userData.arm2.rotation.x = gait*.72 - attackPose*.55;
+      g.userData.arm1.rotation.z = -.08 - attackPose*.18;
+      g.userData.arm2.rotation.z = .08 + attackPose*.12;
+    }
+    g.rotation.z = THREE.MathUtils.lerp(g.rotation.z, e.moving ? -.035 : Math.sin(e.t*1.7)*.012, Math.min(1,dt*7));
+    g.position.y += (Math.sin(e.t*2.1)*.012 - g.position.y) * Math.min(1,dt*5);
     g.position.x = e.x; g.position.z = e.z;
     if (e.bar.visible) e.bar.quaternion.copy(camera.quaternion);
   }
