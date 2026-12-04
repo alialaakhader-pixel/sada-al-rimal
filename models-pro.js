@@ -169,5 +169,27 @@ export function createKareemFieldGear(THREE) {
   // Rolled scarf and brass clasp at the neck.
   add(new THREE.TorusGeometry(.2,.07,6,16), cloth, [0,1.55,.015], [1,.72,1], [Math.PI/2,0,0]);
   add(new THREE.OctahedronGeometry(.055,0), brass, [0,1.48,.22]);
+  // Desert field kit: rolled bedroll, water flask, map case and head wrap.
+  add(new THREE.CylinderGeometry(.095,.095,.62,10), leatherLight, [0,1.34,-.34], null, [Math.PI/2,0,0]);
+  add(new THREE.BoxGeometry(.16,.27,.13), leather, [-.31,.78,-.02], null, [0,0,-.12]);
+  add(new THREE.BoxGeometry(.13,.24,.13), brass, [-.31,.78,.055], null, [0,0,-.12]);
+  const flask = new THREE.Group();
+  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(.075,.09,.25,10), new THREE.MeshStandardMaterial({color:0x536b66,roughness:.35,metalness:.15}));
+  bottle.position.y=.12; flask.add(bottle);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.07,8), brass); neck.position.y=.28; flask.add(neck);
+  flask.position.set(.34,.92,-.12); flask.rotation.z=-.12; gear.add(flask);
+  // Sand-colored wrapped head scarf and protective goggles, attached at head height.
+  const wrap = new THREE.Mesh(new THREE.TorusGeometry(.19,.055,7,18), cloth);
+  wrap.position.set(0,1.76,0); wrap.scale.set(1,.72,1); gear.add(wrap);
+  const goggleMat = new THREE.MeshStandardMaterial({color:0x27343a,metalness:.72,roughness:.28});
+  const lensMat = new THREE.MeshStandardMaterial({color:0x9b7950,metalness:.35,roughness:.22});
+  for (const side of [-1,1]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.055,.012,6,12),goggleMat);
+    rim.position.set(side*.075,1.66,.19); gear.add(rim);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(.047,12),lensMat);
+    lens.position.set(side*.075,1.66,.195); gear.add(lens);
+  }
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(.055,.018,.018),goggleMat); bridge.position.set(0,1.66,.2); gear.add(bridge);
+  gear.scale.setScalar(1.08);
   return gear;
 }
