@@ -437,19 +437,29 @@ function configureHero(gltf, sourceName) {
   });
   attachWhip();
   setTimeout(() => equip(S.weapon), 0);
-  mixer = new THREE.AnimationMixer(m);
-  let rigBoneCount = 0;
-  m.traverse(o => { if (o.isBone) rigBoneCount++; });
-  window.__heroBoneCount = rigBoneCount;
+  // Build a real procedural animation rig from the imported character skeleton.
+  // Do not start the source pack's folded-arms idle clip: it locks both hands across the chest.
+  mixer = null;
+  for (const key of Object.keys(acts)) delete acts[key];
+  curAct = null;
+  const rig = { bones: [], arms: [], legs: [], spine: [], head: null };
+  m.traverse(o => {
+    if (!o.isBone) return;
+    const n = (o.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const entry = { bone: o, rest: o.quaternion.clone(), name: n };
+    rig.bones.push(entry);
+    const side = /(left|_l|l$)/.test(n) ? -1 : 1;
+    if (/upperarm|armupper|shoulder/.test(n)) rig.arms.push({ ...entry, part: 'upper', side });
+    else if (/lowerarm|forearm|armelbow/.test(n)) rig.arms.push({ ...entry, part: 'lower', side });
+    else if (/upleg|thigh|upperleg/.test(n)) rig.legs.push({ ...entry, part: 'thigh', side });
+    else if (/leg|calf|shin|lowerleg/.test(n) && !/upleg|upperleg/.test(n)) rig.legs.push({ ...entry, part: 'knee', side });
+    if (/spine|chest|torso/.test(n)) rig.spine.push(entry);
+    if (/head|neck/.test(n) && !rig.head) rig.head = entry;
+  });
+  window.__kareemRig = rig;
+  window.__heroBoneCount = rig.bones.length;
   const clips = gltf.animations || [];
-  const pick = (re) => clips.find(c => re.test(c.name));
-  const idle = pick(/idle|stand|breath/i);
-  const walk = pick(/walk/i);
-  const run = pick(/run|sprint/i) || walk;
-  if (idle) { acts.Idle = mixer.clipAction(idle); acts.Unarmed_Idle = acts.Idle; acts.Idle.setLoop(THREE.LoopRepeat); }
-  if (walk) { acts.Walking_A = mixer.clipAction(walk); acts.Walking_A.setLoop(THREE.LoopRepeat); }
-  if (run) { acts.Running_A = mixer.clipAction(run); acts.Running_A.setLoop(THREE.LoopRepeat); }
-  if (idle) playAct('Idle',0); else if (walk) playAct('Walking_A',0);
+  window.__charLoaded = clips.length;
   window.__heroLoaded = true;
   window.__heroSource = sourceName;
   window.__charLoaded = clips.length;
@@ -794,9 +804,9 @@ function frame(now) {
       const p = { x: player.position.x + dx * speed * dt, z: player.position.z + dz * speed * dt }; resolve(p); player.position.x = p.x; player.position.z = p.z;
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
       stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
-      playAct(run ? (acts.Running_A ? 'Running_A' : 'Walking_A') : 'Walking_A', .2);
+      /* Character gait is driven by the imported skeleton below. */
       if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4); if (acts.Running_A) acts.Running_A.timeScale = Math.max(.8, speed / 5.0);
-    } else if (!actionBusy) playAct(acts.Unarmed_Idle ? 'Unarmed_Idle' : 'Idle', .3);
+    } else if (!actionBusy) { /* Relaxed procedural idle pose below. */ }
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z;
       // One continuous stair volume from the lower landing (SZB) to the upper landing (SZ0).
@@ -811,7 +821,7 @@ function frame(now) {
         if (wasSt) { level = pz < SZ0 ? 1 : 0; wasSt = false; }
         player.position.y += (level * FH - player.position.y) * Math.min(1, dt * 15);
       } }
-    if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; noiseBurst(.08, 300, 1, .1); } if (acts.Jump_Idle) playAct('Jump_Idle', .1); }
+    if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; noiseBurst(.08, 300, 1, .1); } /* Jump pose is layered into the full-body procedural rig. */ }
     player.position.y += jy; lastJy = jy;
     enemyTick(dt);
     const CXMIN = S.ch === 3 ? 144 : -100, CXMAX = S.ch === 3 ? 214 : 100; player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
@@ -826,16 +836,26 @@ function frame(now) {
   // camera: smoothed angles, wall-aware distance
   const k = 1 - Math.pow(.0008, dt); yaw += (look.yaw - yaw) * k; pitch += (look.pitch - pitch) * k;
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
-  if (mixer) mixer.update(dt); for (const m of extraMixers) m.update(dt);
-  // Locally animated articulated rig: subtle breathing at rest and coordinated
-  // arm/leg gait while moving, independent of network-loaded animation clips.
+  // Procedural full-body locomotion: relaxed open arms at rest, opposing arm/leg swing,
+  // soft elbow bend, breathing, torso counter-rotation and subtle head look.
+  for (const mx of extraMixers) mx.update(dt);
   if (window.__kareemRig) {
     const rig=window.__kareemRig, gait=Math.min(1,(window.__kareemWalkSpeed||0)/2.4);
-    const phase=t*(gait>0.05?8.5:1.25), swing=Math.sin(phase)*.48*gait;
-    rig.legs.forEach(o=>{o.thigh.rotation.x=Math.sin(phase+(o.side<0?0:Math.PI))*.52*gait;o.knee.rotation.x=Math.max(0,Math.sin(phase+(o.side<0?Math.PI:0)))*.42*gait;});
-    rig.arms.forEach(o=>{o.upper.rotation.x=-swing*(o.side<0?1:-1);o.elbow.rotation.x=-.12-.18*gait; o.fore.rotation.z=o.side*.035;});
-    const chestBone=rig.bones.find(b=>b.name==='Chest'); if(chestBone) chestBone.rotation.x=Math.sin(t*1.6)*.012;
-    const headBone=rig.bones.find(b=>b.name==='Head'); if(headBone) headBone.rotation.y=Math.sin(t*.55)*.025;
+    const phase=t*(gait>0.05?8.8:1.35), swing=Math.sin(phase)*.48*gait;
+    const q=(x,y,z)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ'));
+    for (const o of rig.bones) o.bone.quaternion.copy(o.rest);
+    rig.arms.forEach(o=>{
+      const sign=o.side;
+      if(o.part==='upper') o.bone.quaternion.copy(o.rest).multiply(q(swing*sign,0,sign*1.08 + Math.sin(phase)*.08*gait));
+      else o.bone.quaternion.copy(o.rest).multiply(q(-.16-.18*gait + Math.max(0,Math.sin(phase+sign))*.14*gait,0,sign*.06));
+    });
+    rig.legs.forEach(o=>{
+      const step=Math.sin(phase+(o.side<0?0:Math.PI));
+      if(o.part==='thigh') o.bone.quaternion.copy(o.rest).multiply(q(step*.58*gait,0,0));
+      else o.bone.quaternion.copy(o.rest).multiply(q(Math.max(0,-step)*.72*gait,0,0));
+    });
+    rig.spine.forEach((o,i)=>o.bone.quaternion.copy(o.rest).multiply(q(Math.sin(t*1.7)*.012 + swing*.06,0,Math.sin(phase)*.025*gait)));
+    if(rig.head) rig.head.bone.quaternion.copy(rig.head.rest).multiply(q(Math.sin(t*1.6)*.012,Math.sin(t*.55)*.035,0));
   }
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
   shadowTick(dt); catTick(dt);
