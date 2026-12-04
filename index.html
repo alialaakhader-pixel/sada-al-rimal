@@ -27,7 +27,7 @@ canvas{display:block;position:fixed;inset:0}
 #code{font-size:34px;letter-spacing:10px;direction:ltr;margin:8px;color:#ffd98a;min-height:48px}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;direction:ltr}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
-#grain{position:fixed;inset:-50%;pointer-events:none;z-index:2;opacity:.07;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");animation:gr .6s steps(4) infinite}
+#grain{position:fixed;inset:-50%;pointer-events:none;z-index:2;opacity:.025;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");animation:gr .6s steps(4) infinite}
 @keyframes gr{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
 #rot{display:none;position:fixed;left:0;right:0;top:0;z-index:50;background:#000c;color:#e8b85c;align-items:center;justify-content:center;gap:10px;font-size:15px;padding:8px 12px;pointer-events:none}#rot button{pointer-events:auto;background:#c9a25a;color:#1a110b;border:0;border-radius:6px;padding:4px 10px;font-family:inherit}
 #rot i{font-size:22px;font-style:normal}
@@ -90,6 +90,6 @@ setTimeout(function(){if(!window.__ready){__showErr('اللعبة لسه بتت�
 </script>
 <script async src="lib/es-module-shims.js"></script>
 <script type="importmap-shim">{"imports":{"three":"./lib/three.module.js"}}</script>
-<script type="module-shim" src="game.js?v=12"></script>
+<script type="module-shim" src="game.js?v=13"></script>
 </body>
 </html>
