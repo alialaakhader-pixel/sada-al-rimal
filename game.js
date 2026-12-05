@@ -1250,7 +1250,7 @@ function startVillageChapter() {
 }
 
 // ---------- loop ----------
-let actionBusy = false, snapCam = false, flashOn = false, wasSt = false, isProne = false, proneBlend = 0; const extraMixers = [];
+let actionBusy = false, snapCam = false, flashOn = false, wasSt = false, isProne = false, crouchBlend = 0; const extraMixers = [];
 // Crawl: prone clips only carry a still pose, so the limbs are driven on the
 // real skeleton while he moves. Arms and legs alternate, the spine counter-rotates.
 let heroFlex = {};
@@ -1322,29 +1322,19 @@ function armOverlay(dt) {
   put('forearm_r', .16 + attack * .48);
 }
 let crawlPh = 0;
-function crawlOverlay(dt) {
-  if (!heroVisualRoot) return;
-  // The authored LieDown/LieIdle clips already place the body on the floor.
-  // Never rotate the whole character root: that pivots around the feet and
-  // makes the torso float or spear into the ground.
-  const k = Math.min(1, dt * 10);
-  heroVisualRoot.rotation.x += (0 - heroVisualRoot.rotation.x) * k;
-  heroVisualRoot.position.y += (0 - heroVisualRoot.position.y) * k;
-  heroVisualRoot.position.z += (0 - heroVisualRoot.position.z) * k;
-  if (!isProne || !heroBones || acts.Crawl) return;
-  // Gentle alternating limb effort on top of the LieIdle pose when the rig
-  // has no dedicated crawl clip. Mixer refreshes the base pose each frame.
-  const moving = (window.__kareemWalkSpeed || 0) > .05;
-  crawlPh += dt * (moving ? 3.8 : .7);
-  const s = Math.sin(crawlPh), amp = moving ? .20 : .015;
-  const bump = (name, x) => {
-    const o = heroBones[name]; if (!o) return;
-    _re.set(x, 0, 0); _rq.setFromEuler(_re); o.quaternion.multiply(_rq);
+function crouchOverlay(dt) {
+  const target=isProne?1:0;
+  crouchBlend += (target-crouchBlend)*Math.min(1,dt*7);
+  if(!heroBones||crouchBlend<.002)return;
+  const set=(name,angle)=>{
+    const b=heroBones[name],axis=heroFlex[name];
+    if(!b||!axis||!b.userData.__rest)return;
+    b.quaternion.copy(b.userData.__rest).multiply(_rq.setFromAxisAngle(axis,angle*crouchBlend));
   };
-  bump('upperarm_l', s * amp); bump('forearm_l', Math.max(0, s) * .18 * (moving ? 1 : .05));
-  bump('upperarm_r', -s * amp); bump('forearm_r', Math.max(0, -s) * .18 * (moving ? 1 : .05));
-  bump('thigh_l', -s * .10 * (moving ? 1 : .05)); bump('calf_l', Math.max(0, s) * .13 * (moving ? 1 : .05));
-  bump('thigh_r', s * .10 * (moving ? 1 : .05)); bump('calf_r', Math.max(0, -s) * .13 * (moving ? 1 : .05));
+  set('thigh_l',-.42); set('thigh_r',-.42);
+  set('calf_l',.82); set('calf_r',.82);
+  set('spine',.16); set('chest',-.05);
+  set('upperarm_l',-.10); set('upperarm_r',-.10);
 }
 function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = !flashOn; sfxFlash(flashOn); $('fl').style.background = flashOn ? '#e8b85caa' : ''; }
 const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(); let intro = 0;
@@ -1362,7 +1352,7 @@ function frame(now) {
     window.__kareemWalkSpeed = 0;
     if (L > .08 && !sitting) {
       const run = keys.ShiftLeft || keys.ShiftRight || runHeld;
-      speed = (isProne ? .72 : (run ? 5.0 : 2.4)) * Math.min(1, L * 1.15);
+      speed = (isProne ? 1.35 : (run ? 5.0 : 2.4)) * Math.min(1, L * 1.15);
       if(run && S.energy>0 && !isProne) S.energy=Math.max(0,S.energy-dt*2.4);
       window.__kareemWalkSpeed = speed;
       const dx = (fx * Math.cos(yaw) + fz * Math.sin(yaw)) / Math.max(L, .001), dz = (-fx * Math.sin(yaw) + fz * Math.cos(yaw)) / Math.max(L, .001);
@@ -1370,13 +1360,12 @@ function frame(now) {
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
       stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
       if (!actionBusy) {
-        if (isProne) playAct(acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle'), .16);
-        else playAct(run ? 'Run' : 'Walk', .16);
+        playAct(isProne ? 'Walk' : (run ? 'Run' : 'Walk'), .16);
       }
       if (acts.Walk) acts.Walk.timeScale = Math.max(.72, speed / 2.4);
       if (acts.Run) acts.Run.timeScale = Math.max(.82, speed / 5.0);
-      if (acts.Crawl && acts.Crawl !== acts.LieIdle) acts.Crawl.timeScale = Math.max(.78, speed / .72);
-    } else if (!actionBusy) playAct(sitting && acts.Sit ? 'Sit' : (isProne && acts.LieIdle ? 'LieIdle' : 'Idle'), .22);
+      if (acts.Walk && isProne) acts.Walk.timeScale = Math.max(.72, speed / 2.4);
+    } else if (!actionBusy) playAct(sitting && acts.Sit ? 'Sit' : 'Idle', .22);
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z;
       // One continuous stair volume from the lower landing (SZB) to the upper landing (SZ0).
@@ -1410,21 +1399,20 @@ function frame(now) {
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
   if (mixer) mixer.update(dt);
   for (const mx of extraMixers) mx.update(dt);
-  armOverlay(dt);
-  crawlOverlay(dt);
+  crouchOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
   shadowTick(dt); pyramidTick(dt); catTick(dt); npcTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
-  const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
+  const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? 1.02 : 1.25), player.position.z);
   // True third-person follow camera: keep the whole 1.8m avatar visible.
   let dist = isTouch ? 5.0 : 5.6;
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) * .38 + .045, Math.cos(yaw) * Math.cos(pitch)).normalize();
   camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.9, hits[0].distance - .35);
   const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, (player.position.y > 1.6 ? FH : 0) + 2.75); }
   camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false; camera.position.copy(camPos);
-  camera.lookAt(head.x, head.y - (isProne ? .05 : .18), head.z);
+  camera.lookAt(head.x, head.y - (isProne ? .10 : .18), head.z);
   // flashlight direction follows facing
   flash.target.position.set(0, 1.2, 6);
   if (composer) composer.render(); else renderer.render(scene, camera);
@@ -1616,11 +1604,11 @@ function catTick(dt) {
   for (const s of catSpikes) {
     const ph = (t * (catAlarm ? .9 : .55) + s.off) % 1, up = ph < .5;
     const y = up ? 0 : -.95; s.g.position.y += (y - s.g.position.y) * Math.min(1, dt * 9);
-    s.col.open = true; const sx = s.g.position.x, sz = s.g.position.z; if (s.g.position.y > -.35 && Math.abs(player.position.x - sx) < .75 && Math.abs(player.position.z - sz) < .85 && jy < .45) hurt(25);
+    s.col.open = true; const sx = s.g.position.x, sz = s.g.position.z; if (s.g.position.y > -.12 && Math.abs(player.position.x - sx) < .48 && Math.abs(player.position.z - sz) < .55 && jy < .28) hurt(25);
   }
   for (const b of catBlades) {
     b.piv.rotation.x = Math.sin(t * (catAlarm ? 2.2 : 1.5) + b.off) * 1.0;
-    b.col.open = true; { const bm = b.piv.children[1], wp = bm.getWorldPosition(new THREE.Vector3()); if (Math.abs(player.position.x - wp.x) < .95 && Math.abs(player.position.z - wp.z) < .6 && jy < .7) hurt(20); }
+    b.col.open = true; { const bm = b.piv.children[1], wp = bm.getWorldPosition(new THREE.Vector3()); if (wp.y < 2.15 && wp.y > .65 && Math.abs(player.position.x - wp.x) < .62 && Math.abs(player.position.z - wp.z) < .42 && jy < .28) hurt(20); }
   }
   if (catDoor) { catDoor.t += ((catDoor.open ? 1 : 0) - catDoor.t) * Math.min(1, dt * 2); catDoor.piv.position.y = -catDoor.t * 3.2; catDoor.col.open = catDoor.t > .62; }
   catPoolT -= dt;
@@ -1951,7 +1939,7 @@ function pyramidTick(dt) {
   pyramidBlades.forEach(b=>{
     b.pivot.rotation.z=Math.sin(t*1.8+b.phase)*.62;
     const p=b.blade.getWorldPosition(new THREE.Vector3());
-    if(Math.abs(player.position.x-p.x)<1.05&&Math.abs(player.position.z-p.z)<1.1&&jy<.65&&pyramidHazardCD<=0){pyramidHazardCD=1.1;hurt(18);}
+    if(Math.abs(player.position.x-p.x)<.72&&Math.abs(player.position.z-p.z)<.72&&jy<.30&&pyramidHazardCD<=0){pyramidHazardCD=1.1;hurt(18);}
   });
   // Alternating crushers: a metallic rattle and visible lift warn before each slam.
   pyramidCrushers.forEach((c,i)=>{
@@ -1961,7 +1949,7 @@ function pyramidTick(dt) {
     c.rig.position.y+= (targetY-c.rig.position.y)*Math.min(1,dt*7);
     c.warning=(cycle>2.62 && cycle<3.48)?1:0;
     c.down=targetY<1.2?1:0;
-    if(c.down && Math.abs(player.position.x-c.x)<1.65 && Math.abs(player.position.z)<8.4 && jy<.55 && pyramidHazardCD<=0){
+    if(c.rig.position.y<1.45 && Math.abs(player.position.x-c.x)<1.15 && Math.abs(player.position.z)<8.0 && jy<.35 && pyramidHazardCD<=0){
       pyramidHazardCD=1.05; hurt(20);
       player.position.x=Math.max(124,player.position.x-.85);
       sub('السقف الحجري سحق الممر! راقب اهتزاز السلاسل واعبر وقت ارتفاعه.',3000);
@@ -1982,7 +1970,7 @@ function pyramidTick(dt) {
     });
     s.head.position.set(s.x+.08+Math.sin(ph)*.26,.28+Math.sin(ph*1.4)*.08,s.z+Math.cos(ph)*.18);
     const d=Math.hypot(player.position.x-s.head.getWorldPosition(new THREE.Vector3()).x,player.position.z-s.head.getWorldPosition(new THREE.Vector3()).z);
-    if(d<.9&&s.cd<=0&&pyramidHazardCD<=0){s.cd=2.2;pyramidHazardCD=1.0;hurt(12);sub('ثعبان محنط اندفع من بين الحجارة! ابعد عنه.',2300);sfxHurt();}
+    if(d<.62&&s.cd<=0&&pyramidHazardCD<=0){s.cd=2.2;pyramidHazardCD=1.0;hurt(12);sub('ثعبان محنط اندفع من بين الحجارة! ابعد عنه.',2300);sfxHurt();}
   });
   // The pit is passable only by jumping or landing on a moving stone.
   if(player.position.x>113.0&&player.position.x<116.0&&Math.abs(player.position.z)<4.0&&jy<.35){
@@ -2041,12 +2029,12 @@ function hudRPG() {
 function sfxJump() { tone(300, .12, .08, 'sine', 0, 520); noiseBurst(.1, 900, 1, .05); }
 function sfxHurt() { noiseBurst(.25, 400, 1, .25, 'lowpass'); tone(110, .3, .2, 'sawtooth', 0, 55); }
 function toggleProne(){
-  if(!started||uiOpen||jy>0)return;
-  isProne=!isProne;$('prone').textContent=isProne?'قيام':'انبطاح';
-  actionBusy=true;
-  if(isProne){ if(acts.LieDown) playAct('LieDown',.12); setTimeout(()=>{actionBusy=false; if(isProne) playAct(acts.LieIdle?'LieIdle':'Idle',.25);},760); }
-  else { if(acts.LieStand) playAct('LieStand',.12); setTimeout(()=>{actionBusy=false; playAct('Idle',.25);},760); }
-  sub(isProne?'كريم انبطح ويمكنه الزحف ببطء.':'كريم رجع للوقوف.',1800);
+  if(!started||uiOpen||jy>0||sitting)return;
+  isProne=!isProne;
+  $('prone').textContent=isProne?'وقوف':'قرفصاء';
+  actionBusy=false;
+  playAct('Idle',.16);
+  sub(isProne?'كريم نزل لوضع القرفصاء.':'كريم وقف بشكل طبيعي.',1600);
 }
 function doDodge(){
   if(!started||uiOpen||jy>0||isProne)return;
@@ -2227,7 +2215,7 @@ function spawnEnemy(kind, x, z) {
   const a = kind === 'anubis'; const g = a ? makeAnubis() : makePriest(); g.position.set(x, 0, z); scene.add(g);
   const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true })); bar.renderOrder = 9; bar.position.y = a ? 2.7 : 2.5; bar.visible = false; g.add(bar);
   if (!a) loadMummyModel(g, bar);
-  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : 4, max: a ? 5 : 4, dmg: a ? 28 : 16, speed: a ? 1.5 : 2.6, aggro: a ? 9 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, reward: a ? 200 : 350, name: a ? 'حارس أنوبيس' : 'مومياء الكاهن الأسود', R: a ? .6 : .45 };
+  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : 4, max: a ? 5 : 4, dmg: a ? 28 : 16, speed: a ? 1.5 : 2.6, aggro: a ? 9 : 13, cd: 0, attackT:0, attackHit:false, dead: false, flash: 0, t: Math.random() * 6, reward: a ? 200 : 350, name: a ? 'حارس أنوبيس' : 'مومياء الكاهن الأسود', R: a ? .6 : .45 };
   enemies.push(e); return e;
 }
 function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); }
@@ -2250,10 +2238,9 @@ function enemyTick(dt) {
     let tx = null;
     if (S.hp > 0 && d < e.aggro && level === 0) tx = [player.position.x, player.position.z]; else if (home > .5) tx = [e.hx, e.hz];
     if (tx && d > 1.5) { const ex = tx[0] - e.x, ez = tx[1] - e.z, l = Math.hypot(ex, ez) || 1; const sp = e.speed * dt; e.x += ex / l * sp; e.z += ez / l * sp; resolve(e); g.rotation.y = Math.atan2(ex, ez); g.position.y = Math.abs(Math.sin(e.t * 5)) * .035; e.moving = true; } else e.moving = false;
-    if (d < 1.9 && S.hp > 0) {
-      g.rotation.y = Math.atan2(dx, dz);
-      if (e.cd <= 0) { e.cd = e.kind === 'anubis' ? 1.8 : 1.2; hurt(e.dmg); noiseBurst(.1, 300, 1, .15); e.lunge = .25; e.attackT = .48; }
-    }
+    // Telegraph first: enemies only deal damage after a visible wind-up and close contact.
+    if(d<1.55&&S.hp>0&&e.attackT<=0&&e.cd<=0){g.rotation.y=Math.atan2(dx,dz);e.attackT=.62;e.attackHit=false;e.cd=e.kind==='anubis'?2.0:1.45;e.lunge=.18;}
+    if(e.attackT>0){e.attackT=Math.max(0,e.attackT-dt);if(e.attackT<=.12&&!e.attackHit){e.attackHit=true;const dd=Math.hypot(player.position.x-e.x,player.position.z-e.z);if(dd<1.48&&Math.abs(jy)<.35){hurt(e.dmg);noiseBurst(.1,300,1,.15);sfxHurt();}}}
     if (e.lunge > 0) { e.lunge -= dt; g.scale.setScalar(1 + e.lunge * .5); } else g.scale.setScalar(1);
     // Procedural locomotion: alternating arm swing, torso counter-rotation, breathing and a committed attack wind-up.
     const gait = e.moving ? Math.sin(e.t * (e.kind === 'anubis' ? 7.2 : 8.5)) : Math.sin(e.t * 1.8) * .07;
