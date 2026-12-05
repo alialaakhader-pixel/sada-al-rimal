@@ -1621,7 +1621,7 @@ function enterCatacombs() {
 const PYR = { x0: 104, x1: 144, z0: -9.2, z1: 9.2 };
 let pyramidBuilt = false, pyramidGate = null, pyramidSphinx = null, pyramidSphinxRise = 0;
 let pyramidEnemiesSpawned = false, pyramidHazardCD = 0, pyramidBladeT = 0;
-const pyramidMirrors = [], pyramidStones = [], pyramidSnakes = [], pyramidBlades = [], pyramidLights = [];
+const pyramidMirrors = [], pyramidStones = [], pyramidSnakes = [], pyramidBlades = [], pyramidCrushers = [], pyramidLights = [];
 let pyramidMirrorSolved = false;
 const pyrStoneMat = new THREE.MeshStandardMaterial({ color: 0x8b785e, map: wallTex, bumpMap: wallTex, bumpScale: .8, roughness: .96 });
 const pyrGoldMat = new THREE.MeshStandardMaterial({ color: 0xb18a4c, metalness: .55, roughness: .42 });
@@ -1731,6 +1731,21 @@ function buildPyramidChapter() {
   const blade=new THREE.Mesh(new THREE.BoxGeometry(2.15,.16,.38),new THREE.MeshStandardMaterial({color:0x9da1a1,metalness:.88,roughness:.25}));
   blade.position.set(0,-1.72,0); blade.rotation.z=.08; bladePivot.add(blade);
   pyramidBlades.push({pivot:bladePivot,blade,phase:.4});
+  // Paired ceiling crushers: heavy stone slabs rise and slam down in alternating rhythm.
+  // Their warning shake gives the player a readable timing window before crossing.
+  [[129.2,0.2],[136.1,2.0]].forEach(([x,phase],i)=>{
+    const rig=new THREE.Group(); rig.position.set(x,4.35,0); scene.add(rig);
+    const chainMat=new THREE.MeshStandardMaterial({color:0x42372a,metalness:.35,roughness:.82});
+    for(const z of [-7.7,-4.6,-1.5,1.5,4.6,7.7]){
+      const chain=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.05,6),chainMat);
+      chain.position.set(0,-.52,z); rig.add(chain);
+    }
+    const slab=new THREE.Mesh(new THREE.BoxGeometry(2.25,.72,17.2),pyrStoneMat);
+    slab.position.y=-1.35; slab.castShadow=!isTouch; slab.receiveShadow=!isTouch; rig.add(slab);
+    const teeth=new THREE.Mesh(new THREE.BoxGeometry(2.3,.18,16.8),pyrGoldMat);
+    teeth.position.set(0,-1.79,0); rig.add(teeth);
+    pyramidCrushers.push({rig,slab,x,phase,warning:0,down:0});
+  });
   // Two live snakes move across the floor and strike when approached.
   buildPyramidSnake(118.7,-5.3,.2); buildPyramidSnake(126.0,5.4,2.2);
   // Three rotating mirrors: each interaction physically turns a heavy bronze panel.
@@ -1798,6 +1813,25 @@ function pyramidTick(dt) {
     const p=b.blade.getWorldPosition(new THREE.Vector3());
     if(Math.abs(player.position.x-p.x)<1.05&&Math.abs(player.position.z-p.z)<1.1&&jy<.65&&pyramidHazardCD<=0){pyramidHazardCD=1.1;hurt(18);}
   });
+  // Alternating crushers: a metallic rattle and visible lift warn before each slam.
+  pyramidCrushers.forEach((c,i)=>{
+    const cycle=(t*0.62+c.phase)%(Math.PI*2);
+    const wave=(Math.sin(cycle)+1)*.5;
+    const targetY=wave>.38?4.35:0.72;
+    c.rig.position.y+= (targetY-c.rig.position.y)*Math.min(1,dt*7);
+    c.warning=wave<.48?1-wave/.48:0;
+    c.down=targetY<1.2?1:0;
+    if(c.down && Math.abs(player.position.x-c.x)<1.65 && Math.abs(player.position.z)<8.4 && jy<.55 && pyramidHazardCD<=0){
+      pyramidHazardCD=1.05; hurt(20);
+      player.position.x=Math.max(124,player.position.x-.85);
+      sub('السقف الحجري سحق الممر! راقب اهتزاز السلاسل واعبر وقت ارتفاعه.',3000);
+      noiseBurst(.35,180,.9,.2,'lowpass'); thump(52,.45,.9);
+    }
+    if(c.warning>.72 && Math.abs(player.position.x-c.x)<5.2 && Math.abs(player.position.z)<8.5 && !c.warned){
+      c.warned=true; sub('السلاسل بتتهز... فخ السقف هينزل!',1800);
+    }
+    if(c.warning<.25)c.warned=false;
+  });
   pyramidSnakes.forEach(s=>{
     s.cd=Math.max(0,s.cd-dt);
     const ph=t*2.1+s.phase;
@@ -1829,7 +1863,7 @@ function pyramidTick(dt) {
 }
 function startPyramidChapter() {
   closePanel();S.ch=4;S.pitCleared=false;S.sphinxSeen=false;S.mirrorSolved=false;S.pyramidDone=false;
-  pyramidMirrorSolved=false;pyramidEnemiesSpawned=false;pyramidHazardCD=0;
+  pyramidMirrorSolved=false;pyramidEnemiesSpawned=false;pyramidHazardCD=0; pyramidCrushers.forEach(c=>{c.rig.position.y=4.35;c.warned=false;});
   const f=$('fade');f.style.opacity=1;
   setTimeout(()=>{
     lights.forEach(o=>{o.l.visible=false;});
