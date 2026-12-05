@@ -472,7 +472,7 @@ function addDoor(hx, hz, len, openAngle) {
   const col = { minX: hx, maxX: hx + len, minZ: hz - .06, maxZ: hz + .06, id: 'door' }; walls.push(col);
   autoDoors.push({ piv, col, cx: hx + len / 2, cz: hz, t: 0, target: 0, openAngle });
 }
-addDoor(-6.2, 0, 1.4, -Math.PI / 2 * .95); addDoor(3.6, 0, 1.4, Math.PI / 2 * .95);
+addDoor(-6.2, 0, 1.4, -Math.PI / 2 * .95); addDoor(3.6, 0, 1.4, Math.PI / 2 * .95); addDoor(1, 8, 2, -Math.PI / 2 * .95);
 // front door frame + rug
 {
   const d = new THREE.Mesh(new THREE.BoxGeometry(2.8, .2, .3), doorFrameMat); d.position.set(2, 2.5, 8); scene.add(d);
@@ -1053,7 +1053,6 @@ function openSecret() {
     const jamb=new THREE.Mesh(new THREE.BoxGeometry(.42,3.05,.28),archStone);jamb.position.set(0,1.5,z);scene.add(jamb);
   }
   const lintel=new THREE.Mesh(new THREE.BoxGeometry(.48,.32,2.12),archStone);lintel.position.set(0,3.02,.8);scene.add(lintel);
-  animateSecretDoor(Math.PI*.5);
   storeLight.intensity = 10; objective();
   thing(9.55,-5.4,'افتح الباب السري',()=>{if(secretDoorBusy)return;secret.open=!secret.open;animateSecretDoor(secret.open?Math.PI*.5:0,()=>sfxStoneDoor());sfxDoorOpen();sub(secret.open?'كريم فتح الباب الحجري.':'كريم قفل الباب الحجري.',2000);},null,()=>S.codeOk&&S.ch===1,0);
   thing(13.5, -5, 'خد الورقة الممزقة', () => { S.note = true; mapM.visible = false; objective(); sfxPickup(); panel('<h3>ورقة ممزقة</h3>بخط أبوك، نص الصفحة مقطوع:<br><b>«...الخريطة مش في المكان اللي بيدوروا عليه. عمرها ما كانت تحت. افتكر مكتبتي اللي فوق... كتاب واحد دايمًا مش في مكانه...»</b>', [['تمام', closePanel]]); }, mapM, () => S.codeOk && !S.note);
@@ -1221,7 +1220,7 @@ function buildVillage() {
   // guard building door
   { const piv = new THREE.Group(); piv.position.set(71.2, 0, 47); scene.add(piv); const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.5, .1), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 })); leaf.position.set(.8, 1.25, 0); piv.add(leaf);
     const col = { minX: 71.2, maxX: 72.8, minZ: 46.94, maxZ: 47.06, id: 'gdoor', lvl: 0 }; walls.push(col); guardDoor = { piv, col, t: 0, opening: false, target:0 };
-    guardDoor.interaction=thing(72,46,'افتح باب الحارس',()=>{if(!S.guardOpen){sub('الباب مقفول بقفل قديم. نوّر الفوانيس الأول.',2800);sfxWrong();return;}guardDoor.target=guardDoor.target>.5?0:1;guardDoor.interaction.label=guardDoor.target?'اقفل باب الحارس':'افتح باب الحارس';sfxDoorOpen();sub(guardDoor.target?'كريم فتح باب الحارس.':'كريم قفل باب الحارس.',1700);},null,()=>true); } guardDoor.opening = true; col.open = true; sfxDoorOpen(); }, null, () => !guardDoor.opening); }
+    guardDoor.interaction=thing(72,46,'افتح باب الحارس',()=>{if(!S.guardOpen){sub('الباب مقفول بقفل قديم. نوّر الفوانيس الأول.',2800);sfxWrong();return;}guardDoor.target=guardDoor.target>.5?0:1;guardDoor.interaction.label=guardDoor.target?'اقفل باب الحارس':'افتح باب الحارس';sfxDoorOpen();sub(guardDoor.target?'كريم فتح باب الحارس.':'كريم قفل باب الحارس.',1700);},null,()=>true); }
   // guard NPC (KayKit Knight, CC0, rigged)
   loader.load('assets/char/Knight.glb', gltf => {
     const m = gltf.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (o.material) { o.material = o.material.clone(); o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .25) * vec3(.9,.85,.8) * .8;'); }; } } });
