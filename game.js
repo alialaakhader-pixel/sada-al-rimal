@@ -768,7 +768,8 @@ function buildHeroClips() {
 }
 loader.load('assets/char/Rogue_Hooded.glb', g => { kkLib = g; buildHeroClips(); }, undefined, e => console.warn('clip library failed', e));
 
-// Replace the primitive placeholder only after a continuous, rigged human GLB loads.
+// Hero selection priority: the textured CC0 human is Kareem's primary model.
+// KayKit remains only an offline emergency fallback; the stylized Adventurer is secondary.
 let fallbackHeroRequested = false;
 function loadFallbackHero() {
   if (fallbackHeroRequested) return;
@@ -776,30 +777,44 @@ function loadFallbackHero() {
   loader.load('assets/char/Rogue_Hooded.glb', gltf => {
     if (heroPriority >= 2) return;
     heroPriority = 1;
-    configureHero(gltf, 'KayKit offline fallback (CC0)');
+    configureHero(gltf, 'KayKit emergency fallback (CC0)');
   }, undefined, e => console.warn('Offline fallback character failed', e));
 }
-// CC0 Casual Walker: textured, skinned human in a grey hoodie, dark trousers and light trainers.
-loadFallbackHero();
-// Hero is the Adventurer boy (Sketchfab "Adventurer boy - Walking" by Mono
-// Sapiens, CC-BY-4.0), bundled locally so he works offline and in the APK.
-// The realistic human stays as a fallback silhouette if the boy fails to load.
 const kareemUrls = isTouch
   ? ['assets/char/casual_walker_lod1.glb', 'https://tevy.dev/models/casual-walker/v1/lod1.glb']
   : ['assets/char/casual_walker_lod0.glb', 'https://tevy.dev/models/casual-walker/v1/lod0.glb'];
 function loadKareem(i) {
   const url = kareemUrls[i]; if (!url) return;
   loader.load(url, gltf => {
-    if (heroPriority >= 2) return;
-    try { heroPriority = 2; configureHero(gltf, 'Tevy Casual Walker CC0 1.0'); }
-    catch (e) { heroPriority = Math.min(heroPriority, 1); console.warn('fallback hero failed', e); }
-  }, undefined, e => { console.warn('hero source failed, trying next:', url); loadKareem(i + 1); });
+    if (heroPriority >= 3) return;
+    try {
+      heroPriority = 3;
+      configureHero(gltf, 'Tevy Casual Walker CC0 1.0 — primary Kareem');
+    } catch (e) {
+      heroPriority = Math.min(heroPriority, 2);
+      console.warn('CC0 Kareem model setup failed:', e);
+    }
+  }, undefined, e => {
+    console.warn('CC0 Kareem source failed, trying next:', url);
+    loadKareem(i + 1);
+  });
 }
+// Start the primary CC0 human immediately; the other models may only fill a gap.
+loadKareem(0);
 loader.load('assets/char/Adventurer.glb', gltf => {
-  if (heroPriority >= 3) return;
-  try { heroPriority = 3; configureHero(gltf, 'Adventurer boy hero (CC-BY-4.0)'); }
-  catch (e) { heroPriority = 0; console.warn('boy hero setup failed', e); loadKareem(0); }
-}, undefined, e => { console.warn('boy hero failed to load', e); loadKareem(0); });
+  if (heroPriority >= 2) return;
+  try {
+    heroPriority = 2;
+    configureHero(gltf, 'Adventurer secondary fallback (CC-BY-4.0)');
+  } catch (e) {
+    heroPriority = Math.min(heroPriority, 1);
+    console.warn('Secondary hero setup failed', e);
+    loadFallbackHero();
+  }
+}, undefined, e => {
+  console.warn('Secondary hero failed to load', e);
+  loadFallbackHero();
+});
 
 
 // Critical scene attachment: the player group must be in the active Three.js scene.
