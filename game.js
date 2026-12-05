@@ -501,7 +501,7 @@ function tableProp(x, z, w, h, d, mat) {
 const wood = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 });
 const cloth = c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
 // living room
-tableProp(5.0, 6.8, 2.4, .9, .9, wood); prop(5.4, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(-1.9, 3.0, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
+tableProp(3.0, 6.8, 2.4, .9, .9, wood); prop(5.4, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(-1.9, 3.0, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
 // karim room
 prop(-8.8, 6.6, 1.6, .6, 2.4, cloth(0x3e5a4a)); prop(-5.2, 7.2, 1.8, 1.0, .7, wood); prop(-8.8, 2.2, 2.2, .9, .8, wood);
 // father room
@@ -730,7 +730,7 @@ function buildHeroClips() {
   for (const k of ['LieDown', 'LieStand', 'Dodge', 'JumpStart', 'JumpLand', 'Interact', 'PickUp', 'Attack']) {
     if (acts[k]) { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; }
   }
-  if (acts.LieIdle) acts.Crawl = acts.LieIdle;
+  // Keep LieIdle as a stationary prone pose; do not alias it as a crawl clip.
   if (built) { window.__heroClips = Object.keys(acts); console.info('hero clips retargeted:', built, Object.keys(acts).join(',')); }
   return built;
 }
@@ -914,8 +914,8 @@ function closePanel() { uiOpen = false; $('panel').style.display = 'none'; }
 const things = [];
 function thing(x, z, label, fn, mesh, cond = () => true, lvl = 0) { things.push({ x, z, label, fn, mesh, cond, lvl }); }
 // photo
-const photoM = new THREE.Mesh(new THREE.BoxGeometry(.4, .04, .3), new THREE.MeshStandardMaterial({ color: 0xe8d8b8, emissive: 0x3a2a10 })); photoM.position.set(5.0, .92, 6.8); photoM.rotation.y = .4; scene.add(photoM);
-thing(5.0, 6.8, 'التقط صورة العيلة', () => {
+const photoM = new THREE.Mesh(new THREE.BoxGeometry(.4, .04, .3), new THREE.MeshStandardMaterial({ color: 0xe8d8b8, emissive: 0x3a2a10 })); photoM.position.set(3.0, .92, 6.8); photoM.rotation.y = .4; scene.add(photoM);
+thing(3.0, 6.8, 'التقط صورة العيلة', () => {
   S.photo = true; photoM.visible = false; objective();
   panel('<h3>صورة العيلة</h3>أبوك وأمك وكريم الصغير قدام البيت. وراها مكتوب بخط أبوك:<br><b>«المفتاح مستني في مكان نمت فيه كتير. والباب بيسمع الأرقام اللي بتفتكرها: <span style="color:#ffd98a;font-size:26px">٧ - ٢ - ٤</span>»</b>', [['تمام', closePanel]]); sfxPickup();
 }, photoM, () => !S.photo);
@@ -1181,25 +1181,27 @@ function armOverlay(dt) {
 let crawlPh = 0;
 function crawlOverlay(dt) {
   if (!heroVisualRoot) return;
-  // Prone is posed on the rig itself: the whole body tips forward around the
-  // hips and settles near the floor, then the limbs are driven on top.
-  const k = Math.min(1, dt * 9);
-  heroVisualRoot.rotation.x += ((isProne ? 1.28 : 0) - heroVisualRoot.rotation.x) * k;
-  heroVisualRoot.position.y += ((isProne ? .055 : 0) - heroVisualRoot.position.y) * k;
-  heroVisualRoot.position.z += ((isProne ? .38 : 0) - heroVisualRoot.position.z) * k;
-  if (!isProne || !heroBones) return;
+  // The authored LieDown/LieIdle clips already place the body on the floor.
+  // Never rotate the whole character root: that pivots around the feet and
+  // makes the torso float or spear into the ground.
+  const k = Math.min(1, dt * 10);
+  heroVisualRoot.rotation.x += (0 - heroVisualRoot.rotation.x) * k;
+  heroVisualRoot.position.y += (0 - heroVisualRoot.position.y) * k;
+  heroVisualRoot.position.z += (0 - heroVisualRoot.position.z) * k;
+  if (!isProne || !heroBones || acts.Crawl) return;
+  // Gentle alternating limb effort on top of the LieIdle pose when the rig
+  // has no dedicated crawl clip. Mixer refreshes the base pose each frame.
   const moving = (window.__kareemWalkSpeed || 0) > .05;
-  crawlPh += dt * (moving ? 5.2 : 1.1);
-  const s = Math.sin(crawlPh), amp = moving ? 1 : .06;
-  const bump = (name, x, z) => {
+  crawlPh += dt * (moving ? 3.8 : .7);
+  const s = Math.sin(crawlPh), amp = moving ? .20 : .015;
+  const bump = (name, x) => {
     const o = heroBones[name]; if (!o) return;
-    _re.set(x, 0, z || 0); _rq.setFromEuler(_re); o.quaternion.multiply(_rq);
+    _re.set(x, 0, 0); _rq.setFromEuler(_re); o.quaternion.multiply(_rq);
   };
-  bump('upperarm_l', s * .62 * amp, 0); bump('forearm_l', Math.max(0, s) * .55 * amp, 0);
-  bump('upperarm_r', -s * .62 * amp, 0); bump('forearm_r', Math.max(0, -s) * .55 * amp, 0);
-  bump('thigh_l', -s * .34 * amp, 0); bump('calf_l', Math.max(0, s) * .5 * amp, 0);
-  bump('thigh_r', s * .34 * amp, 0); bump('calf_r', Math.max(0, -s) * .5 * amp, 0);
-  bump('chest', 0, s * .06 * amp);
+  bump('upperarm_l', s * amp); bump('forearm_l', Math.max(0, s) * .18 * (moving ? 1 : .05));
+  bump('upperarm_r', -s * amp); bump('forearm_r', Math.max(0, -s) * .18 * (moving ? 1 : .05));
+  bump('thigh_l', -s * .10 * (moving ? 1 : .05)); bump('calf_l', Math.max(0, s) * .13 * (moving ? 1 : .05));
+  bump('thigh_r', s * .10 * (moving ? 1 : .05)); bump('calf_r', Math.max(0, -s) * .13 * (moving ? 1 : .05));
 }
 function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = !flashOn; sfxFlash(flashOn); $('fl').style.background = flashOn ? '#e8b85caa' : ''; }
 const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(); let intro = 0;
@@ -1229,7 +1231,7 @@ function frame(now) {
       }
       if (acts.Walk) acts.Walk.timeScale = Math.max(.72, speed / 2.4);
       if (acts.Run) acts.Run.timeScale = Math.max(.82, speed / 5.0);
-      if (acts.Crawl) acts.Crawl.timeScale = Math.max(.78, speed / .72);
+      if (acts.Crawl && acts.Crawl !== acts.LieIdle) acts.Crawl.timeScale = Math.max(.78, speed / .72);
     } else if (!actionBusy) playAct(isProne && acts.LieIdle ? 'LieIdle' : 'Idle', .22);
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z;
