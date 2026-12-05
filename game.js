@@ -515,9 +515,9 @@ function potteryVessel(x,z,scale,variant=0){
   if(variant===1){for(const side of [-1,1]){const h=new THREE.Mesh(new THREE.TorusGeometry(.065,.014,6,12,Math.PI),clay);h.position.set(side*.17,.31,0);h.rotation.z=side*Math.PI/2;g.add(h);}}
   g.position.set(x,1.0,z);g.scale.setScalar(scale);g.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});scene.add(g);return g;
 }
-potteryVessel(.45,5.78,.88,0); potteryVessel(1.25,5.72,.72,1); potteryVessel(1.95,5.82,.68,2);
+potteryVessel(1.85,6.35,.76,0); potteryVessel(2.4,6.28,.64,1); potteryVessel(2.95,6.36,.60,2);
 const tableBowl=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.12,0],[.2,.04],[.25,.1],[.23,.14],[.2,.15]].map(p=>new THREE.Vector2(p[0],p[1])),16),new THREE.MeshStandardMaterial({color:0x98704b,roughness:.86}));
-tableBowl.position.set(.55,1.0,6.22);tableBowl.castShadow=!isTouch;scene.add(tableBowl);
+tableBowl.position.set(1.95,.87,6.72);tableBowl.castShadow=!isTouch;scene.add(tableBowl);
 // Wall skirting and carved lintel details make the room read as a lived-in home.
 {
  const trimMat=new THREE.MeshStandardMaterial({color:0x6d5036,roughness:.92});
@@ -528,13 +528,27 @@ tableBowl.position.set(.55,1.0,6.22);tableBowl.castShadow=!isTouch;scene.add(tab
  [-5.8,-1.8,2.2,6.2].forEach(x=>{const beam=new THREE.Mesh(new THREE.BoxGeometry(.16,.18,15.6),beamMat);beam.position.set(x,2.88,0);beam.castShadow=!isTouch;scene.add(beam);});
 }
 // living room
-tableProp(1.15, 5.85, 2.45, .92, 1.0, wood); prop(5.4, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(-1.9, 3.0, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
+tableProp(2.4, 6.5, 1.75, .92, .82, wood); prop(5.4, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(-1.9, 3.0, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
 // karim room
-prop(-8.8, 6.6, 1.6, .6, 2.4, cloth(0x3e5a4a)); prop(-5.2, 7.2, 1.8, 1.0, .7, wood); prop(-8.8, 2.2, 2.2, .9, .8, wood);
+// Real timber bed with sprung frame, mattress, stitched quilt, pillow and headboard.
+{
+ const bed=new THREE.Group(); const timber=new THREE.MeshStandardMaterial({color:0x51351f,map:woodTex,roughness:.78});
+ const mattress=new THREE.MeshStandardMaterial({color:0xc8b89b,roughness:1}); const linen=new THREE.MeshStandardMaterial({color:0x6c7771,roughness:1});
+ const blanket=new THREE.MeshStandardMaterial({color:0x6f3930,roughness:1});
+ const box=(w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=!isTouch;bed.add(m);return m;};
+ box(2.45,.16,1.35,timber,0,.34,0); box(2.32,.25,1.24,mattress,0,.54,0);
+ box(2.34,.045,1.0,blanket,0,.69,.10); box(2.34,.035,.06,linen,0,.72,-.43);
+ box(.58,.13,.42,mattress,-.67,.73,-.37); box(.58,.13,.42,mattress,.67,.73,-.37);
+ box(2.5,1.18,.13,timber,0,.75,-.69); box(2.5,.12,.13,timber,0,.18,.62);
+ for(const x of [-1.08,1.08])for(const z of [-.52,.52])box(.13,.34,.13,timber,x,.17,z);
+ for(let i=0;i<7;i++){const seam=box(.012,.012,.88,linen,-1.02+i*.34,.718,.13);}
+ bed.position.set(-8.45,0,6.35);scene.add(bed);
+ walls.push({minX:-9.75,maxX:-7.15,minZ:5.55,maxZ:7.15,id:'bed',lvl:0});
+} prop(-5.2, 7.2, 1.8, 1.0, .7, wood); prop(-8.8, 2.2, 2.2, .9, .8, wood);
 // father room
 prop(-8.6, -6.9, 2.6, .8, 1.0, wood); prop(-3.2, -7.2, 3.0, 2.2, .8, wood); prop(-7, -2.2, 1.8, .6, 2.0, cloth(0x5a3a3a));
-// kitchen
-prop(3, -7.2, 6, .95, .9, cloth(0x8a7a64)); prop(7, -3, 2.0, .9, 1.4, wood);
+// kitchen worktop and cabinets
+prop(3, -7.2, 5.6, .95, .82, cloth(0x8a7a64)); prop(6.7, -3, 1.7, .9, 1.1, wood);
 // storeroom crates
 prop(13.8, -7, 1.3, 1.3, 1.3, wood); prop(14.2, -3, 1.0, 1.0, 1.0, wood); prop(11.4, -7.2, 1.1, .8, 1.1, wood);
 
@@ -746,7 +760,7 @@ function buildHeroClips() {
   const map = { Idle: /^Unarmed_Idle$/, Walk: /^Walking_A$/, Run: /^Running_A$/, JumpStart: /^Jump_Start$/,
     JumpAir: /^Jump_Idle$/, JumpLand: /^Jump_Land$/, LieDown: /^Lie_Down$/, LieIdle: /^Lie_Idle$/,
     LieStand: /^Lie_StandUp$/, Dodge: /^Dodge_Backward$/, Interact: /^Interact$/, PickUp: /^PickUp$/,
-    Crawl: /(?:Crawl|Crawling|Prone)/i,
+    Crawl: /(?:Crawl|Crawling|Prone)/i, Sit: /(?:Sitting_Idle|Sit_Chair|SitDown|Sitting)/i,
     Attack: /(?:Melee.*(?:Slice|Attack)|(?:Slice|Attack).*Melee|Unarmed.*Attack|Punch)/i };
   let built = 0;
   for (const key in map) {
@@ -959,10 +973,10 @@ const photoM = new THREE.Group();
   }
   const foot=new THREE.Mesh(new THREE.BoxGeometry(.34,.06,.22),frameMat); foot.position.set(0,.96,0); photoM.add(foot);
   const support=new THREE.Mesh(new THREE.BoxGeometry(.06,.3,.05),frameMat); support.position.set(0,1.08,-.04); support.rotation.x=-.22; photoM.add(support);
-  photoM.position.set(1.15,0,5.85); photoM.rotation.y=.12; photoM.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});
+  photoM.position.set(2.4,-.1,6.5); photoM.rotation.y=.12; photoM.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});
   scene.add(photoM);
 }
-thing(1.15, 5.85, 'التقط صورة العيلة', () => {
+thing(2.4, 6.5, 'التقط صورة العيلة', () => {
   S.photo = true; photoM.visible = false; objective();
   panel('<h3>صورة العيلة</h3>أبوك وأمك وكريم الصغير قدام البيت. وراها مكتوب بخط أبوك:<br><b>«المفتاح مستني في مكان نمت فيه كتير. والباب بيسمع الأرقام اللي بتفتكرها: <span style="color:#ffd98a;font-size:26px">٧ - ٢ - ٤</span>»</b>', [['تمام', closePanel]]); sfxPickup();
 }, photoM, () => !S.photo);
@@ -1067,12 +1081,59 @@ thing(-3.75, -6.9, 'اسحب الكتاب الأحمر', () => {
 }, null, () => S.note && !S.book, 1);
 thing(-3.75, -9.2, 'خد خريطة أبوك', () => { S.map = true; nicheMap.visible = false; objective(); sfxPickup(); finish(); }, null, () => S.book && !S.map, 1);
 const wallMeshes = walls.filter(w => w.mesh && !w.mesh.userData.noCam).map(w => w.mesh);
-let near = null;
+let near = null, sitting = false;
 function interact() { if (!started || uiOpen) return; initAudio(); if (near) { sfxInteract(); const a = acts.Interact || acts.PickUp; if (a) { actionBusy = true; a.reset().setLoop(THREE.LoopOnce).fadeIn(.1).play(); if (curAct && curAct !== a) curAct.fadeOut(.1); curAct = a; setTimeout(() => { actionBusy = false; }, 900); } near.fn(); } }
-const bedMarker=new THREE.Mesh(new THREE.BoxGeometry(.42,.07,.32),new THREE.MeshStandardMaterial({color:0x9d744b,roughness:1}));bedMarker.position.set(-8,.66,6.65);scene.add(bedMarker);
-thing(-8,6.65,'نام على السرير واستعد',()=>{if(S.energy>=96&&S.hp>=96){sub('كريم مش محتاج ينام دلوقتي.',2200);return;}panel('<h3>الراحة</h3>هتنام لحد الصبح وتستعيد طاقتك وصحتك؟',[['نام',()=>{S.energy=100;S.hp=Math.min(100,S.hp+45);S.hunger=Math.max(0,S.hunger-14);hudRPG();closePanel();sub('كريم صحي بعد ليلة نوم. طاقته رجعت.',3500);sfxWin();}],['إلغاء',closePanel]]);},bedMarker,()=>S.ch!==3,0);
-const mealGroup=new THREE.Group(),plateMesh=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.035,20),new THREE.MeshStandardMaterial({color:0xd7c7a7,roughness:.75})),breadMesh=new THREE.Mesh(new THREE.SphereGeometry(.13,12,8),new THREE.MeshStandardMaterial({color:0xb7793f,roughness:1}));plateMesh.position.y=.82;breadMesh.scale.set(1,.38,.8);breadMesh.position.y=.88;mealGroup.add(plateMesh,breadMesh);mealGroup.position.set(4.1,0,-4.2);scene.add(mealGroup);
-thing(4.1,-4.2,'كل وجبة واستعد',()=>{if(S.hunger>88){sub('كريم مش جعان دلوقتي.',2200);return;}panel('<h3>وجبة سريعة</h3>تاكل وتستعيد جزءًا من طاقتك؟',[['كل',()=>{S.hunger=Math.min(100,S.hunger+48);S.energy=Math.min(100,S.energy+12);hudRPG();closePanel();sub('كريم أكل واستعاد طاقته.',2600);sfxPickup();}],['إلغاء',closePanel]]);},mealGroup,()=>S.ch!==3,0);
+const bedMarker=new THREE.Group();bedMarker.position.set(-8.45,0,6.35);scene.add(bedMarker);
+thing(-8.45,6.35,'نام على السرير واستعد',()=>{if(S.energy>=96&&S.hp>=96){sub('كريم مش محتاج ينام دلوقتي.',2200);return;}panel('<h3>الراحة</h3>هتنام على السرير وتستعيد طاقتك وصحتك؟',[['نام',()=>{S.energy=100;S.hp=Math.min(100,S.hp+45);S.hunger=Math.max(0,S.hunger-14);hudRPG();closePanel();sub('كريم صحي بعد ليلة نوم. طاقته رجعت.',3500);sfxWin();}],['إلغاء',closePanel]]);},bedMarker,()=>S.ch!==3,0);
+
+// Hand-built dining chairs: solid timber legs, upholstered seat and shaped back.
+const chairs=[];
+function makeChair(x,z,ry=0){
+ const g=new THREE.Group(),woodC=new THREE.MeshStandardMaterial({color:0x563820,map:woodTex,roughness:.8}),fabric=new THREE.MeshStandardMaterial({color:0x80614a,roughness:1});
+ const add=(geo,mat,px,py,pz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(px,py,pz);m.castShadow=m.receiveShadow=!isTouch;g.add(m);return m;};
+ add(new THREE.BoxGeometry(.72,.12,.72),fabric,0,.52,0);
+ for(const sx of [-1,1])for(const sz of [-1,1])add(new THREE.BoxGeometry(.085,.5,.085),woodC,sx*.29,.25,sz*.29);
+ add(new THREE.BoxGeometry(.72,.72,.10),woodC,0,.91,-.31);
+ for(const sx of [-1,1])add(new THREE.BoxGeometry(.07,.65,.08),woodC,sx*.29,.88,-.31);
+ add(new THREE.BoxGeometry(.62,.08,.08),woodC,0,1.23,-.31);
+ g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+ walls.push({minX:x-.39,maxX:x+.39,minZ:z-.39,maxZ:z+.39,id:'chair',lvl:0});
+ const item={x,z,ry,g};chairs.push(item);
+ thing(x,z,'اقعد على الكرسي',()=>sitOnChair(item),g,()=>S.ch===1,0);
+ return g;
+}
+function sitOnChair(c){
+ if(sitting){sitting=false;playAct('Idle',.14);sub('كريم قام من على الكرسي.',1800);return;}
+ sitting=true; player.position.set(c.x,0,c.z+.05); player.rotation.y=c.ry+Math.PI; joy.x=joy.y=0;
+ if(acts.Sit)playAct('Sit',.12);else playAct('Idle',.15);
+ sub('كريم قاعد. حرّك عصاية الحركة أو اضغط E عشان تقوم.',3000);
+}
+makeChair(1.1,4.9,0); makeChair(3.65,4.9,0); makeChair(4.9,6.25,Math.PI/2);
+
+// Working household refrigerator: hinged door, cold interior light and collectible food.
+let fridgeOpen=false,fridgeFoodTaken=false;
+const fridge=new THREE.Group();
+const fridgeBodyMat=new THREE.MeshStandardMaterial({color:0xb8c0c0,metalness:.42,roughness:.34});
+const fridgeInnerMat=new THREE.MeshStandardMaterial({color:0x202c30,roughness:.65});
+const fridgeBody=new THREE.Mesh(new THREE.BoxGeometry(.92,2.05,.98),fridgeBodyMat);fridgeBody.position.set(8.72,1.03,-6.1);fridgeBody.castShadow=!isTouch;fridge.add(fridgeBody);
+const cavity=new THREE.Mesh(new THREE.BoxGeometry(.72,1.78,.76),fridgeInnerMat);cavity.position.set(8.72,1.05,-6.1);fridge.add(cavity);
+for(const y of [.55,1.05,1.55]){const shelf=new THREE.Mesh(new THREE.BoxGeometry(.68,.035,.72),new THREE.MeshStandardMaterial({color:0x899395,metalness:.6,roughness:.32}));shelf.position.set(8.72,y,-6.1);fridge.add(shelf);}
+const fridgePivot=new THREE.Group();fridgePivot.position.set(8.23,0,-6.56);fridge.add(fridgePivot);
+const fridgeDoor=new THREE.Mesh(new THREE.BoxGeometry(.10,1.98,.88),fridgeBodyMat);fridgeDoor.position.set(0,1.03,.44);fridgePivot.add(fridgeDoor);
+const handle=new THREE.Mesh(new THREE.BoxGeometry(.055,.62,.07),new THREE.MeshStandardMaterial({color:0x687477,metalness:.75,roughness:.25}));handle.position.set(-.07,1.08,.72);fridgePivot.add(handle);
+const seal=new THREE.Mesh(new THREE.BoxGeometry(.018,1.82,.025),new THREE.MeshStandardMaterial({color:0x303b3d,roughness:.7}));seal.position.set(.055,1.02,.44);fridgePivot.add(seal);
+const foodGroup=new THREE.Group();
+const foodMat=new THREE.MeshStandardMaterial({color:0xc47a37,roughness:.8}),greenFood=new THREE.MeshStandardMaterial({color:0x5f873d,roughness:.9});
+for(let i=0;i<3;i++){const fruit=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),i===1?greenFood:foodMat);fruit.position.set(8.55+i*.16,.72,-6.13);foodGroup.add(fruit);}
+const juice=new THREE.Mesh(new THREE.CylinderGeometry(.075,.08,.25,10),new THREE.MeshStandardMaterial({color:0xb6d7dc,transparent:true,opacity:.82,roughness:.2}));juice.position.set(8.83,1.3,-6.12);foodGroup.add(juice);
+foodGroup.visible=false;fridge.add(foodGroup);scene.add(fridge);
+const fridgeLight=new THREE.PointLight(0xb8e8ff,0,3,1.8);fridgeLight.position.set(8.15,1.4,-6.1);scene.add(fridgeLight);
+thing(7.35,-6.1,'افتح التلاجة',()=>{
+ if(!fridgeOpen){fridgeOpen=true;fridgePivot.rotation.y=-1.45;foodGroup.visible=!fridgeFoodTaken;fridgeLight.intensity=5;creak();sub('التلاجة اتفتحت... خد اللي محتاجه.',2600);return;}
+ if(!fridgeFoodTaken){panel('<h3>أكل في التلاجة</h3>في فاكهة وعصير. تاخد وجبة؟',[['خد الأكل',()=>{fridgeFoodTaken=true;foodGroup.visible=false;S.hunger=Math.min(100,(S.hunger||0)+58);S.energy=Math.min(100,(S.energy||0)+14);hudRPG();closePanel();sfxPickup();sub('كريم خد وجبة من التلاجة. الجوع والطاقة اتحسنوا.',3200);}],['سيبها',closePanel]]);}
+ else{sub('التلاجة فاضية من الأكل اللي كان فيها.',2200);}
+},fridge,()=>S.ch===1,0);
+// Removed the floating placeholder meal; food is now collected from the working refrigerator.
 
 
 // ================= CHAPTER 2: the silent village =================
@@ -1302,9 +1363,10 @@ function frame(now) {
     let fx = 0, fz = 0;
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
     fx += joy.x; fz += joy.y; const L = Math.hypot(fx, fz); if (L > 1) { fx /= L; fz /= L; }
+    if(sitting && L>.08){sitting=false;playAct('Idle',.12);}
     let speed = 0;
     window.__kareemWalkSpeed = 0;
-    if (L > .08) {
+    if (L > .08 && !sitting) {
       const run = keys.ShiftLeft || keys.ShiftRight || runHeld;
       speed = (isProne ? .72 : (run ? 5.0 : 2.4)) * Math.min(1, L * 1.15);
       if(run && S.energy>0 && !isProne) S.energy=Math.max(0,S.energy-dt*2.4);
