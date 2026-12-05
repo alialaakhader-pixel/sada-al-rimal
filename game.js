@@ -889,13 +889,13 @@ function objective() {
   } else if (S.ch === 3) {
     if (S.artifact) t = 'خدت الجعران! <b>اهرب</b> من السراديب (الفخاخ أسرع) واطلع من البير.';
     else if (!S.catdone) t = 'تحت الأرض. عدّي <b>الفخاخ</b>، وحل <b>بلاطات الوزن</b>، ووصل للتابوت.';
-    else t = 'الفصل التالت خلص. (الفصل الرابع: الهضبة، قريبًا)';
+    else t = 'الفصل الرابع خلص. (الفصل الخامس: الهضبة، قريبًا)';
   } else if (S.ch === 2) {
     if (S.artifact && !S.sold) t = 'بيع <b>الجعران الدهب</b> لتاجر الآثار جنب البير.';
     else if (!(S.d1 && S.d2)) t = 'القرية مهجورة. دور على <b>دفتري الحارس</b> جوه البيوت (' + ((S.d1 ? 1 : 0) + (S.d2 ? 1 : 0)) + '/2).';
     else if (S.lant < 3) t = 'نوّر <b>الفوانيس التلاتة</b> حوالين البير بالترتيب اللي في الدفاتر (' + S.lant + '/3).';
     else if (!S.talked) t = 'افتح باب <b>مبنى الحارس</b> وكلمه.';
-    else t = 'الفصل التاني خلص. (الفصل التالث: هضبة الجيزة، قريبًا)';
+    else t = 'الفصل الثالث خلص. (الفصل الرابع: هضبة الجيزة، قريبًا)';
   } else if (!S.photo) t = 'استكشف البيت. دور على <b>صورة العيلة</b> في الصالة.';
   else if (!S.key) t = 'الصورة فيها سر. دور على <b>المفتاح القديم</b> في أوضتك.';
   else if (!S.heard) t = 'افتح درج المكتب في <b>أوضة أبوك</b> وشغل جهاز التسجيل.';
@@ -1679,7 +1679,7 @@ function buildPyramidSphinx() {
   }
   const muzzle=new THREE.Mesh(new THREE.BoxGeometry(.48,.34,.58),gold); muzzle.position.set(2.37,1.87,0); g.add(muzzle);
   g.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});
-  g.position.set(138.2,-3.8,0); g.visible=false; scene.add(g); pyramidSphinx=g;
+  g.position.set(138.2,-3.8,0); g.rotation.y=Math.PI; g.visible=false; scene.add(g); pyramidSphinx=g;
   const glow=new THREE.PointLight(0xff4a19,0,16,1.6); glow.position.set(138.2,2.3,0); scene.add(glow);
   pyramidLights.push({l:glow,flame:null,base:5,phase:1.3,triggered:true});
 }
@@ -1760,7 +1760,7 @@ function buildPyramidChapter() {
   });
   const clue=pyrBox(126.1,1.0,-1.25,.18,1.9,.9,pyrGoldMat,false);
   thing(126.1,-2.0,'اقرأ نقش المرايا',()=>{
-    panel('<h3>نقش انعكاس الشمس</h3>«المرآة الأولى تواجه مطلع الشمس، والثانية تدير ظهرها للغروب، والثالثة تتبع ظل الجعران».<br><br>أدر كل مرآة ربع دورة حتى ينعكس الضوء على العين الحجرية. كل ضغطة تغيّر اتجاهها.',[['فهمت',closePanel]]);
+    panel('<h3>نقش انعكاس الشمس</h3>«المرآة الأولى تدور ربع دورة مع عقارب الساعة، والثانية ثلاثة أرباع دورة عكس عقارب الساعة، والثالثة نصف دورة».<br><br>ابدأ من وضعها الحالي، وكل تفاعل يدوّر المرآة ربع دورة. راقب انعكاس الضوء على العين الحجرية.',[['فهمت',closePanel]]);
   },clue,()=>S.ch===4&&!S.mirrorSolved);
   // The Sphinx is hidden in the final chamber until Kareem crosses the threshold.
   buildPyramidSphinx();
@@ -1776,6 +1776,7 @@ function buildPyramidChapter() {
 }
 function pyramidTick(dt) {
   if(S.ch!==4||!pyramidBuilt)return;
+  if(hurtT>0)hurtT=Math.max(0,hurtT-dt);
   const t=clock.elapsedTime;
   pyramidHazardCD=Math.max(0,pyramidHazardCD-dt);
   // Sphinx reveal: it rises from the dark chamber and its eyes ignite.
@@ -1894,7 +1895,7 @@ function hurt(n) {
 function die() {
   const f = $('fade'); f.style.opacity = 1; uiOpen = true;
   setTimeout(() => {
-    const x = player.position.x; const sp = x >= 184 ? [186, 0] : x >= 172 ? [173.5, 0] : x >= 160 ? [161.5, 0] : [148.5, 0];
+    const x = player.position.x; const sp = S.ch === 4 ? [106, 0] : (x >= 184 ? [186, 0] : x >= 172 ? [173.5, 0] : x >= 160 ? [161.5, 0] : [148.5, 0]);
     S.hp = 100; hurtT = 2; resetEnemies(); jy = jv = lastJy = 0; level = 0; player.position.set(sp[0], 0, sp[1]); snapCam = true;
     uiOpen = false; f.style.opacity = 0; sub('وقعت... رجعت لآخر نقطة أمان.', 3500);
   }, 1300);
