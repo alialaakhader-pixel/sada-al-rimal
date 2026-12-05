@@ -432,7 +432,7 @@ wall(10, -4.6, 10, -2); wall(10, -8, 10, -6.2);
 const secret = wall(10, -6.2, 10, -4.6, 'secret');
 secret.mesh.material = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
 const stoneKey = { open: false };
-let secretDoorPivot=null, secretDoorClosed=false, secretDoorBusy=false;
+let secretDoorPivot=null, secretDoorBusy=false;
 // floors / ceilings
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 16), new THREE.MeshStandardMaterial({ map: floorTex, bumpMap: floorTex, bumpScale: 1.5, roughness: .6 }));
 floor.rotation.x = -Math.PI / 2; floor.position.set(0, .01, 0); floor.receiveShadow = true; scene.add(floor);
@@ -463,7 +463,7 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
   [[-.95, 1.3], [.95, 1.3], [-.95, -1.3], [.95, -1.3]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .25, 14), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .9 })); w.rotation.z = Math.PI / 2; w.position.set(x, .36, z); car.add(w); });
   car.position.set(-6.5, 0, 13); car.rotation.y = .35; car.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(car); walls.push({ minX: -8, maxX: -5, minZ: 11, maxZ: 15, id: 'car' });
 }
-// auto doors (pivot-hinged leaves)
+// Manually operated hinged doors (Kareem opens and closes them).
 const autoDoors = [];
 function addDoor(hx, hz, len, openAngle) {
   const piv = new THREE.Group(); piv.position.set(hx, 0, hz); scene.add(piv);
@@ -959,7 +959,8 @@ function closePanel() { uiOpen = false; $('panel').style.display = 'none'; }
 
 // interactables
 const things = [];
-function thing(x, z, label, fn, mesh, cond = () => true, lvl = 0) { things.push({ x, z, label, fn, mesh, cond, lvl }); }
+function thing(x, z, label, fn, mesh, cond = () => true, lvl = 0) { const item={ x, z, label, fn, mesh, cond, lvl }; things.push(item); return item; }
+autoDoors.forEach(d=>{d.interaction=thing(d.cx,d.cz+1.05,'افتح الباب',()=>{d.target=d.target>.5?0:1;d.interaction.label=d.target?'اقفل الباب':'افتح الباب';sfxDoorOpen();sub(d.target?'كريم فتح الباب.':'كريم قفل الباب.',1700);},null,()=>true,0);});
 // photo
 const photoM = new THREE.Group();
 {
@@ -1027,7 +1028,7 @@ function animateSecretDoor(target,done){
   requestAnimationFrame(tick);
 }
 function openSecret() {
-  sfxDoorOpen(); sfxStoneDoor(); sub('الباب السري اتفتح... ادخل المخزن، والباب هيقفل وراك.', 4500); secret.open = true;
+  sub('القفل اتحرر. قرب من الباب وافتحه بنفسك.', 3000); secret.open = false;
   const m = secret.mesh; secretDoorPivot = new THREE.Group(); secretDoorPivot.position.set(10, 0, -6.2); scene.add(secretDoorPivot); m.removeFromParent(); secretDoorPivot.add(m); m.position.set(0, WALL_H / 2, .8);
   // Give the hidden door a readable, heavy stone-and-wood construction instead of a flat wall slab.
   const iron=new THREE.MeshStandardMaterial({color:0x292b2a,metalness:.78,roughness:.38});
@@ -1054,16 +1055,7 @@ function openSecret() {
   const lintel=new THREE.Mesh(new THREE.BoxGeometry(.48,.32,2.12),archStone);lintel.position.set(0,3.02,.8);scene.add(lintel);
   animateSecretDoor(Math.PI*.5);
   storeLight.intensity = 10; objective();
-  // The heavy hidden door seals itself after Kareem has crossed the threshold.
-  const closeCheck=setInterval(()=>{
-    if(secretDoorClosed||!secretDoorPivot||S.ch!==1)return;
-    if(player.position.x>11.15 && player.position.z>-6.9 && player.position.z<-3.9){
-      secretDoorClosed=true; sfxStoneDoor(); thump(48,.7,.7);
-      sub('الباب الحجري اتقفل وراك... مفيش رجوع من هنا.',4500);
-      animateSecretDoor(0,()=>{secret.open=false;});
-      clearInterval(closeCheck);
-    }
-  },120);
+  thing(9.55,-5.4,'افتح الباب السري',()=>{if(secretDoorBusy)return;secret.open=!secret.open;animateSecretDoor(secret.open?Math.PI*.5:0,()=>sfxStoneDoor());sfxDoorOpen();sub(secret.open?'كريم فتح الباب الحجري.':'كريم قفل الباب الحجري.',2000);},null,()=>S.codeOk&&S.ch===1,0);
   thing(13.5, -5, 'خد الورقة الممزقة', () => { S.note = true; mapM.visible = false; objective(); sfxPickup(); panel('<h3>ورقة ممزقة</h3>بخط أبوك، نص الصفحة مقطوع:<br><b>«...الخريطة مش في المكان اللي بيدوروا عليه. عمرها ما كانت تحت. افتكر مكتبتي اللي فوق... كتاب واحد دايمًا مش في مكانه...»</b>', [['تمام', closePanel]]); }, mapM, () => S.codeOk && !S.note);
 }
 const mapM = new THREE.Mesh(new THREE.PlaneGeometry(.7, .5), new THREE.MeshStandardMaterial({ color: 0xd8c08a, emissive: 0x4a3510, side: THREE.DoubleSide })); mapM.rotation.x = -Math.PI / 2; mapM.position.set(13.5, 1.0, -5); scene.add(mapM);
@@ -1133,11 +1125,8 @@ const juice=new THREE.Mesh(new THREE.CylinderGeometry(.075,.08,.25,10),new THREE
 foodGroup.visible=false;fridge.add(foodGroup);scene.add(fridge);
 walls.push({minX:8.22,maxX:9.22,minZ:-6.62,maxZ:-5.58,id:'refrigerator',lvl:0});
 const fridgeLight=new THREE.PointLight(0xb8e8ff,0,3,1.8);fridgeLight.position.set(8.15,1.4,-6.1);scene.add(fridgeLight);
-thing(7.35,-6.1,'افتح التلاجة',()=>{
- if(!fridgeOpen){fridgeOpen=true;fridgePivot.rotation.y=-1.45;foodGroup.visible=!fridgeFoodTaken;fridgeLight.intensity=5;creak();sub('التلاجة اتفتحت... خد اللي محتاجه.',2600);return;}
- if(!fridgeFoodTaken){panel('<h3>أكل في التلاجة</h3>في فاكهة وعصير. تاخد وجبة؟',[['خد الأكل',()=>{fridgeFoodTaken=true;foodGroup.visible=false;S.hunger=Math.min(100,(S.hunger||0)+58);S.energy=Math.min(100,(S.energy||0)+14);hudRPG();closePanel();sfxPickup();sub('كريم خد وجبة من التلاجة. الجوع والطاقة اتحسنوا.',3200);}],['سيبها',closePanel]]);}
- else{sub('التلاجة فاضية من الأكل اللي كان فيها.',2200);}
-},fridge,()=>S.ch===1,0);
+thing(7.35,-6.1,'افتح التلاجة',()=>{fridgeOpen=!fridgeOpen;fridgePivot.rotation.y=fridgeOpen?-1.45:0;foodGroup.visible=fridgeOpen&&!fridgeFoodTaken;fridgeLight.intensity=fridgeOpen?5:0;creak();sub(fridgeOpen?'كريم فتح التلاجة.':'كريم قفل التلاجة.',1700);},fridge,()=>S.ch===1,0);
+thing(8.35,-6.1,'خد الأكل من التلاجة',()=>{if(!fridgeOpen){sub('افتح باب التلاجة الأول.',1700);return;}if(fridgeFoodTaken)return;fridgeFoodTaken=true;foodGroup.visible=false;S.hunger=Math.min(100,(S.hunger||0)+58);S.energy=Math.min(100,(S.energy||0)+14);hudRPG();sfxPickup();sub('كريم خد وجبة. الجوع والطاقة اتحسنوا.',2600);},foodGroup,()=>S.ch===1&&fridgeOpen&&!fridgeFoodTaken,0);
 // Removed the floating placeholder meal; food is now collected from the working refrigerator.
 
 
@@ -1231,14 +1220,14 @@ function buildVillage() {
   [[46, 20], [74, 20], [46, 42]].forEach(([x, z]) => { const l = new THREE.PointLight(0x6688cc, 3, 9, 1.8); l.position.set(x, 2.2, z); scene.add(l); villageLights.push(l); });
   // guard building door
   { const piv = new THREE.Group(); piv.position.set(71.2, 0, 47); scene.add(piv); const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.5, .1), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 })); leaf.position.set(.8, 1.25, 0); piv.add(leaf);
-    const col = { minX: 71.2, maxX: 72.8, minZ: 46.94, maxZ: 47.06, id: 'gdoor', lvl: 0 }; walls.push(col); guardDoor = { piv, col, t: 0, opening: false };
-    thing(72, 46, 'افتح باب الحارس', () => { if (!S.guardOpen) { sub('الباب مقفول بقفل قديم. القرية لسه مظلمة.', 3500); sfxWrong(); return; } guardDoor.opening = true; col.open = true; sfxDoorOpen(); }, null, () => !guardDoor.opening); }
+    const col = { minX: 71.2, maxX: 72.8, minZ: 46.94, maxZ: 47.06, id: 'gdoor', lvl: 0 }; walls.push(col); guardDoor = { piv, col, t: 0, opening: false, target:0 };
+    guardDoor.interaction=thing(72,46,'افتح باب الحارس',()=>{if(!S.guardOpen){sub('الباب مقفول بقفل قديم. نوّر الفوانيس الأول.',2800);sfxWrong();return;}guardDoor.target=guardDoor.target>.5?0:1;guardDoor.interaction.label=guardDoor.target?'اقفل باب الحارس':'افتح باب الحارس';sfxDoorOpen();sub(guardDoor.target?'كريم فتح باب الحارس.':'كريم قفل باب الحارس.',1700);},null,()=>true); } guardDoor.opening = true; col.open = true; sfxDoorOpen(); }, null, () => !guardDoor.opening); }
   // guard NPC (KayKit Knight, CC0, rigged)
   loader.load('assets/char/Knight.glb', gltf => {
     const m = gltf.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (o.material) { o.material = o.material.clone(); o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .25) * vec3(.9,.85,.8) * .8;'); }; } } });
     const bb = new THREE.Box3().setFromObject(m); m.scale.setScalar(1.9 / (bb.getSize(new THREE.Vector3()).y || 1.9)); const g = new THREE.Group(); g.add(m); g.position.set(72, 0, 42); g.rotation.y = 0; scene.add(g); guardNPC = g;
     const mx = new THREE.AnimationMixer(m); const clip = gltf.animations.find(c => /^Idle$/.test(c.name)) || gltf.animations.find(c => /idle/i.test(c.name)); if (clip) mx.clipAction(clip).play(); extraMixers.push(mx);
-    thing(72, 42, 'كلّم الحارس', talkGuard, null, () => S.guardOpen && guardDoor.opening && !S.talked);
+    thing(72,42,'كلّم الحارس',talkGuard,null,()=>S.guardOpen&&guardDoor&&guardDoor.t>.62&&!S.talked);
   }, undefined, e => console.warn('guard failed', e));
   // the Shadow (procedural, seen once at a distance)
   { const g = new THREE.Group(); const bm = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1 }); const body = new THREE.Mesh(new THREE.CylinderGeometry(.18, .5, 2.6, 8), bm); body.position.y = 1.3; const head = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), bm); head.position.y = 2.75; g.add(body, head);
@@ -1413,7 +1402,8 @@ function frame(now) {
   }
   flash.intensity = flashOn ? (S.blackout ? 45 : 22) : 0;
   if (!S.blackout || S.codeOk) { /* lights normal */ }
-  for (const d of autoDoors) { const dist = Math.hypot(player.position.x - d.cx, player.position.z - d.cz); const want = dist < 2.9 ? 1 : 0; if (want !== d.target) { d.target = want; if (started) { sfxDoorOpen(); } } d.t += (d.target - d.t) * Math.min(1, dt * 4); d.piv.rotation.y = d.t * d.openAngle; d.col.open = d.t > .5; }
+  for (const d of autoDoors) { d.t += (d.target - d.t) * Math.min(1, dt * 3.2); d.piv.rotation.y = d.t * d.openAngle; d.col.open = d.t > .62; }
+  if(guardDoor){guardDoor.t+=(guardDoor.target-guardDoor.t)*Math.min(1,dt*3);guardDoor.piv.rotation.y=guardDoor.t*(-Math.PI*.48);guardDoor.col.open=guardDoor.t>.62;}
   // camera: smoothed angles, wall-aware distance
   const k = 1 - Math.pow(.0008, dt); yaw += (look.yaw - yaw) * k; pitch += (look.pitch - pitch) * k;
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
@@ -1614,7 +1604,7 @@ function pressurePlate(x, z, idx) {
     if (S.plates[idx]) return;
     if (CAT_ORDER[S.plateIdx] === idx) {
       S.plates[idx] = true; S.plateIdx++; m.emissive.setHex(0xffaa33); m.emissiveIntensity = 1.2; glyph.scale.setScalar(1.14); sfxPickup(); sub('استجاب النقش الحجري... (' + S.plateIdx + '/4)', 2500);
-      if (S.plateIdx === 4) { catDoor.open = true; sfxStoneDoor(); sub('اتزنت الرموز الأربعة. الباب الحجري نزل في الأرض.', 5000); }
+      if (S.plateIdx === 4) { catDoor.unlocked = true; sfxStoneDoor(); sub('اتزنت الرموز الأربعة. القفل اتحرر؛ قرب من الباب وافتحه بنفسك.', 4000); }
     } else { S.plates = [false, false, false, false]; S.plateIdx = 0; catPlates.forEach(o => { o.m.emissive.setHex(0x000000); o.m.emissiveIntensity = 0; o.glyph.scale.setScalar(1); }); sfxWrong(); sub('اهتزت الأرض ورفضت الرموز. لازم تعيد المحاولة.', 3000); }
     objective();
   }, null, () => S.ch === 3 && !S.plates[idx]);
@@ -1631,7 +1621,7 @@ function catTick(dt) {
     b.piv.rotation.x = Math.sin(t * (catAlarm ? 2.2 : 1.5) + b.off) * 1.0;
     b.col.open = true; { const bm = b.piv.children[1], wp = bm.getWorldPosition(new THREE.Vector3()); if (Math.abs(player.position.x - wp.x) < .95 && Math.abs(player.position.z - wp.z) < .6 && jy < .7) hurt(20); }
   }
-  if (catDoor) { catDoor.t += ((catDoor.open ? 1 : 0) - catDoor.t) * Math.min(1, dt * 2); catDoor.piv.position.y = -catDoor.t * 3.2; catDoor.col.open = catDoor.t > .5; }
+  if (catDoor) { catDoor.t += ((catDoor.open ? 1 : 0) - catDoor.t) * Math.min(1, dt * 2); catDoor.piv.position.y = -catDoor.t * 3.2; catDoor.col.open = catDoor.t > .62; }
   catPoolT -= dt;
   if (catPoolT <= 0) { catPoolT = .25; const px = player.position.x, pz = player.position.z;
     for (const o of catLights) o.d = Math.hypot(o.pos.x - px, o.pos.z - pz);
@@ -1724,7 +1714,7 @@ function buildCatacombs() {
   // the stone door
   { const piv = new THREE.Group(); piv.position.set(196, 0, 0); scene.add(piv);
     const leaf = new THREE.Mesh(new THREE.BoxGeometry(.5, 3.1, 2.0), catStone()); leaf.position.y = 1.55; piv.add(leaf);
-    catDoor = { piv, leaf, open: false, t: 0 }; walls.push({ minX: 195.7, maxX: 196.3, minZ: -1.05, maxZ: 1.05, id: 'catdoor', lvl: 0 }); catDoor.col = walls[walls.length - 1]; }
+    catDoor = { piv, leaf, open: false, unlocked:false, t: 0 }; walls.push({ minX: 195.7, maxX: 196.3, minZ: -1.05, maxZ: 1.05, id: 'catdoor', lvl: 0 }); catDoor.col = walls[walls.length - 1]; thing(194.6,0,'افتح الباب الحجري',()=>{if(!catDoor.unlocked){sub('الباب محكم الإغلاق. حل لغز الرموز الأول.',2200);return;}catDoor.open=!catDoor.open;sub(catDoor.open?'كريم فتح الباب الحجري.':'كريم قفل الباب الحجري.',1800);sfxStoneDoor();},null,()=>S.ch===3&&catDoor.unlocked,0); }
   // burial chamber
   torch(199, -3.5); torch(199, 3.5); torch(207, -3.5); torch(207, 3.5); torch(201.5, -3.5); torch(201.5, 3.5);
   { const sl = new THREE.PointLight(0xffbb66, 9, 14, 1.8); sl.position.set(204, 2.8, -1.2); scene.add(sl); }
