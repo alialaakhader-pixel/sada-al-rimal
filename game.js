@@ -684,41 +684,7 @@ function configureHero(gltf, sourceName) {
     }
   });
   attachWhip();
-  { // Attach the compact field kit to every selected human hero rig, including the primary Adventurer model.
-  // Sculpted field kit: bevelled leather pack, rolled top, curved padded straps,
-  // stitched soft pouches and metal hardware (no primitive cube props).
-  const gear=new THREE.Group();
-  const canvasMat=new THREE.MeshStandardMaterial({color:0x746044,roughness:.96});
-  const leatherMat=new THREE.MeshStandardMaterial({color:0x35251a,roughness:.82});
-  const edgeMat=new THREE.MeshStandardMaterial({color:0x9a7950,roughness:.9});
-  const brassMat=new THREE.MeshStandardMaterial({color:0xb18a4b,metalness:.62,roughness:.38});
-  const makeSoftBag=(w,h,d,mat)=>{
-    const sh=new THREE.Shape();sh.moveTo(-w*.38,-h*.5);sh.quadraticCurveTo(-w*.52,-h*.5,-w*.5,-h*.28);sh.lineTo(-w*.48,h*.25);sh.quadraticCurveTo(-w*.45,h*.5,-w*.2,h*.5);sh.lineTo(w*.2,h*.5);sh.quadraticCurveTo(w*.48,h*.5,w*.48,h*.25);sh.lineTo(w*.5,-h*.28);sh.quadraticCurveTo(w*.5,-h*.5,w*.3,-h*.5);sh.closePath();
-    const geo=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.035,bevelThickness:.035,curveSegments:8});
-    geo.translate(0,0,-d*.5);return new THREE.Mesh(geo,mat);
-  };
-  const pack=makeSoftBag(.43,.59,.23,canvasMat);pack.position.set(0,1.22,-.235);gear.add(pack);
-  const flap=makeSoftBag(.36,.19,.255,leatherMat);flap.position.set(0,1.48,-.235);gear.add(flap);
-  const roll=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.32,5,10),edgeMat);roll.rotation.z=Math.PI/2;roll.position.set(0,1.59,-.22);gear.add(roll);
-  const beltCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.22,.92,.12),new THREE.Vector3(-.18,.88,.205),new THREE.Vector3(0,.86,.23),new THREE.Vector3(.18,.88,.205),new THREE.Vector3(.22,.92,.12)]);
-  gear.add(new THREE.Mesh(new THREE.TubeGeometry(beltCurve,24,.035,8,false),leatherMat));
-  const buckle=new THREE.Mesh(new THREE.TorusGeometry(.052,.009,6,16),brassMat);buckle.position.set(0,.88,.24);gear.add(buckle);
-  for(const x of [-.205,.205]){
-    const pouch=makeSoftBag(.145,.19,.12,leatherMat);pouch.position.set(x,.83,.19);gear.add(pouch);
-    const lid=makeSoftBag(.15,.065,.135,edgeMat);lid.position.set(x,.91,.19);gear.add(lid);
-    const button=new THREE.Mesh(new THREE.SphereGeometry(.014,8,6),brassMat);button.position.set(x,.895,.265);gear.add(button);
-  }
-  // Rounded shoulder straps follow the torso instead of floating rectangular bars.
-  for(const side of [-1,1]){
-    const pts=[new THREE.Vector3(side*.19,1.48,-.13),new THREE.Vector3(side*.16,1.36,.12),new THREE.Vector3(side*.13,1.16,.19),new THREE.Vector3(side*.18,.98,.16)];
-    gear.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),20,.027,8,false),leatherMat));
-    const stitch=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>p.clone().add(new THREE.Vector3(0,0,.012)))),20,.004,5,false),edgeMat);gear.add(stitch);
-  }
-  gear.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});visualRoot.add(gear);
-  // Short layered hair locks attached to the head joint, with spring-like sway.
-  let hairAnchor=null;m.traverse(o=>{if(!hairAnchor&&o.isBone&&/head/i.test(o.name||''))hairAnchor=o;});
-  if(hairAnchor){const hm=new THREE.MeshStandardMaterial({color:0x171512,roughness:.96});const cap=new THREE.Mesh(new THREE.SphereGeometry(.115,12,8),hm);cap.scale.set(1.18,.62,1.08);cap.position.set(0,.105,-.005);hairAnchor.add(cap);const locks=[];for(let i=0;i<7;i++){const joint=new THREE.Bone();joint.name='KareemHairJoint_'+i;const a=i/7*Math.PI*2;joint.position.set(Math.cos(a)*.095,.075,Math.sin(a)*.08);hairAnchor.add(joint);const lock=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.10,3,6),hm);lock.position.y=-.045;lock.rotation.z=.25+Math.cos(a)*.24;lock.rotation.x=Math.sin(a)*.18;joint.add(lock);locks.push({mesh:joint,base:joint.rotation.clone(),phase:i*.9});}window.__kareemHair={locks};}
-  }
+  // No added backpack, straps, pouches, hair overlays, or cosmetic attachments. Keep the selected boy model clean.
   setTimeout(() => equip(S.weapon), 0);
   // Use the source GLB's authored skeletal animation clips. Avoid hand-written
   // Euler rotations on unknown skeleton axes: they distort the imported bind pose.
@@ -752,14 +718,16 @@ function buildHeroClips() {
   const find = re => (kkLib.animations || []).find(c => re.test(c.name));
   const map = { Idle: /^Unarmed_Idle$/, Walk: /^Walking_A$/, Run: /^Running_A$/, JumpStart: /^Jump_Start$/,
     JumpAir: /^Jump_Idle$/, JumpLand: /^Jump_Land$/, LieDown: /^Lie_Down$/, LieIdle: /^Lie_Idle$/,
-    LieStand: /^Lie_StandUp$/, Dodge: /^Dodge_Backward$/, Interact: /^Interact$/, PickUp: /^PickUp$/ };
+    LieStand: /^Lie_StandUp$/, Dodge: /^Dodge_Backward$/, Interact: /^Interact$/, PickUp: /^PickUp$/,
+    Crawl: /(?:Crawl|Crawling|Prone)/i,
+    Attack: /(?:Melee.*(?:Slice|Attack)|(?:Slice|Attack).*Melee|Unarmed.*Attack|Punch)/i };
   let built = 0;
   for (const key in map) {
     const clip = find(map[key]); if (!clip) continue;
     const rt = bakeRetarget(clip, kkLib.scene, heroVisualRoot, 24) || retargetHumanoid(clip, kkLib.scene, heroVisualRoot); if (!rt) continue;
     const a = mixer.clipAction(rt); acts[key] = a; built++;
   }
-  for (const k of ['LieDown', 'LieStand', 'Dodge', 'JumpStart', 'JumpLand', 'Interact', 'PickUp']) {
+  for (const k of ['LieDown', 'LieStand', 'Dodge', 'JumpStart', 'JumpLand', 'Interact', 'PickUp', 'Attack']) {
     if (acts[k]) { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; }
   }
   if (acts.LieIdle) acts.Crawl = acts.LieIdle;
@@ -1236,9 +1204,14 @@ function frame(now) {
       const moveDist=speed*dt,steps=Math.max(1,Math.ceil(moveDist/.16));for(let si=0;si<steps;si++){const p={x:player.position.x+dx*moveDist/steps,z:player.position.z+dz*moveDist/steps};resolve(p);player.position.x=p.x;player.position.z=p.z;}
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
       stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
-      playAct(run ? 'Run' : 'Walk', .18);
-      if (acts.Walking_A) acts.Walking_A.timeScale = Math.max(.6, speed / 2.4); if (acts.Running_A) acts.Running_A.timeScale = Math.max(.8, speed / 5.0);
-    } else if (!actionBusy) playAct('Idle', .25);
+      if (!actionBusy) {
+        if (isProne) playAct(acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle'), .16);
+        else playAct(run ? 'Run' : 'Walk', .16);
+      }
+      if (acts.Walk) acts.Walk.timeScale = Math.max(.72, speed / 2.4);
+      if (acts.Run) acts.Run.timeScale = Math.max(.82, speed / 5.0);
+      if (acts.Crawl) acts.Crawl.timeScale = Math.max(.78, speed / .72);
+    } else if (!actionBusy) playAct(isProne && acts.LieIdle ? 'LieIdle' : 'Idle', .22);
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z;
       // One continuous stair volume from the lower landing (SZB) to the upper landing (SZ0).
@@ -1708,8 +1681,8 @@ function equip(k) {
 }
 function attack() {
   if (!started || uiOpen || atkCD > 0) return; initAudio(); atkCD = .5;
-  const names = Object.keys(acts); const an = names.find(n => /melee.*slice|slice|attack|chop/i.test(n));
-  if (an && acts[an]) { const a = acts[an]; actionBusy = true; a.reset().setLoop(THREE.LoopOnce).fadeIn(.05).play(); a.clampWhenFinished = false; if (curAct && curAct !== a) curAct.fadeOut(.1); curAct = a; setTimeout(() => { actionBusy = false; }, 600); }
+  const a = acts.Attack || acts.MeleeAttack || acts.Slash;
+  if (a) { actionBusy = true; a.reset().setLoop(THREE.LoopOnce, 1).fadeIn(.07).play(); a.clampWhenFinished = true; a.timeScale = 1.12; if (curAct && curAct !== a) curAct.fadeOut(.09); curAct = a; setTimeout(() => { actionBusy = false; if (curAct === a) playAct('Idle', .12); }, 720); }
   noiseBurst(.12, 2200, 1, .12); tone(420, .1, .06, 'sawtooth', 0, 200);
   const d = WEAPONS[S.weapon].dmg;
   { const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y); for (const e of enemies) { if (e.dead) continue; const ex = e.x - player.position.x, ez = e.z - player.position.z, dist = Math.hypot(ex, ez); if (dist < 2.8 && (ex * fx + ez * fz) / (dist || 1) > .1) hitEnemy(e, d); } }
