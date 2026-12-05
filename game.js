@@ -145,11 +145,13 @@ function placeModel(url, { size, along = 'max', x, y = 0, z, ry = 0, rx = 0, rz 
     const m = gltf.scene.clone(true); m.updateMatrixWorld(true);
     let b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3());
     const dim = along === 'y' ? sz.y : Math.max(sz.x, sz.y, sz.z);
-    const s = size / dim; m.scale.setScalar(s);
+    const scaleFactor = size / Math.max(dim, .001); m.scale.setScalar(scaleFactor);
+    // Center and ground the source model in its own coordinates BEFORE rotating the parent.
+    m.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(m);
+    const c = b.getCenter(new THREE.Vector3());
+    m.position.x -= c.x; m.position.y -= b.min.y; m.position.z -= c.z;
     const g = new THREE.Group(); g.add(m);
-    g.rotation.set(rx, ry, rz); g.updateMatrixWorld(true);
-    b = new THREE.Box3().setFromObject(g); const c = b.getCenter(new THREE.Vector3());
-    m.position.set(-c.x, -b.min.y, -c.z); g.position.set(x, y, z);
+    g.rotation.set(rx, ry, rz); g.position.set(x, y, z);
     g.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.receiveShadow = !isTouch; if (o.material) o.material.envMapIntensity = .6; } });
     scene.add(g); models[name] = g;
     if (solid) walls.push({ minX: x - solid, maxX: x + solid, minZ: z - solid, maxZ: z + solid, id: name });
@@ -157,6 +159,19 @@ function placeModel(url, { size, along = 'max', x, y = 0, z, ry = 0, rx = 0, rz 
   }).catch(e => console.warn(name, 'failed', e));
 }
 const models = {};
+function addTrapGLB(url, parent, targetSize, anchor='bottom') {
+  return getGLTF(url).then(gltf=>{
+    const root=gltf.scene.clone(true); root.updateMatrixWorld(true);
+    let box=new THREE.Box3().setFromObject(root), size=box.getSize(new THREE.Vector3());
+    const factor=targetSize/Math.max(size.x,size.y,size.z,.001); root.scale.setScalar(factor);
+    root.updateMatrixWorld(true); box.setFromObject(root);
+    const center=box.getCenter(new THREE.Vector3());
+    root.position.x-=center.x; root.position.z-=center.z;
+    root.position.y-=anchor==='top'?box.max.y:box.min.y;
+    root.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});
+    parent.add(root); return root;
+  });
+}
 function loadModels() {
   placeModel('assets/scarab/scene.glb', { size: .16, x: -9.3, y: .8, z: -6.7, name: 'scarab' });
   placeModel('assets/cat/scene.glb', { size: .55, along: 'y', x: -1.8, y: 1.8, z: 7.2, ry: Math.PI, name: 'cat' });
@@ -1265,7 +1280,7 @@ function startVillageChapter() {
 }
 
 // ---------- loop ----------
-let actionBusy = false, snapCam = false, flashOn = false, wasSt = false, isProne = false, crouchBlend = 0; const extraMixers = [];
+let actionBusy = false, snapCam = false, flashOn = false, wasSt = false, isProne = false, isLying = false, postureMode = 0, crouchBlend = 0; const extraMixers = [];
 // Crawl: prone clips only carry a still pose, so the limbs are driven on the
 // real skeleton while he moves. Arms and legs alternate, the spine counter-rotates.
 let heroFlex = {};
@@ -1321,24 +1336,33 @@ function legOverlay(dt) {
 // retargeted arm tracks. This prevents the boy's hands being pulled behind him.
 let attackAnimT = 0;
 function armOverlay(dt) {
-  if (!heroBones || !heroFlex || isProne) return;
-  const moving = (window.__kareemWalkSpeed || 0) > .05;
-  const phase = legPh;
-  const swing = moving ? Math.sin(phase) * ((window.__kareemWalkSpeed || 0) > 3.4 ? .34 : .23) : 0;
-  const attack = attackAnimT > 0 ? Math.sin((1 - attackAnimT / .48) * Math.PI) : 0;
-  const put = (key, angle) => {
-    const b = heroBones[key], axis = heroFlex[key];
-    if (!b || !axis || !b.userData.__rest) return;
-    b.quaternion.copy(b.userData.__rest).multiply(_rq.setFromAxisAngle(axis, angle));
+  if (!heroBones || !heroFlex) return;
+  const speed=window.__kareemWalkSpeed||0, moving=speed>.05;
+  legPh += dt*(moving?(speed>3.4?9.2:6.1):.55);
+  const phase=legPh;
+  const attack=attackAnimT>0?Math.sin((1-attackAnimT/.48)*Math.PI):0;
+  const put=(key,angle)=>{
+    const b=heroBones[key],axis=heroFlex[key];
+    if(!b||!axis||!b.userData.__rest)return;
+    b.quaternion.copy(b.userData.__rest).multiply(_rq.setFromAxisAngle(axis,angle));
   };
-  put('upperarm_l', swing);
-  put('upperarm_r', -swing - attack * 1.05);
-  put('forearm_l', moving ? .10 : .04);
-  put('forearm_r', .16 + attack * .48);
+  if(isLying){
+    // Arms reach slightly forward during belly-crawl instead of hanging behind the torso.
+    put('upperarm_l',-.52+Math.sin(phase)*.10);
+    put('upperarm_r',-.52-Math.sin(phase)*.10);
+    put('forearm_l',.34+Math.max(0,Math.sin(phase))*.22);
+    put('forearm_r',.34+Math.max(0,-Math.sin(phase))*.22);
+    return;
+  }
+  const swing=moving?Math.sin(phase)*(speed>3.4?.30:.19):Math.sin(phase)*.018;
+  put('upperarm_l',swing);
+  put('upperarm_r',-swing-attack*.92);
+  put('forearm_l',moving?.16:.07);
+  put('forearm_r',.20+attack*.42);
 }
 let crawlPh = 0;
 function crouchOverlay(dt) {
-  const target=isProne?1:0;
+  const target=isProne&&!isLying?1:0;
   crouchBlend += (target-crouchBlend)*Math.min(1,dt*7);
   if(!heroBones||crouchBlend<.002)return;
   const set=(name,angle)=>{
@@ -1367,7 +1391,7 @@ function frame(now) {
     window.__kareemWalkSpeed = 0;
     if (L > .08 && !sitting) {
       const run = keys.ShiftLeft || keys.ShiftRight || runHeld;
-      speed = (isProne ? 1.35 : (run ? 5.0 : 2.4)) * Math.min(1, L * 1.15);
+      speed = (isLying ? .82 : (isProne ? 1.35 : (run ? 5.0 : 2.4))) * Math.min(1, L * 1.15);
       if(run && S.energy>0 && !isProne) S.energy=Math.max(0,S.energy-dt*2.4);
       window.__kareemWalkSpeed = speed;
       const dx = (fx * Math.cos(yaw) + fz * Math.sin(yaw)) / Math.max(L, .001), dz = (-fx * Math.sin(yaw) + fz * Math.cos(yaw)) / Math.max(L, .001);
@@ -1375,7 +1399,7 @@ function frame(now) {
       const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
       stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
       if (!actionBusy) {
-        playAct(isProne ? 'Walk' : (run ? 'Run' : 'Walk'), .16);
+        playAct(isLying ? (acts.Crawl?'Crawl':'Walk') : (isProne ? 'Walk' : (run ? 'Run' : 'Walk')), .18);
       }
       if (acts.Walk) acts.Walk.timeScale = Math.max(.72, speed / 2.4);
       if (acts.Run) acts.Run.timeScale = Math.max(.82, speed / 5.0);
@@ -1415,19 +1439,25 @@ function frame(now) {
   if (mixer) mixer.update(dt);
   for (const mx of extraMixers) mx.update(dt);
   crouchOverlay(dt);
-  // Keep the authored walk/run gait untouched; extra joint offsets caused a stiff, distorted stride.
+  armOverlay(dt);
+  if(heroVisualRoot){
+    const lyingTarget=isLying?Math.PI/2:0;
+    heroVisualRoot.rotation.x+=(lyingTarget-heroVisualRoot.rotation.x)*Math.min(1,dt*7);
+    heroVisualRoot.position.y+=( (isLying?.10:0)-heroVisualRoot.position.y)*Math.min(1,dt*7);
+  }
+  // Keep the authored leg gait intact while the arm rig receives a controlled swing.
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
   shadowTick(dt); pyramidTick(dt); catTick(dt); npcTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
-  const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? 1.02 : 1.25), player.position.z);
+  const head = new THREE.Vector3(player.position.x, player.position.y + (isLying?.34:(isProne?1.02:1.25)), player.position.z+(isLying?.72:0));
   // True third-person follow camera: keep the whole 1.8m avatar visible.
   let dist = isTouch ? 5.0 : 5.6;
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) * .38 + .045, Math.cos(yaw) * Math.cos(pitch)).normalize();
   camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.9, hits[0].distance - .35);
   const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, (player.position.y > 1.6 ? FH : 0) + 2.75); }
   camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false; camera.position.copy(camPos);
-  camera.lookAt(head.x, head.y - (isProne ? .10 : .18), head.z);
+  camera.lookAt(head.x, head.y - (isLying?.02:(isProne?.10:.18)), head.z);
   // flashlight direction follows facing
   flash.target.position.set(0, 1.2, 6);
   if (composer) composer.render(); else renderer.render(scene, camera);
@@ -1573,14 +1603,24 @@ function spikeTrap(x, z, off = 0) {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.085, .62, 6), m); c.position.set(-.45 + i * .3, .3, -.4 + j * .4); g.add(c); }
   g.position.set(x, 0, z); scene.add(g);
   const col = { minX: x - .6, maxX: x + .6, minZ: z - .75, maxZ: z + .75, id: 'spike', lvl: 0 }; walls.push(col);
-  catSpikes.push({ g, col, off });
+  const fallback=g;
+  const trap={g,col,off,parts:null,baseY:0}; catSpikes.push(trap);
+  addTrapGLB('https://tevy.dev/models/dungeon-spike-trap/v1/lod1.glb',g,2.25,'bottom').then(model=>{
+    const parts=[]; model.traverse(o=>{if(o!==model&&/spike|lift/i.test(o.name||'')){parts.push({o,y:o.position.y});}});
+    if(parts.length){fallback.children.forEach(o=>{if(o!==model)o.visible=false;});trap.parts=parts;}
+    else console.info('Spike model loaded; using authored spike motion fallback');
+  }).catch(e=>console.warn('Spike GLB unavailable; procedural trap retained',e));
 }
 function bladeTrap(x, off = 0) {
   const piv = new THREE.Group(); piv.position.set(x, 3.35, 0); scene.add(piv);
   const arm = new THREE.Mesh(new THREE.BoxGeometry(.10, 2.0, .10), new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: .7, roughness: .5 })); arm.position.y = -1.0; piv.add(arm);
   const bl = new THREE.Mesh(new THREE.BoxGeometry(1.3, .70, .06), new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: .85, roughness: .3 })); bl.position.y = -1.85; bl.rotation.z = Math.PI / 2; piv.add(bl);
   const col = { minX: x - 1.3, maxX: x + 1.3, minZ: -.3, maxZ: .3, id: 'blade', lvl: 0 }; walls.push(col);
-  catBlades.push({ piv, col, off });
+  const rig={piv,col,off,visual:null}; catBlades.push(rig);
+  addTrapGLB('https://tevy.dev/models/dungeon-pendulum-blade/v1/lod1.glb',piv,2.92,'top').then(model=>{
+    rig.visual=model;
+    piv.children.slice(0,2).forEach(o=>{if(o!==model)o.visible=false;});
+  }).catch(e=>console.warn('Pendulum GLB unavailable; procedural blade retained',e));
 }
 function pressurePlate(x, z, idx) {
   const m = new THREE.MeshStandardMaterial({ color: 0x7d7362, roughness: .9, emissive: 0x000000 });
@@ -1618,8 +1658,11 @@ function catTick(dt) {
   const t = clock.elapsedTime; if (hurtT > 0) hurtT -= dt;
   for (const s of catSpikes) {
     const ph = (t * (catAlarm ? .9 : .55) + s.off) % 1, up = ph < .5;
-    const y = up ? 0 : -.95; s.g.position.y += (y - s.g.position.y) * Math.min(1, dt * 9);
-    s.col.open = true; const sx = s.g.position.x, sz = s.g.position.z; if (s.g.position.y > -.12 && Math.abs(player.position.x - sx) < .48 && Math.abs(player.position.z - sz) < .55 && jy < .28) hurt(25);
+    const y = up ? 0 : -.95;
+    if(s.parts?.length){
+      s.parts.forEach(p=>{const target=p.y+(up?0:-.72);p.o.position.y+=(target-p.o.position.y)*Math.min(1,dt*9);});
+    }else s.g.position.y += (y - s.g.position.y) * Math.min(1, dt * 9);
+    s.col.open = true; const sx = s.g.position.x, sz = s.g.position.z; if ((s.parts?.length?up:s.g.position.y>-.12) && Math.abs(player.position.x - sx) < .48 && Math.abs(player.position.z - sz) < .55 && jy < .28) hurt(25);
   }
   for (const b of catBlades) {
     b.piv.rotation.x = Math.sin(t * (catAlarm ? 2.2 : 1.5) + b.off) * 1.0;
@@ -2045,11 +2088,12 @@ function sfxJump() { tone(300, .12, .08, 'sine', 0, 520); noiseBurst(.1, 900, 1,
 function sfxHurt() { noiseBurst(.25, 400, 1, .25, 'lowpass'); tone(110, .3, .2, 'sawtooth', 0, 55); }
 function toggleProne(){
   if(!started||uiOpen||jy>0||sitting)return;
-  isProne=!isProne;
-  $('prone').textContent=isProne?'وقوف':'قرفصاء';
+  postureMode=(postureMode+1)%3; // 0 stand -> 1 crouch -> 2 belly-prone -> 0 stand
+  isProne=postureMode!==0; isLying=postureMode===2;
+  $('prone').textContent=postureMode===0?'قرفصاء':postureMode===1?'انبطاح':'وقوف';
   actionBusy=false;
-  playAct('Idle',.16);
-  sub(isProne?'كريم نزل لوضع القرفصاء.':'كريم وقف بشكل طبيعي.',1600);
+  if(isLying) playAct('Crawl',.22); else playAct('Idle',.18);
+  sub(postureMode===1?'كريم نزل في وضع القرفصاء.':postureMode===2?'كريم انبطح على بطنه.':'كريم وقف بشكل طبيعي.',1800);
 }
 function doDodge(){
   if(!started||uiOpen||jy>0||isProne)return;
