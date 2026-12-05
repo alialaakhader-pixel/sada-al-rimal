@@ -764,6 +764,8 @@ function buildHeroClips() {
     Attack: /(?:Melee.*(?:Slice|Attack)|(?:Slice|Attack).*Melee|Unarmed.*Attack|Punch)/i };
   let built = 0;
   for (const key in map) {
+    // Prefer the character's own locomotion clips when available; retargeted clips remain fallbacks.
+    if ((key === 'Walk' || key === 'Run') && acts[key]) continue;
     const clip = find(map[key]); if (!clip) continue;
     const rt = bakeRetarget(clip, kkLib.scene, heroVisualRoot, 24) || retargetHumanoid(clip, kkLib.scene, heroVisualRoot); if (!rt) continue;
     const a = mixer.clipAction(rt); acts[key] = a; built++;
@@ -1400,7 +1402,7 @@ function frame(now) {
   if (mixer) mixer.update(dt);
   for (const mx of extraMixers) mx.update(dt);
   crouchOverlay(dt);
-  legOverlay(dt);
+  // Keep the authored walk/run gait untouched; extra joint offsets caused a stiff, distorted stride.
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
   shadowTick(dt); pyramidTick(dt); catTick(dt); npcTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
