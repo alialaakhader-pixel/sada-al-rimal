@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>لص اللعنة — النسخة الجديدة</title>
+<meta name="theme-color" content="#090b10">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090b10;color:#f2eadb;font-family:Tahoma,Arial,sans-serif}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:12px;right:12px;left:12px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.panel{background:#101820d9;border:1px solid #b18a4a66;border-radius:12px;padding:10px 13px;backdrop-filter:blur(8px);box-shadow:0 8px 30px #0008}.small{font-size:12px;color:#c5b99f}.big{font-size:15px;font-weight:bold;margin-top:4px}.meter{height:6px;background:#333;border-radius:9px;overflow:hidden;margin-top:7px;width:145px}.meter i{display:block;height:100%;background:#c99b51;width:100%}#objective{position:absolute;top:82px;right:12px;max-width:260px;font-size:13px;line-height:1.6}#toast{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);background:#101820ed;border:1px solid #c99b51;border-radius:14px;padding:14px 20px;text-align:center;max-width:85vw;opacity:0;transition:opacity .25s}#toast.show{opacity:1}#menu{position:fixed;inset:0;background:linear-gradient(#07090bdc,#07090bf2),radial-gradient(ellipse at center,#4b3820,#090b10);display:grid;place-items:center;z-index:5;padding:18px}.menu-card{width:min(620px,96vw);background:#111820f2;border:1px solid #b18a4a88;border-radius:20px;padding:22px;box-shadow:0 20px 80px #000b}.menu-card h1{margin:0 0 8px;color:#e3bd76;font-size:clamp(24px,5vw,38px)}.menu-card p{color:#c8c0b0;line-height:1.7}.levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:16px}.level{background:#1b252d;color:#eee;border:1px solid #675333;border-radius:12px;padding:12px;text-align:right;cursor:pointer}.level:disabled{opacity:.38;cursor:not-allowed}.level b{display:block;color:#e2bc78;margin-bottom:4px}.level span{font-size:11px;color:#bcb3a2}.hint{font-size:11px;color:#a9a08e;margin-top:14px}.controls{position:absolute;bottom:15px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}.pad,.actions{display:flex;gap:8px;pointer-events:auto}.ctrl{width:55px;height:55px;border-radius:50%;border:1px solid #c49a57aa;background:#15202bd9;color:#fff;font-size:20px;touch-action:none}.ctrl:active{background:#9a713b}.actions{flex-direction:column}.actions .ctrl{width:60px;height:60px;font-size:13px}.hidden{display:none!important}@media(min-width:800px){.controls{opacity:.72}.ctrl{width:48px;height:48px}.actions .ctrl{width:54px;height:54px}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><div class="small">لص اللعنة · النسخة الجديدة</div><div class="big" id="levelName">مقابر الجيزة</div><div class="meter"><i id="health"></i></div><div class="small" id="healthText">الصحة 100%</div></div>
+  <div class="panel"><div class="small">القطع الأثرية</div><div class="big"><span id="relics">0</span> / <span id="target">3</span></div><div class="small" id="stageCount">المرحلة 1 من 4</div></div>
+ </div>
+ <div class="panel" id="objective">الهدف: اجمع القطع الأثرية وافتح بوابة الخروج.</div>
+ <div id="toast"></div>
+ <div class="controls" id="controls">
+  <div class="pad"><button class="ctrl" data-key="KeyA">◀</button><div style="display:flex;flex-direction:column;gap:6px"><button class="ctrl" data-key="KeyW">▲</button><button class="ctrl" data-key="KeyS">▼</button></div><button class="ctrl" data-key="KeyD">▶</button></div>
+  <div class="actions"><button class="ctrl" id="jump">قفز</button><button class="ctrl" id="interact">تفاعل</button></div>
+ </div>
+</div>
+<div id="menu"><div class="menu-card"><h1>لص اللعنة</h1><p>ابدأ مغامرة جديدة عبر أربع مناطق مصرية. كل مرحلة تضيف أخطارًا وألغازًا أصعب، ولا تُفتح المرحلة التالية إلا بعد جمع الآثار والوصول إلى البوابة.</p><div class="levels" id="levels"></div><div class="hint">الكمبيوتر: WASD أو الأسهم للحركة · Space للقفز · E للتفاعل · الهاتف: أزرار الحركة أسفل الشاشة.</div></div></div>
+<script type="module" src="./game.js"></script>
+</body></html>
