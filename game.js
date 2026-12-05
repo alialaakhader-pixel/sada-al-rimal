@@ -1115,8 +1115,12 @@ let fridgeOpen=false,fridgeFoodTaken=false;
 const fridge=new THREE.Group();
 const fridgeBodyMat=new THREE.MeshStandardMaterial({color:0xb8c0c0,metalness:.42,roughness:.34});
 const fridgeInnerMat=new THREE.MeshStandardMaterial({color:0x202c30,roughness:.65});
-const fridgeBody=new THREE.Mesh(new THREE.BoxGeometry(.92,2.05,.98),fridgeBodyMat);fridgeBody.position.set(8.72,1.03,-6.1);fridgeBody.castShadow=!isTouch;fridge.add(fridgeBody);
-const cavity=new THREE.Mesh(new THREE.BoxGeometry(.72,1.78,.76),fridgeInnerMat);cavity.position.set(8.72,1.05,-6.1);fridge.add(cavity);
+const fridgeBody=new THREE.Group();
+const fridgePanel=(w,h,d,x,y,z,mat=fridgeBodyMat)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=!isTouch;fridgeBody.add(m);};
+fridgePanel(.10,2.05,.98,8.30,1.03,-6.1);fridgePanel(.10,2.05,.98,9.14,1.03,-6.1);
+fridgePanel(.92,2.05,.10,8.72,1.03,-6.54);fridgePanel(.92,.10,.88,8.72,.06,-6.1);fridgePanel(.92,.10,.88,8.72,2.0,-6.1);
+fridge.add(fridgeBody);
+fridgePanel(.72,.045,.74,8.72,.34,-6.1,fridgeInnerMat);
 for(const y of [.55,1.05,1.55]){const shelf=new THREE.Mesh(new THREE.BoxGeometry(.68,.035,.72),new THREE.MeshStandardMaterial({color:0x899395,metalness:.6,roughness:.32}));shelf.position.set(8.72,y,-6.1);fridge.add(shelf);}
 const fridgePivot=new THREE.Group();fridgePivot.position.set(8.23,0,-6.56);fridge.add(fridgePivot);
 const fridgeDoor=new THREE.Mesh(new THREE.BoxGeometry(.10,1.98,.88),fridgeBodyMat);fridgeDoor.position.set(0,1.03,.44);fridgePivot.add(fridgeDoor);
@@ -1127,6 +1131,7 @@ const foodMat=new THREE.MeshStandardMaterial({color:0xc47a37,roughness:.8}),gree
 for(let i=0;i<3;i++){const fruit=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),i===1?greenFood:foodMat);fruit.position.set(8.55+i*.16,.72,-6.13);foodGroup.add(fruit);}
 const juice=new THREE.Mesh(new THREE.CylinderGeometry(.075,.08,.25,10),new THREE.MeshStandardMaterial({color:0xb6d7dc,transparent:true,opacity:.82,roughness:.2}));juice.position.set(8.83,1.3,-6.12);foodGroup.add(juice);
 foodGroup.visible=false;fridge.add(foodGroup);scene.add(fridge);
+walls.push({minX:8.22,maxX:9.22,minZ:-6.62,maxZ:-5.58,id:'refrigerator',lvl:0});
 const fridgeLight=new THREE.PointLight(0xb8e8ff,0,3,1.8);fridgeLight.position.set(8.15,1.4,-6.1);scene.add(fridgeLight);
 thing(7.35,-6.1,'افتح التلاجة',()=>{
  if(!fridgeOpen){fridgeOpen=true;fridgePivot.rotation.y=-1.45;foodGroup.visible=!fridgeFoodTaken;fridgeLight.intensity=5;creak();sub('التلاجة اتفتحت... خد اللي محتاجه.',2600);return;}
@@ -1382,7 +1387,7 @@ function frame(now) {
       if (acts.Walk) acts.Walk.timeScale = Math.max(.72, speed / 2.4);
       if (acts.Run) acts.Run.timeScale = Math.max(.82, speed / 5.0);
       if (acts.Crawl && acts.Crawl !== acts.LieIdle) acts.Crawl.timeScale = Math.max(.78, speed / .72);
-    } else if (!actionBusy) playAct(isProne && acts.LieIdle ? 'LieIdle' : 'Idle', .22);
+    } else if (!actionBusy) playAct(sitting && acts.Sit ? 'Sit' : (isProne && acts.LieIdle ? 'LieIdle' : 'Idle'), .22);
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z;
       // One continuous stair volume from the lower landing (SZB) to the upper landing (SZ0).
