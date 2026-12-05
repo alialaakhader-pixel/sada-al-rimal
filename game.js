@@ -432,6 +432,7 @@ wall(10, -4.6, 10, -2); wall(10, -8, 10, -6.2);
 const secret = wall(10, -6.2, 10, -4.6, 'secret');
 secret.mesh.material = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
 const stoneKey = { open: false };
+let secretDoorPivot=null, secretDoorClosed=false, secretDoorBusy=false;
 // floors / ceilings
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 16), new THREE.MeshStandardMaterial({ map: floorTex, bumpMap: floorTex, bumpScale: 1.5, roughness: .6 }));
 floor.rotation.x = -Math.PI / 2; floor.position.set(0, .01, 0); floor.receiveShadow = true; scene.add(floor);
@@ -500,8 +501,34 @@ function tableProp(x, z, w, h, d, mat) {
 }
 const wood = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 });
 const cloth = c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
+// Hand-crafted Egyptian household pottery: low-poly silhouettes with glazed
+// clay, chipped rims and painted bands. Instanced as a small table arrangement.
+function potteryVessel(x,z,scale,variant=0){
+  const clay=new THREE.MeshStandardMaterial({color:[0x9b5738,0xb97849,0x806044][variant%3],roughness:.82});
+  const glaze=new THREE.MeshStandardMaterial({color:[0x31565a,0x9b3f27,0xc29a54][variant%3],roughness:.42,metalness:.08});
+  const pts=variant===2
+    ? [[0,0],[.10,0],[.16,.06],[.20,.16],[.17,.25],[.12,.3],[.11,.34],[.14,.36],[.14,.39],[.08,.4],[.07,.36],[.08,.31],[.12,.25],[.13,.16],[.09,.07],[0,.06]]
+    : [[0,0],[.08,0],[.14,.04],[.18,.12],[.2,.22],[.17,.31],[.12,.37],[.1,.42],[.13,.44],[.13,.47],[.07,.48],[.07,.44],[.09,.4],[.12,.34],[.14,.24],[.12,.13],[.07,.06],[0,.05]];
+  const g=new THREE.Group(); const body=new THREE.Mesh(new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),14),clay); g.add(body);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.105,.018,6,16),glaze); rim.rotation.x=Math.PI/2; rim.position.y=variant===2?.39:.47; g.add(rim);
+  const band=new THREE.Mesh(new THREE.TorusGeometry(.165,.012,5,20),glaze); band.rotation.x=Math.PI/2; band.position.y=variant===2?.17:.22; g.add(band);
+  if(variant===1){for(const side of [-1,1]){const h=new THREE.Mesh(new THREE.TorusGeometry(.065,.014,6,12,Math.PI),clay);h.position.set(side*.17,.31,0);h.rotation.z=side*Math.PI/2;g.add(h);}}
+  g.position.set(x,1.0,z);g.scale.setScalar(scale);g.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});scene.add(g);return g;
+}
+potteryVessel(.45,5.78,.88,0); potteryVessel(1.25,5.72,.72,1); potteryVessel(1.95,5.82,.68,2);
+const tableBowl=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.12,0],[.2,.04],[.25,.1],[.23,.14],[.2,.15]].map(p=>new THREE.Vector2(p[0],p[1])),16),new THREE.MeshStandardMaterial({color:0x98704b,roughness:.86}));
+tableBowl.position.set(.55,1.0,6.22);tableBowl.castShadow=!isTouch;scene.add(tableBowl);
+// Wall skirting and carved lintel details make the room read as a lived-in home.
+{
+ const trimMat=new THREE.MeshStandardMaterial({color:0x6d5036,roughness:.92});
+ [[0,7.82,19.4,.12],[-9.82,0,.12,15.5],[9.82,0,.12,15.5]].forEach(([x,z,w,d])=>{
+   const trim=new THREE.Mesh(new THREE.BoxGeometry(w,.16,d),trimMat);trim.position.set(x,.16,z);scene.add(trim);
+ });
+ const beamMat=new THREE.MeshStandardMaterial({color:0x493522,roughness:.9});
+ [-5.8,-1.8,2.2,6.2].forEach(x=>{const beam=new THREE.Mesh(new THREE.BoxGeometry(.16,.18,15.6),beamMat);beam.position.set(x,2.88,0);beam.castShadow=!isTouch;scene.add(beam);});
+}
 // living room
-tableProp(3.0, 6.8, 2.4, .9, .9, wood); prop(5.4, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(-1.9, 3.0, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
+tableProp(1.15, 5.85, 2.45, .92, 1.0, wood); prop(5.4, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(-1.9, 3.0, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
 // karim room
 prop(-8.8, 6.6, 1.6, .6, 2.4, cloth(0x3e5a4a)); prop(-5.2, 7.2, 1.8, 1.0, .7, wood); prop(-8.8, 2.2, 2.2, .9, .8, wood);
 // father room
@@ -920,8 +947,22 @@ function closePanel() { uiOpen = false; $('panel').style.display = 'none'; }
 const things = [];
 function thing(x, z, label, fn, mesh, cond = () => true, lvl = 0) { things.push({ x, z, label, fn, mesh, cond, lvl }); }
 // photo
-const photoM = new THREE.Mesh(new THREE.BoxGeometry(.4, .04, .3), new THREE.MeshStandardMaterial({ color: 0xe8d8b8, emissive: 0x3a2a10 })); photoM.position.set(3.0, .92, 6.8); photoM.rotation.y = .4; scene.add(photoM);
-thing(3.0, 6.8, 'التقط صورة العيلة', () => {
+const photoM = new THREE.Group();
+{
+  const frameMat=new THREE.MeshStandardMaterial({color:0x6a3f20,roughness:.78});
+  const goldMat=new THREE.MeshStandardMaterial({color:0xb58a48,metalness:.62,roughness:.32});
+  const imageMat=new THREE.MeshStandardMaterial({color:0x9c8061,roughness:1,emissive:0x17100a});
+  const back=new THREE.Mesh(new THREE.BoxGeometry(.48,.58,.07),frameMat); back.position.y=1.27; photoM.add(back);
+  const image=new THREE.Mesh(new THREE.PlaneGeometry(.37,.46),imageMat); image.position.set(0,1.27,.041); photoM.add(image);
+  for(const [x,y,w,h] of [[0,1.56,.52,.045],[0,.98,.52,.045],[-.24,1.27,.045,.62],[.24,1.27,.045,.62]]){
+    const trim=new THREE.Mesh(new THREE.BoxGeometry(w,h,.035),goldMat); trim.position.set(x,y,.055); photoM.add(trim);
+  }
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.34,.06,.22),frameMat); foot.position.set(0,.96,0); photoM.add(foot);
+  const support=new THREE.Mesh(new THREE.BoxGeometry(.06,.3,.05),frameMat); support.position.set(0,1.08,-.04); support.rotation.x=-.22; photoM.add(support);
+  photoM.position.set(1.15,0,5.85); photoM.rotation.y=.12; photoM.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});
+  scene.add(photoM);
+}
+thing(1.15, 5.85, 'التقط صورة العيلة', () => {
   S.photo = true; photoM.visible = false; objective();
   panel('<h3>صورة العيلة</h3>أبوك وأمك وكريم الصغير قدام البيت. وراها مكتوب بخط أبوك:<br><b>«المفتاح مستني في مكان نمت فيه كتير. والباب بيسمع الأرقام اللي بتفتكرها: <span style="color:#ffd98a;font-size:26px">٧ - ٢ - ٤</span>»</b>', [['تمام', closePanel]]); sfxPickup();
 }, photoM, () => !S.photo);
@@ -964,11 +1005,29 @@ function keypad() {
   };
   draw();
 }
+function animateSecretDoor(target,done){
+  if(!secretDoorPivot||secretDoorBusy)return; secretDoorBusy=true;
+  const from=secretDoorPivot.rotation.y, to=target, start=performance.now(), duration=1500;
+  const tick=now=>{const t=Math.min(1,(now-start)/duration),e=t*t*(3-2*t);secretDoorPivot.rotation.y=from+(to-from)*e;
+    if(t<1)requestAnimationFrame(tick);else{secretDoorBusy=false;if(done)done();}};
+  requestAnimationFrame(tick);
+}
 function openSecret() {
-  sfxDoorOpen(); sfxStoneDoor(); sub('الباب السري اتفتح...', 4000); secret.open = true;
-  const m = secret.mesh; const piv = new THREE.Group(); piv.position.set(10, 0, -6.2); scene.add(piv); m.removeFromParent(); piv.add(m); m.position.set(0, WALL_H / 2, .8);
-  let t = 0; const iv = setInterval(() => { t += .03; const e = Math.min(1, t / 1.6); piv.rotation.y = (1 - Math.pow(1 - e, 3)) * Math.PI * .5; if (e >= 1) clearInterval(iv); }, 30);
-  storeLight.intensity = 10; objective(); thing(13.5, -5, 'خد الورقة الممزقة', () => { S.note = true; mapM.visible = false; objective(); sfxPickup(); panel('<h3>ورقة ممزقة</h3>بخط أبوك، نص الصفحة مقطوع:<br><b>«...الخريطة مش في المكان اللي بيدوروا عليه. عمرها ما كانت تحت. افتكر مكتبتي اللي فوق... كتاب واحد دايمًا مش في مكانه...»</b>', [['تمام', closePanel]]); }, mapM, () => S.codeOk && !S.note);
+  sfxDoorOpen(); sfxStoneDoor(); sub('الباب السري اتفتح... ادخل المخزن، والباب هيقفل وراك.', 4500); secret.open = true;
+  const m = secret.mesh; secretDoorPivot = new THREE.Group(); secretDoorPivot.position.set(10, 0, -6.2); scene.add(secretDoorPivot); m.removeFromParent(); secretDoorPivot.add(m); m.position.set(0, WALL_H / 2, .8);
+  animateSecretDoor(Math.PI*.5);
+  storeLight.intensity = 10; objective();
+  // The heavy hidden door seals itself after Kareem has crossed the threshold.
+  const closeCheck=setInterval(()=>{
+    if(secretDoorClosed||!secretDoorPivot||S.ch!==1)return;
+    if(player.position.x>11.15 && player.position.z>-6.9 && player.position.z<-3.9){
+      secretDoorClosed=true; sfxStoneDoor(); thump(48,.7,.7);
+      sub('الباب الحجري اتقفل وراك... مفيش رجوع من هنا.',4500);
+      animateSecretDoor(0,()=>{secret.open=false;});
+      clearInterval(closeCheck);
+    }
+  },120);
+  thing(13.5, -5, 'خد الورقة الممزقة', () => { S.note = true; mapM.visible = false; objective(); sfxPickup(); panel('<h3>ورقة ممزقة</h3>بخط أبوك، نص الصفحة مقطوع:<br><b>«...الخريطة مش في المكان اللي بيدوروا عليه. عمرها ما كانت تحت. افتكر مكتبتي اللي فوق... كتاب واحد دايمًا مش في مكانه...»</b>', [['تمام', closePanel]]); }, mapM, () => S.codeOk && !S.note);
 }
 const mapM = new THREE.Mesh(new THREE.PlaneGeometry(.7, .5), new THREE.MeshStandardMaterial({ color: 0xd8c08a, emissive: 0x4a3510, side: THREE.DoubleSide })); mapM.rotation.x = -Math.PI / 2; mapM.position.set(13.5, 1.0, -5); scene.add(mapM);
 const mapMarker = prop(13.5, -5, 1.2, .8, 1.2, wood, false);
