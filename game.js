@@ -1027,7 +1027,7 @@ function openSecret() {
     const strap=new THREE.Mesh(new THREE.BoxGeometry(.12,.045,1.5),iron);strap.position.set(.23,y+.1,.8);secretDoorPivot.add(strap);
   }
   const central=new THREE.Mesh(new THREE.BoxGeometry(.07,1.05,.62),panelMat);central.position.set(.19,1.48,.8);secretDoorPivot.add(central);
-  const seal=new THREE.Mesh(new THREE.MeshStandardMaterial({color:0x9b3022,roughness:.72}),new THREE.TorusGeometry(.19,.035,8,20));
+  const seal=new THREE.Mesh(new THREE.TorusGeometry(.19,.035,8,20),new THREE.MeshStandardMaterial({color:0x9b3022,roughness:.72}));
   seal.position.set(.27,1.55,.8);seal.rotation.y=Math.PI/2;secretDoorPivot.add(seal);
   const handle=new THREE.Mesh(new THREE.TorusGeometry(.11,.025,8,16),bronze);handle.position.set(.3,1.05,1.18);handle.rotation.y=Math.PI/2;secretDoorPivot.add(handle);
   for(const z of [.12,1.48])for(const y of [.25,2.72]){
