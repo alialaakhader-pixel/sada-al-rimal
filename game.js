@@ -176,6 +176,14 @@ const HERO_RETARGET = !/[?&]nort=1/.test(location.search);
 // KayKit clip bones -> logical joint, and logical joint -> whatever the target
 // rig calls it. Works for the Mixamo boy (mixamorig:LeftArm_09) and for the
 // Tevy human (upperarm_L) without a per-rig table.
+// Quaternius Universal Animation Library (CC0) joint names, same logical joints.
+const UAL_SRC = {
+  'DEF-hips': 'hips', 'DEF-spine.001': 'spine', 'DEF-spine.003': 'chest', 'DEF-head': 'head',
+  'DEF-upper_arm.L': 'upperarm_l', 'DEF-forearm.L': 'forearm_l', 'DEF-hand.L': 'hand_l',
+  'DEF-upper_arm.R': 'upperarm_r', 'DEF-forearm.R': 'forearm_r', 'DEF-hand.R': 'hand_r',
+  'DEF-thigh.L': 'thigh_l', 'DEF-shin.L': 'calf_l', 'DEF-foot.L': 'foot_l', 'DEF-toe.L': 'toe_l',
+  'DEF-thigh.R': 'thigh_r', 'DEF-shin.R': 'calf_r', 'DEF-foot.R': 'foot_r', 'DEF-toe.R': 'toe_r'
+};
 const KAYKIT_SRC = {
   hips: 'hips', spine: 'spine', chest: 'chest', head: 'head',
   'upperarm.l': 'upperarm_l', 'lowerarm.l': 'forearm_l', 'hand.l': 'hand_l',
@@ -240,11 +248,11 @@ function retargetHumanoid(clip, srcRoot, dstRoot) {
 // on any rig.
 function worldQuat(o) { const q = new THREE.Quaternion(); o.getWorldQuaternion(q); return q; }
 function boneDepth(o) { let d = 0, p = o.parent; while (p) { d++; p = p.parent; } return d; }
-function bakeRetarget(clip, srcRoot, dstRoot, fps) {
-  fps = fps || 24;
+function bakeRetarget(clip, srcRoot, dstRoot, fps, srcMap) {
+  fps = fps || 24; srcMap = srcMap || KAYKIT_SRC;
   const srcIdx = boneIndex(srcRoot), dstLog = logicalBones(dstRoot), pairs = [];
-  for (const sname in KAYKIT_SRC) {
-    const sb = srcIdx[normBone(sname)], db = dstLog[KAYKIT_SRC[sname]];
+  for (const sname in srcMap) {
+    const sb = srcIdx[normBone(sname)], db = dstLog[srcMap[sname]];
     if (sb && db) pairs.push({ sb, db });
   }
   if (pairs.length < 8) return null;
@@ -772,9 +780,15 @@ function buildHeroClips() {
     if (acts[k]) { acts[k].setLoop(THREE.LoopOnce, 1); acts[k].clampWhenFinished = true; }
   }
   // Keep LieIdle as a stationary prone pose; do not alias it as a crawl clip.
+  if (ualLib && ualLib.animations[0] && !acts.Swim) {
+    const rt = bakeRetarget(ualLib.animations[0], ualLib.scene, heroVisualRoot, 24, UAL_SRC);
+    if (rt) { acts.Swim = mixer.clipAction(rt); acts.Crawl = acts.Swim; built++; }
+  }
   if (built) { window.__heroClips = Object.keys(acts); console.info('hero clips retargeted:', built, Object.keys(acts).join(',')); }
   return built;
 }
+let ualLib = null;
+loader.load('assets/char/ual_swim.glb', g => { g.scene.traverse(o => { if (/^DEF-/.test(o.name)) o.isBone = true; }); ualLib = g; buildHeroClips(); }, undefined, e => console.warn('crawl clip failed', e));
 loader.load('assets/char/Rogue_Hooded.glb', g => { kkLib = g; buildHeroClips(); }, undefined, e => console.warn('clip library failed', e));
 
 // Hero selection priority: the user-selected Adventurer Boy is Kareem's primary model.
@@ -1286,7 +1300,7 @@ function flexAxes(bones) {
   }
   return out;
 }
-let legPh = 0, airTuck = 0;
+let legPh = 0, airTuck = 0; const _wv = new THREE.Vector3();
 // Knee and ankle flex on top of the clip: the walk keeps the knees moving and
 // the ankles roll with each stride, and the airborne phase tucks the legs
 // instead of leaving them straight.
@@ -1338,7 +1352,28 @@ function crawlOverlay(dt) {
   // The authored LieDown/LieIdle clips already place the body on the floor.
   // Never rotate the whole character root: that pivots around the feet and
   // makes the torso float or spear into the ground.
+  if (isProne && acts.Swim && heroBones && heroBones.hips) {
+    // Prone is driven by the CC0 swim-stroke clip (body already horizontal,
+    // arms and legs alternating). The whole rig is then settled onto the sand:
+    // hips centred over the player, lowest joint just above the ground.
+    const ks = 1;
+    heroVisualRoot.rotation.x = window.__swimPitch != null ? window.__swimPitch : .5;
+    heroVisualRoot.updateMatrixWorld(true);
+    let minY = Infinity;
+    for (const bn in heroBones) { const b = heroBones[bn]; if (!b) continue; b.getWorldPosition(_wv); if (_wv.y < minY) minY = _wv.y; }
+    heroBones.hips.getWorldPosition(_wv);
+    const hl = player.worldToLocal(_wv.clone());
+    if (isFinite(minY)) {
+      heroVisualRoot.position.y += ((player.position.y + .07) - minY) * ks;
+      heroVisualRoot.position.x -= hl.x * ks;
+      heroVisualRoot.position.z -= hl.z * ks;
+    }
+    const mv = (window.__kareemWalkSpeed || 0) > .05;
+    if (!mv) acts.Swim.timeScale = .12;
+    return;
+  }
   const k = Math.min(1, dt * 10);
+  heroVisualRoot.position.x += (0 - heroVisualRoot.position.x) * k;
   heroVisualRoot.rotation.x += (0 - heroVisualRoot.rotation.x) * k;
   heroVisualRoot.position.y += (0 - heroVisualRoot.position.y) * k;
   heroVisualRoot.position.z += (0 - heroVisualRoot.position.z) * k;
@@ -1387,7 +1422,7 @@ function frame(now) {
       if (acts.Walk) acts.Walk.timeScale = Math.max(.72, speed / 2.4);
       if (acts.Run) acts.Run.timeScale = Math.max(.82, speed / 5.0);
       if (acts.Crawl && acts.Crawl !== acts.LieIdle) acts.Crawl.timeScale = Math.max(.78, speed / .72);
-    } else if (!actionBusy) playAct(sitting && acts.Sit ? 'Sit' : (isProne && acts.LieIdle ? 'LieIdle' : 'Idle'), .22);
+    } else if (!actionBusy) playAct(sitting && acts.Sit ? 'Sit' : (isProne ? (acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle')) : 'Idle'), .22);
     player.position.y -= lastJy;
     { const px = player.position.x, pz = player.position.z;
       // One continuous stair volume from the lower landing (SZB) to the upper landing (SZ0).
@@ -2053,7 +2088,9 @@ function toggleProne(){
   if(!started||uiOpen||jy>0)return;
   isProne=!isProne;$('prone').textContent=isProne?'قيام':'انبطاح';
   actionBusy=true;
-  if(isProne){ if(acts.LieDown) playAct('LieDown',.12); setTimeout(()=>{actionBusy=false; if(isProne) playAct(acts.LieIdle?'LieIdle':'Idle',.25);},760); }
+  if(isProne && acts.Swim){ playAct('Swim',.3); setTimeout(()=>{actionBusy=false;},500); }
+  else if(isProne){ if(acts.LieDown) playAct('LieDown',.12); setTimeout(()=>{actionBusy=false; if(isProne) playAct(acts.LieIdle?'LieIdle':'Idle',.25);},760); }
+  else if(acts.Swim){ playAct('Idle',.3); setTimeout(()=>{actionBusy=false;},400); }
   else { if(acts.LieStand) playAct('LieStand',.12); setTimeout(()=>{actionBusy=false; playAct('Idle',.25);},760); }
   sub(isProne?'كريم انبطح ويمكنه الزحف ببطء.':'كريم رجع للوقوف.',1800);
 }
@@ -2285,4 +2322,4 @@ function enemyTick(dt) {
 }
 function resetEnemies() { for (const e of enemies) if (!e.dead) { e.x = e.hx; e.z = e.hz; e.hp = e.max; e.bar.visible = false; } }
 
-window.__game = { toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
