@@ -1015,6 +1015,29 @@ function animateSecretDoor(target,done){
 function openSecret() {
   sfxDoorOpen(); sfxStoneDoor(); sub('الباب السري اتفتح... ادخل المخزن، والباب هيقفل وراك.', 4500); secret.open = true;
   const m = secret.mesh; secretDoorPivot = new THREE.Group(); secretDoorPivot.position.set(10, 0, -6.2); scene.add(secretDoorPivot); m.removeFromParent(); secretDoorPivot.add(m); m.position.set(0, WALL_H / 2, .8);
+  // Give the hidden door a readable, heavy stone-and-wood construction instead of a flat wall slab.
+  const iron=new THREE.MeshStandardMaterial({color:0x292b2a,metalness:.78,roughness:.38});
+  const bronze=new THREE.MeshStandardMaterial({color:0x9a713b,metalness:.72,roughness:.3});
+  const panelMat=new THREE.MeshStandardMaterial({color:0x4b3020,roughness:.9,map:woodTex});
+  for(const z of [.22,1.38]){
+    const stile=new THREE.Mesh(new THREE.BoxGeometry(.09,2.48,.12),panelMat);stile.position.set(.17,1.5,z);secretDoorPivot.add(stile);
+  }
+  for(const y of [.32,1.48,2.62]){
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(.1,.12,1.42),panelMat);rail.position.set(.17,y,.8);secretDoorPivot.add(rail);
+    const strap=new THREE.Mesh(new THREE.BoxGeometry(.12,.045,1.5),iron);strap.position.set(.23,y+.1,.8);secretDoorPivot.add(strap);
+  }
+  const central=new THREE.Mesh(new THREE.BoxGeometry(.07,1.05,.62),panelMat);central.position.set(.19,1.48,.8);secretDoorPivot.add(central);
+  const seal=new THREE.Mesh(new THREE.MeshStandardMaterial({color:0x9b3022,roughness:.72}),new THREE.TorusGeometry(.19,.035,8,20));
+  seal.position.set(.27,1.55,.8);seal.rotation.y=Math.PI/2;secretDoorPivot.add(seal);
+  const handle=new THREE.Mesh(new THREE.TorusGeometry(.11,.025,8,16),bronze);handle.position.set(.3,1.05,1.18);handle.rotation.y=Math.PI/2;secretDoorPivot.add(handle);
+  for(const z of [.12,1.48])for(const y of [.25,2.72]){
+    const rivet=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),bronze);rivet.position.set(.25,y,z);secretDoorPivot.add(rivet);
+  }
+  const archStone=new THREE.MeshStandardMaterial({color:0x756047,roughness:1,bumpMap:wallTex,bumpScale:.5});
+  for(const z of [-.12,1.72]){
+    const jamb=new THREE.Mesh(new THREE.BoxGeometry(.42,3.05,.28),archStone);jamb.position.set(0,1.5,z);scene.add(jamb);
+  }
+  const lintel=new THREE.Mesh(new THREE.BoxGeometry(.48,.32,2.12),archStone);lintel.position.set(0,3.02,.8);scene.add(lintel);
   animateSecretDoor(Math.PI*.5);
   storeLight.intensity = 10; objective();
   // The heavy hidden door seals itself after Kareem has crossed the threshold.
