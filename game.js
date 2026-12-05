@@ -768,8 +768,8 @@ function buildHeroClips() {
 }
 loader.load('assets/char/Rogue_Hooded.glb', g => { kkLib = g; buildHeroClips(); }, undefined, e => console.warn('clip library failed', e));
 
-// Hero selection priority: the textured CC0 human is Kareem's primary model.
-// KayKit remains only an offline emergency fallback; the stylized Adventurer is secondary.
+// Hero selection priority: the user-selected Adventurer Boy is Kareem's primary model.
+// The CC0 Casual Walker is retained only as a secondary fallback; KayKit is emergency-only.
 let fallbackHeroRequested = false;
 function loadFallbackHero() {
   if (fallbackHeroRequested) return;
@@ -784,38 +784,37 @@ const kareemUrls = isTouch
   ? ['assets/char/casual_walker_lod1.glb', 'https://tevy.dev/models/casual-walker/v1/lod1.glb']
   : ['assets/char/casual_walker_lod0.glb', 'https://tevy.dev/models/casual-walker/v1/lod0.glb'];
 function loadKareem(i) {
-  const url = kareemUrls[i]; if (!url) return;
+  const url = kareemUrls[i]; if (!url) { loadFallbackHero(); return; }
   loader.load(url, gltf => {
     if (heroPriority >= 3) return;
     try {
-      heroPriority = 3;
-      configureHero(gltf, 'Tevy Casual Walker CC0 1.0 — primary Kareem');
+      heroPriority = 2;
+      configureHero(gltf, 'Tevy Casual Walker CC0 1.0 — secondary fallback');
     } catch (e) {
-      heroPriority = Math.min(heroPriority, 2);
-      console.warn('CC0 Kareem model setup failed:', e);
+      heroPriority = Math.min(heroPriority, 1);
+      console.warn('CC0 fallback Kareem model setup failed:', e);
+      loadFallbackHero();
     }
   }, undefined, e => {
     console.warn('CC0 Kareem source failed, trying next:', url);
     loadKareem(i + 1);
   });
 }
-// Start the primary CC0 human immediately; the other models may only fill a gap.
-loadKareem(0);
+// Load the selected Adventurer Boy first. It always wins if it loads successfully.
 loader.load('assets/char/Adventurer.glb', gltf => {
-  if (heroPriority >= 2) return;
+  if (heroPriority >= 3) return;
   try {
-    heroPriority = 2;
-    configureHero(gltf, 'Adventurer secondary fallback (CC-BY-4.0)');
+    heroPriority = 3;
+    configureHero(gltf, 'Adventurer Boy — primary Kareem');
   } catch (e) {
-    heroPriority = Math.min(heroPriority, 1);
-    console.warn('Secondary hero setup failed', e);
-    loadFallbackHero();
+    heroPriority = Math.min(heroPriority, 2);
+    console.warn('Adventurer Boy setup failed:', e);
+    loadKareem(0);
   }
 }, undefined, e => {
-  console.warn('Secondary hero failed to load', e);
-  loadFallbackHero();
+  console.warn('Adventurer Boy failed to load; trying human fallback', e);
+  loadKareem(0);
 });
-
 
 // Critical scene attachment: the player group must be in the active Three.js scene.
 // Keep the starting position aligned with the initial third-person camera.
