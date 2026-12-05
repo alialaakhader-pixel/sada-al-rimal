@@ -1078,6 +1078,8 @@ const wallMeshes = walls.filter(w => w.mesh && !w.mesh.userData.noCam).map(w => 
 let near = null, sitting = false;
 function interact() { if (!started || uiOpen) return; initAudio(); if (near) { sfxInteract(); const a = acts.Interact || acts.PickUp; if (a) { actionBusy = true; a.reset().setLoop(THREE.LoopOnce).fadeIn(.1).play(); if (curAct && curAct !== a) curAct.fadeOut(.1); curAct = a; setTimeout(() => { actionBusy = false; }, 900); } near.fn(); } }
 const bedMarker=new THREE.Group();bedMarker.position.set(-8.45,0,6.35);scene.add(bedMarker);
+// Real CC0 furniture model: double bed from Mint's open GLB collection.
+placeModel('https://cdn.mint.gg/owned-artifacts/730c40081716b12f9a7766a5b7a90cb800f14b50db41fa583c8942bf9f780e98', { size: 2.55, x: -8.45, y: 0, z: 6.35, ry: Math.PI / 2, name: 'real-bed' });
 thing(-8.45,6.35,'نام على السرير واستعد',()=>{if(S.energy>=96&&S.hp>=96){sub('كريم مش محتاج ينام دلوقتي.',2200);return;}panel('<h3>الراحة</h3>هتنام على السرير وتستعيد طاقتك وصحتك؟',[['نام',()=>{S.energy=100;S.hp=Math.min(100,S.hp+45);S.hunger=Math.max(0,S.hunger-14);hudRPG();closePanel();sub('كريم صحي بعد ليلة نوم. طاقته رجعت.',3500);sfxWin();}],['إلغاء',closePanel]]);},bedMarker,()=>S.ch!==3,0);
 
 // Hand-built dining chairs: solid timber legs, upholstered seat and shaped back.
@@ -1091,6 +1093,17 @@ function makeChair(x,z,ry=0){
  for(const sx of [-1,1])add(new THREE.BoxGeometry(.07,.65,.08),woodC,sx*.29,.88,-.31);
  add(new THREE.BoxGeometry(.62,.08,.08),woodC,0,1.23,-.31);
  g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+ // Replace the temporary hand-built chair with a real CC0 GLB when it arrives.
+ // The procedural chair remains as a fallback if the remote asset cannot load.
+ getGLTF('https://cdn.mint.gg/owned-artifacts/b431d776e3021732012c574d50da1494cb7a722ab94d587be68d423ced6ffbec').then(gltf=>{
+   const visual=gltf.scene.clone(true); visual.updateMatrixWorld(true);
+   let bounds=new THREE.Box3().setFromObject(visual), dims=bounds.getSize(new THREE.Vector3());
+   const factor=1.18/Math.max(dims.y,.01); visual.scale.setScalar(factor);
+   bounds.setFromObject(visual); const center=bounds.getCenter(new THREE.Vector3());
+   visual.position.set(-center.x,-bounds.min.y,-center.z);
+   visual.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});
+   g.children.forEach(o=>{if(o!==visual)o.visible=false;}); g.add(visual);
+ }).catch(err=>console.warn('CC0 chair model unavailable; keeping fallback',err));
  walls.push({minX:x-.39,maxX:x+.39,minZ:z-.39,maxZ:z+.39,id:'chair',lvl:0});
  const item={x,z,ry,g};chairs.push(item);
  thing(x,z,'اقعد على الكرسي',()=>sitOnChair(item),g,()=>S.ch===1,0);
