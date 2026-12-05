@@ -1116,7 +1116,7 @@ let heroFlex = {};
 function flexAxes(bones) {
   const out = {};
   const wp = o => { const p = new THREE.Vector3(); o.getWorldPosition(p); return p; };
-  const pairs = [['thigh_l', 'calf_l', 'foot_l'], ['thigh_r', 'calf_r', 'foot_r']];
+  const pairs = [['thigh_l', 'calf_l', 'foot_l'], ['thigh_r', 'calf_r', 'foot_r'], ['upperarm_l', 'forearm_l', 'hand_l'], ['upperarm_r', 'forearm_r', 'hand_r']];
   for (const [t, c, f] of pairs) {
     if (!bones[t] || !bones[c]) continue;
     const hip = wp(bones[t]), knee = wp(bones[c]);
@@ -1159,15 +1159,34 @@ function legOverlay(dt) {
     turn('foot_l', -.2 * s); turn('foot_r', .2 * s);
   }
 }
+// Drive the arms from their own rest pose instead of trusting mismatched
+// retargeted arm tracks. This prevents the boy's hands being pulled behind him.
+let attackAnimT = 0;
+function armOverlay(dt) {
+  if (!heroBones || !heroFlex || isProne) return;
+  const moving = (window.__kareemWalkSpeed || 0) > .05;
+  const phase = legPh;
+  const swing = moving ? Math.sin(phase) * ((window.__kareemWalkSpeed || 0) > 3.4 ? .34 : .23) : 0;
+  const attack = attackAnimT > 0 ? Math.sin((1 - attackAnimT / .48) * Math.PI) : 0;
+  const put = (key, angle) => {
+    const b = heroBones[key], axis = heroFlex[key];
+    if (!b || !axis || !b.userData.__rest) return;
+    b.quaternion.copy(b.userData.__rest).multiply(_rq.setFromAxisAngle(axis, angle));
+  };
+  put('upperarm_l', swing);
+  put('upperarm_r', -swing - attack * 1.05);
+  put('forearm_l', moving ? .10 : .04);
+  put('forearm_r', .16 + attack * .48);
+}
 let crawlPh = 0;
 function crawlOverlay(dt) {
   if (!heroVisualRoot) return;
   // Prone is posed on the rig itself: the whole body tips forward around the
   // hips and settles near the floor, then the limbs are driven on top.
   const k = Math.min(1, dt * 9);
-  heroVisualRoot.rotation.x += ((isProne ? -1.42 : 0) - heroVisualRoot.rotation.x) * k;
-  heroVisualRoot.position.y += ((isProne ? .02 : 0) - heroVisualRoot.position.y) * k;
-  heroVisualRoot.position.z += ((isProne ? .82 : 0) - heroVisualRoot.position.z) * k;
+  heroVisualRoot.rotation.x += ((isProne ? 1.28 : 0) - heroVisualRoot.rotation.x) * k;
+  heroVisualRoot.position.y += ((isProne ? .055 : 0) - heroVisualRoot.position.y) * k;
+  heroVisualRoot.position.z += ((isProne ? .38 : 0) - heroVisualRoot.position.z) * k;
   if (!isProne || !heroBones) return;
   const moving = (window.__kareemWalkSpeed || 0) > .05;
   crawlPh += dt * (moving ? 5.2 : 1.1);
@@ -1187,7 +1206,7 @@ const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vec
 function frame(now) {
   requestAnimationFrame(frame);
   now = now || performance.now(); if (capMs && now - lastRender < capMs - 2) return; lastRender = now; qTick(now);
-  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; if (landT > 0) landT -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(clock.elapsedTime*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;const nextX=Math.sin((phase-((i+2)/15)*.34)*Math.PI*2)*Math.max(0,1-(i+2)/15)*.48;const dir=new THREE.Vector3(nextX-wave,-.075,.01).normalize();link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);});} hudRPG(); const t = clock.elapsedTime;
+  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; if (attackAnimT > 0) attackAnimT = Math.max(0, attackAnimT - rdt); if (landT > 0) landT -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(clock.elapsedTime*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;const nextX=Math.sin((phase-((i+2)/15)*.34)*Math.PI*2)*Math.max(0,1-(i+2)/15)*.48;const dir=new THREE.Vector3(nextX-wave,-.075,.01).normalize();link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);});} hudRPG(); const t = clock.elapsedTime;
   if (started && !uiOpen) {
     S.hunger=Math.max(0,S.hunger-rdt*.035); if(S.hunger<=0) S.hp=Math.max(1,S.hp-rdt*.7); if(!runHeld && S.energy<100) S.energy=Math.min(100,S.energy+rdt*.9);
     let fx = 0, fz = 0;
@@ -1243,6 +1262,7 @@ function frame(now) {
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
   if (mixer) mixer.update(dt);
   for (const mx of extraMixers) mx.update(dt);
+  armOverlay(dt);
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
@@ -1680,7 +1700,7 @@ function equip(k) {
   if(handBone)handBone.add(g);else player.add(g);hudRPG();
 }
 function attack() {
-  if (!started || uiOpen || atkCD > 0) return; initAudio(); atkCD = .5;
+  if (!started || uiOpen || atkCD > 0) return; initAudio(); atkCD = .5; attackAnimT = .48;
   const a = acts.Attack || acts.MeleeAttack || acts.Slash;
   if (a) { actionBusy = true; a.reset().setLoop(THREE.LoopOnce, 1).fadeIn(.07).play(); a.clampWhenFinished = true; a.timeScale = 1.12; if (curAct && curAct !== a) curAct.fadeOut(.09); curAct = a; setTimeout(() => { actionBusy = false; if (curAct === a) playAct('Idle', .12); }, 720); }
   noiseBurst(.12, 2200, 1, .12); tone(420, .1, .06, 'sawtooth', 0, 200);
