@@ -685,6 +685,45 @@ function playAct(name, fade = .25) {
   const a = acts[name]; if (!a || a === curAct) return;
   a.reset().fadeIn(fade).play(); if (curAct) curAct.fadeOut(fade); curAct = a;
 }
+// Small, rig-attached field-gear details: leather harness, belt buckle, pouch and wrist wraps.
+function addHeroBodyDetails(){
+  if(!heroBones)return;
+  const leather=new THREE.MeshStandardMaterial({color:0x49301f,roughness:.94});
+  const wornLeather=new THREE.MeshStandardMaterial({color:0x765039,roughness:.9});
+  const brass=new THREE.MeshStandardMaterial({color:0xa77b38,metalness:.62,roughness:.34});
+  const chest=heroBones.chest||heroBones.spine;
+  if(chest&&!chest.userData.__kareemHarness){
+    const rig=new THREE.Group();
+    for(const side of [-1,1]){
+      const strap=new THREE.Mesh(new THREE.BoxGeometry(.055,.48,.035),wornLeather);
+      strap.position.set(side*.105,.035,.075); strap.rotation.z=side*.24; rig.add(strap);
+    }
+    const cross=new THREE.Mesh(new THREE.BoxGeometry(.055,.31,.04),leather);
+    cross.position.set(0,-.015,.105); cross.rotation.z=-.38; rig.add(cross);
+    const clasp=new THREE.Mesh(new THREE.BoxGeometry(.09,.075,.025),brass);
+    clasp.position.set(0,-.19,.11); rig.add(clasp);
+    rig.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});
+    chest.add(rig); chest.userData.__kareemHarness=rig;
+  }
+  const hips=heroBones.hips;
+  if(hips&&!hips.userData.__kareemBelt){
+    const rig=new THREE.Group();
+    const belt=new THREE.Mesh(new THREE.TorusGeometry(.19,.025,7,24),leather);
+    belt.rotation.x=Math.PI/2; belt.scale.set(1,.72,1); rig.add(belt);
+    const buckle=new THREE.Mesh(new THREE.BoxGeometry(.095,.075,.035),brass);
+    buckle.position.set(0,-.015,.19); rig.add(buckle);
+    const pouch=new THREE.Mesh(new THREE.BoxGeometry(.12,.14,.085),wornLeather);
+    pouch.position.set(.19,-.02,.08); pouch.rotation.z=-.12; rig.add(pouch);
+    rig.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});
+    hips.add(rig); hips.userData.__kareemBelt=rig;
+  }
+  for(const key of ['forearm_l','forearm_r']){
+    const bone=heroBones[key]; if(!bone||bone.userData.__kareemWrap)continue;
+    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.065,.07,.13,10),leather);
+    cuff.position.y=.025; cuff.castShadow=!isTouch; cuff.receiveShadow=!isTouch;
+    bone.add(cuff); bone.userData.__kareemWrap=cuff;
+  }
+}
 function configureHero(gltf, sourceName) {
   const m = gltf.scene;
   m.updateMatrixWorld(true);
@@ -728,6 +767,7 @@ function configureHero(gltf, sourceName) {
   heroBones = logicalBones(m);
   window.__heroBones = heroBones;
   heroFlex = flexAxes(heroBones);
+  addHeroBodyDetails();
   visualRoot.visible = true;
   visualRoot.add(m);
   // Keep the reference character's original clothing silhouette; no floating
@@ -1438,8 +1478,8 @@ function frame(now) {
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
   if (mixer) mixer.update(dt);
   for (const mx of extraMixers) mx.update(dt);
-  crouchOverlay(dt);
   armOverlay(dt);
+  crouchOverlay(dt);
   if(heroVisualRoot){
     const lyingTarget=isLying?Math.PI/2:0;
     heroVisualRoot.rotation.x+=(lyingTarget-heroVisualRoot.rotation.x)*Math.min(1,dt*7);
@@ -2117,7 +2157,7 @@ function die() {
   const f = $('fade'); f.style.opacity = 1; uiOpen = true;
   setTimeout(() => {
     const x = player.position.x; const sp = S.ch === 4 ? [106, 0] : (x >= 184 ? [186, 0] : x >= 172 ? [173.5, 0] : x >= 160 ? [161.5, 0] : [148.5, 0]);
-    S.hp = 100; hurtT = 2; resetEnemies(); jy = jv = lastJy = 0; level = 0; player.position.set(sp[0], 0, sp[1]); snapCam = true;
+    S.hp = 100; hurtT = 2; resetEnemies(); jy = jv = lastJy = 0; level = 0; isProne=false; isLying=false; postureMode=0; $('prone').textContent='قرفصاء'; player.position.set(sp[0], 0, sp[1]); snapCam = true;
     uiOpen = false; f.style.opacity = 0; sub('وقعت... رجعت لآخر نقطة أمان.', 3500);
   }, 1300);
 }
