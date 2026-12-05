@@ -1490,7 +1490,8 @@ function frame(now) {
   shadowTick(dt); pyramidTick(dt); catTick(dt); npcTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
-  const head = new THREE.Vector3(player.position.x, player.position.y + (isLying?.34:(isProne?1.02:1.25)), player.position.z+(isLying?.72:0));
+  const lieForward=isLying?.72:0;
+  const head = new THREE.Vector3(player.position.x+Math.sin(player.rotation.y)*lieForward, player.position.y+(isLying?.34:(isProne?1.02:1.25)), player.position.z+Math.cos(player.rotation.y)*lieForward);
   // True third-person follow camera: keep the whole 1.8m avatar visible.
   let dist = isTouch ? 5.0 : 5.6;
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) * .38 + .045, Math.cos(yaw) * Math.cos(pitch)).normalize();
