@@ -1068,8 +1068,9 @@ const lib = window.__lib;
 thing(-3.75, -6.9, 'اسحب الكتاب الأحمر', () => {
   S.book = true; objective(); noiseBurst(.4, 900, 2, .15); tone(160, .3, .08, 'sawtooth', 0, 120);
   const z0 = lib.redBook.position.z; let t = 0; const iv = setInterval(() => { t += .06; lib.redBook.position.z = z0 + Math.min(1, t) * .22; lib.redBook.rotation.z = -Math.min(1, t) * .12; if (t >= 1) clearInterval(iv); }, 30);
-  setTimeout(() => { sfxStoneDoor(); creak(); sub('حاجة اتحركت ورا الرف...', 4000); let a = 0; const iv2 = setInterval(() => { a += .02; const e = Math.min(1, a / 1.6); lib.secretPivot.rotation.y = (1 - Math.pow(1 - e, 3)) * Math.PI * .52; if (e > .35) lib.secretShelf.open = true; if (e >= 1) { clearInterval(iv2); nicheLight.intensity = 9; objective(); } }, 30); }, 700);
+  setTimeout(() => { sfxStoneDoor(); creak(); lib.secretShelf.unlocked=true; nicheLight.intensity=9; sub('الكتاب حرّك آلية خلف الرف. قرب منه وافتحه بنفسك.',3500); objective(); },700);
 }, null, () => S.note && !S.book, 1);
+thing(-3.75,-8.1,'افتح الرف السري',()=>{lib.secretShelf.open=!lib.secretShelf.open;sfxStoneDoor();sub(lib.secretShelf.open?'كريم فتح الرف السري.':'كريم قفل الرف السري.',1800);},null,()=>S.book&&!S.map&&lib.secretShelf.unlocked,1);
 thing(-3.75, -9.2, 'خد خريطة أبوك', () => { S.map = true; nicheMap.visible = false; objective(); sfxPickup(); finish(); }, null, () => S.book && !S.map, 1);
 const wallMeshes = walls.filter(w => w.mesh && !w.mesh.userData.noCam).map(w => w.mesh);
 let near = null, sitting = false;
@@ -1403,6 +1404,7 @@ function frame(now) {
   if (!S.blackout || S.codeOk) { /* lights normal */ }
   for (const d of autoDoors) { d.t += (d.target - d.t) * Math.min(1, dt * 3.2); d.piv.rotation.y = d.t * d.openAngle; d.col.open = d.t > .62; }
   if(guardDoor){guardDoor.t+=(guardDoor.target-guardDoor.t)*Math.min(1,dt*3);guardDoor.piv.rotation.y=guardDoor.t*(-Math.PI*.48);guardDoor.col.open=guardDoor.t>.62;}
+  if(lib.secretShelf?.unlocked){const shelfTarget=lib.secretShelf.open?Math.PI*.52:0;lib.secretPivot.rotation.y+=(shelfTarget-lib.secretPivot.rotation.y)*Math.min(1,dt*2.8);}
   // camera: smoothed angles, wall-aware distance
   const k = 1 - Math.pow(.0008, dt); yaw += (look.yaw - yaw) * k; pitch += (look.pitch - pitch) * k;
   if (keys.KeyQ) look.yaw += 1.8 * dt; if (keys.KeyZ) look.yaw -= 1.8 * dt;
