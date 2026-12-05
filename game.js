@@ -876,11 +876,17 @@ function sfxWin() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, .08, 'tr
 function sfxHeartbeat() { thumpAt(0); thumpAt(.28); }
 
 // ---------- story state ----------
-const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, advTalked: false, plates: [false, false, false, false], plateIdx: 0, catdone: false };
+const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, advTalked: false, plates: [false, false, false, false], plateIdx: 0, catdone: false, pitCleared: false, sphinxSeen: false, mirrorSolved: false, pyramidDone: false };
 let lightsOn = true, flickerMul = 1;
 function objective() {
   let t;
-  if (S.ch === 3) {
+  if (S.ch === 4) {
+    if (!S.pitCleared) t = 'الفصل الثاني: داخل الهرم. اعبر <b>الحفرة المتحركة</b> بالقفز فوق الأحجار.';
+    else if (!S.sphinxSeen) t = 'اتبع الممر الحجري بحذر. في شيء ضخم بيتحرك داخل الهرم.';
+    else if (!S.mirrorSolved) t = 'أبو الهول ظهر! حرّك <b>المرايا الثلاث</b> لتوجيه شعاع الضوء وفتح البوابة.';
+    else if (!S.pyramidDone) t = 'البوابة اتفتحت. اعبر الممر الأخير واخرج من الهرم.';
+    else t = 'الفصل الثاني انتهى.';
+  } else if (S.ch === 3) {
     if (S.artifact) t = 'خدت الجعران! <b>اهرب</b> من السراديب (الفخاخ أسرع) واطلع من البير.';
     else if (!S.catdone) t = 'تحت الأرض. عدّي <b>الفخاخ</b>، وحل <b>بلاطات الوزن</b>، ووصل للتابوت.';
     else t = 'الفصل التالت خلص. (الفصل الرابع: الهضبة، قريبًا)';
@@ -968,7 +974,7 @@ const mapM = new THREE.Mesh(new THREE.PlaneGeometry(.7, .5), new THREE.MeshStand
 const mapMarker = prop(13.5, -5, 1.2, .8, 1.2, wood, false);
 function finish() {
   S.done = true; sfxWin();
-  panel('<h3>نهاية الفصل الأول: العودة</h3>الخريطة مرسوم عليها طريق للقرية المهجورة وعلامة تحت الهضبة. وفي زاوية الورقة اسم مش بتاعه... «الظل».', [['الفصل الثاني: القرية الصامتة', startChapter2], ['كمل استكشاف', closePanel]]);
+  panel('<h3>نهاية الفصل الأول: العودة</h3>الخريطة مرسوم عليها طريق للقرية المهجورة وعلامة تحت الهضبة. وفي زاوية الورقة اسم مش بتاعه... «الظل».', [['الفصل الثاني: داخل الهرم', startChapter2], ['كمل استكشاف', closePanel]]);
 }
 // secret book + library
 const lib = window.__lib;
@@ -1095,9 +1101,9 @@ function buildVillage() {
 }
 function talkGuard() {
   const lines = ['<b>الحارس:</b> «كنت مستنيك يا كريم. أبوك سابلك أمانة.»', '<b>الحارس:</b> «الباب اللي تحت الهضبة بيتفتح بالنور. بس اللي بيتبعك مش بشري... الظل شافك.»', '<b>الحارس:</b> «ما تثقش في أي حد، حتى فيا. روح للهضبة، وأنا هفضل أراقب.»'];
-  let i = 0; const show = () => { if (i < lines.length) panel(lines[i], [['التالي', () => { i++; show(); }]]); else { S.talked = true; S.ch2done = true; objective(); sfxWin(); panel('<h3>نهاية الفصل التاني: القرية الصامتة</h3>الفصل التالت: <b>هضبة الجيزة</b> (قريبًا).', [['كمل استكشاف', closePanel], ['ارجع من الأول', () => location.reload()]]); } }; show();
+  let i = 0; const show = () => { if (i < lines.length) panel(lines[i], [['التالي', () => { i++; show(); }]]); else { S.talked = true; S.ch2done = true; objective(); sfxWin(); panel('<h3>نهاية الفصل الثالث: القرية الصامتة</h3>الفصل الرابع: <b>السراديب</b>.', [['كمل استكشاف', closePanel], ['ارجع من الأول', () => location.reload()]]); } }; show();
 }
-function startChapter2() {
+function startVillageChapter() {
   closePanel(); S.ch = 2; const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
     lights.forEach(o => { o.l.visible = false; }); if (window.__nicheLight) window.__nicheLight.visible = false; buildVillage(); level = 0; player.position.set(36, 0, 26); player.rotation.y = Math.PI / 2; look.yaw = yaw = -Math.PI / 2; snapCam = true;
@@ -1250,7 +1256,7 @@ function frame(now) {
     if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; landT = .34; noiseBurst(.08, 300, 1, .1); playAct(acts.JumpLand ? 'JumpLand' : 'Jump', .07); } else if (jv < .5) playAct(acts.JumpAir ? 'JumpAir' : 'Jump', .12); }
     player.position.y += jy; lastJy = jy;
     enemyTick(dt);
-    const CXMIN = S.ch === 3 ? 144 : -100, CXMAX = S.ch === 3 ? 214 : 100; player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
+    const CXMIN = S.ch === 4 ? 104 : (S.ch === 3 ? 144 : -100), CXMAX = S.ch === 4 ? 142 : (S.ch === 3 ? 214 : 100); player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
     // interact prompt
     near = null; let bd = 1.9;
     for (const th of things) { if (!th.cond() || (th.lvl || 0) !== level) continue; const d = Math.hypot(th.x - player.position.x, th.z - player.position.z); if (d < bd) { bd = d; near = th; } }
@@ -1268,7 +1274,7 @@ function frame(now) {
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); catTick(dt); npcTick(dt);
+  shadowTick(dt); pyramidTick(dt); catTick(dt); npcTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -1465,7 +1471,7 @@ function pressurePlate(x, z, idx) {
   }, null, () => S.ch === 3 && !S.plates[idx]);
 }
 function catTick(dt) {
-  if (!catBuilt) return;
+  if (!catBuilt || S.ch !== 3) return;
   const t = clock.elapsedTime; if (hurtT > 0) hurtT -= dt;
   for (const s of catSpikes) {
     const ph = (t * (catAlarm ? .9 : .55) + s.off) % 1, up = ph < .5;
@@ -1588,7 +1594,7 @@ function buildCatacombs() {
   thing(204, -.2, 'اقرأ نقش التابوت', () => {
     if (S.catdone) return; S.catdone = true; objective(); sfxWin();
     panel('<h3>نقش التابوت</h3>«اللي بيوصل هنا بيبقى شاف الظل. والظل مش بيمشي لوحده... الظل كان اسم أبوك قبل ما يتولد.»<br><br>وفي الناحية التانية محفور كلام أحدث، بإيد بشرية: <b>«كريم، أنا لسه عايش. اطلع من هنا قبل الفجر.»</b>', [['تمام', closePanel]]);
-    setTimeout(() => { panel('<h3>نهاية الفصل التالت: تحت الرمال</h3>لسه فاضل 5 فصول. الفصل الرابع: <b>الهضبة</b> (قريبًا).', [['كمل استكشاف', closePanel]]); }, 1500);
+    setTimeout(() => { panel('<h3>نهاية الفصل الرابع: تحت الرمال</h3>لسه فاضل 5 فصول. الفصل الخامس: <b>الهضبة</b> (قريبًا).', [['كمل استكشاف', closePanel]]); }, 1500);
   }, null, () => S.ch === 3 && !S.catdone);
 }
 function exitCatacombs() {
@@ -1608,6 +1614,233 @@ function enterCatacombs() {
   }, 1300);
 }
 
+
+// ================= CHAPTER 2: the pyramid interior =================
+// The pyramid is a new playable chapter; the existing village and catacombs
+// remain intact and become chapters three and four in the story.
+const PYR = { x0: 104, x1: 144, z0: -9.2, z1: 9.2 };
+let pyramidBuilt = false, pyramidGate = null, pyramidSphinx = null, pyramidSphinxRise = 0;
+let pyramidEnemiesSpawned = false, pyramidHazardCD = 0, pyramidBladeT = 0;
+const pyramidMirrors = [], pyramidStones = [], pyramidSnakes = [], pyramidBlades = [], pyramidLights = [];
+let pyramidMirrorSolved = false;
+const pyrStoneMat = new THREE.MeshStandardMaterial({ color: 0x8b785e, map: wallTex, bumpMap: wallTex, bumpScale: .8, roughness: .96 });
+const pyrGoldMat = new THREE.MeshStandardMaterial({ color: 0xb18a4c, metalness: .55, roughness: .42 });
+function pyrBox(x,y,z,w,h,d,mat=pyrStoneMat,solid=false) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z); m.castShadow=!isTouch; m.receiveShadow=!isTouch; scene.add(m);
+  if (solid) {
+    const col={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,id:'pyramid-wall',lvl:0};
+    walls.push(col); wallMeshes.push(m);
+  }
+  return m;
+}
+function pyrTorch(x,z) {
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.045,.075,.7,7),woodDark);
+  stem.position.set(x,2.15,z); scene.add(stem);
+  const flame=new THREE.Mesh(new THREE.SphereGeometry(.13,8,7),new THREE.MeshBasicMaterial({color:0xffa344}));
+  flame.scale.y=1.5; flame.position.set(x,2.58,z); scene.add(flame);
+  const l=new THREE.PointLight(0xff9a45,isTouch?2.3:4.2,10,1.8); l.position.set(x,2.6,z); scene.add(l);
+  pyramidLights.push({l,flame,base:l.intensity,phase:Math.random()*8});
+}
+function buildPyramidSnake(x,z,phase=0) {
+  const g=new THREE.Group(), segs=[];
+  const skin=new THREE.MeshStandardMaterial({color:0x5b6b3a,roughness:.86});
+  const belly=new THREE.MeshStandardMaterial({color:0xb49b68,roughness:1});
+  for(let i=0;i<13;i++){
+    const s=new THREE.Mesh(new THREE.SphereGeometry(.16-i*.006,8,7),i%3===0?belly:skin);
+    s.scale.set(1,.82,1.35); g.add(s); segs.push(s);
+  }
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),skin); head.scale.set(1,.8,1.3); g.add(head);
+  const eyes=new THREE.Mesh(new THREE.SphereGeometry(.045,6,5),new THREE.MeshBasicMaterial({color:0xff2b12}));
+  eyes.position.set(.12,.08,.15); head.add(eyes);
+  const eye2=eyes.clone(); eye2.position.x=-.12; head.add(eye2);
+  g.position.set(x,0,z); scene.add(g);
+  pyramidSnakes.push({g,segs,head,x,z,phase,cd:0});
+}
+function buildPyramidSphinx() {
+  const g=new THREE.Group();
+  const dark=new THREE.MeshStandardMaterial({color:0x766044,roughness:.95,bumpMap:wallTex,bumpScale:1.3});
+  const gold=new THREE.MeshStandardMaterial({color:0xb58b4f,metalness:.12,roughness:.8});
+  const eye=new THREE.MeshStandardMaterial({color:0x160d08,emissive:0xff2b0c,emissiveIntensity:2.4});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),dark); body.scale.set(2.4,.72,1.05); body.position.set(0,1.05,0); g.add(body);
+  for(const z of [-.62,.62]){
+    const haunch=new THREE.Mesh(new THREE.SphereGeometry(.62,12,10),dark); haunch.scale.set(.9,1.15,.72); haunch.position.set(-1.15,.78,z); g.add(haunch);
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.22,.29,1.15,10),dark); leg.position.set(.65,.55,z); leg.rotation.z=-.08; g.add(leg);
+    const paw=new THREE.Mesh(new THREE.BoxGeometry(.68,.22,.55),gold); paw.position.set(.9,.12,z); g.add(paw);
+  }
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.48,.62,.85,12),dark); neck.position.set(1.55,1.45,0); neck.rotation.z=-.3; g.add(neck);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.63,16,12),gold); head.scale.set(.83,1.16,.78); head.position.set(1.92,2.12,0); g.add(head);
+  const nemes=new THREE.Mesh(new THREE.SphereGeometry(.73,14,10),new THREE.MeshStandardMaterial({color:0x26394a,roughness:.8}));
+  nemes.scale.set(1.05,1.15,1.05); nemes.position.set(1.88,2.28,0); g.add(nemes);
+  for(const z of [-.42,.42]){
+    const flap=new THREE.Mesh(new THREE.BoxGeometry(.32,1.15,.18),new THREE.MeshStandardMaterial({color:0x253b4c,roughness:.9}));
+    flap.position.set(1.58,1.55,z); flap.rotation.z=-.18; g.add(flap);
+    const e=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),eye); e.position.set(2.43,2.18,z*.75); g.add(e);
+  }
+  const muzzle=new THREE.Mesh(new THREE.BoxGeometry(.48,.34,.58),gold); muzzle.position.set(2.37,1.87,0); g.add(muzzle);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=!isTouch;o.receiveShadow=!isTouch;}});
+  g.position.set(138.2,-3.8,0); g.visible=false; scene.add(g); pyramidSphinx=g;
+  const glow=new THREE.PointLight(0xff4a19,0,16,1.6); glow.position.set(138.2,2.3,0); scene.add(glow);
+  pyramidLights.push({l:glow,flame:null,base:5,phase:1.3,triggered:true});
+}
+function buildPyramidEnemies() {
+  if(pyramidEnemiesSpawned)return;
+  pyramidEnemiesSpawned=true;
+  spawnEnemy('priest',128.2,-5.4);
+  spawnEnemy('priest',132.1,5.2);
+  sub('المومياوات خرجت من تجاويف الجدران! استخدم السلاح أو الكرباج وواصل بحذر.',5200);
+}
+function buildPyramidChapter() {
+  if(pyramidBuilt)return; pyramidBuilt=true;
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,18.4),new THREE.MeshStandardMaterial({color:0x62513e,map:floorTex,roughness:1}));
+  floor.rotation.x=-Math.PI/2; floor.position.set(124,.025,0); floor.receiveShadow=!isTouch; scene.add(floor);
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(40,18.4),new THREE.MeshStandardMaterial({color:0x27221b,roughness:1,side:THREE.DoubleSide}));
+  ceiling.rotation.x=Math.PI/2; ceiling.position.set(124,4.35,0); scene.add(ceiling);
+  pyrBox(124,2.05,-9.35,40,4.1,.5,pyrStoneMat,true);
+  pyrBox(124,2.05,9.35,40,4.1,.5,pyrStoneMat,true);
+  pyrBox(103.75,2.05,0,.5,4.1,18.4,pyrStoneMat,true);
+  // The inner divider has a narrow doorway; the side walls force a deliberate route.
+  pyrBox(120.4,2.0,-6.0,.5,4,6.4,pyrStoneMat,true);
+  pyrBox(120.4,2.0,6.0,.5,4,6.4,pyrStoneMat,true);
+  for(const x of [124,136])for(const z of [-7,7]){
+    const col=new THREE.Mesh(new THREE.CylinderGeometry(.48,.62,3.8,10),pyrStoneMat);
+    col.position.set(x,1.9,z); col.castShadow=!isTouch; col.receiveShadow=!isTouch; scene.add(col);
+    walls.push({minX:x-.62,maxX:x+.62,minZ:z-.62,maxZ:z+.62,id:'pyramid-column',lvl:0});
+  }
+  for(const x of [108,112,122,127,135,140]){pyrTorch(x,-8.55);pyrTorch(x,8.55);}
+  pyrTorch(123,-2.6);pyrTorch(123,2.6);pyrTorch(133,-2.8);pyrTorch(133,2.8);
+  // Recessed hieroglyph bands and relief panels along the corridor.
+  for(const z of [-9.02,9.02])for(let i=0;i<12;i++){
+    const x=106+i*3.2;
+    const panelMesh=pyrBox(x,2.15,z,.9,1.6,.06,i%2?pyrGoldMat:pyrStoneMat,false);
+    panelMesh.rotation.y=z<0?0:Math.PI;
+    for(let k=0;k<3;k++){const glyph=pyrBox(x-.22+k*.22,2.1,z+(z<0?-.05:.05),.055,.72,.035,pyrGoldMat,false);glyph.rotation.z=(k-1)*.22;}
+  }
+  // First traversal challenge: a deep-looking pit with three moving stepping stones.
+  const pit=new THREE.Mesh(new THREE.BoxGeometry(2.65,.08,8.1),new THREE.MeshStandardMaterial({color:0x050403,roughness:1}));
+  pit.position.set(114.5,-.025,0); scene.add(pit);
+  for(const z of [-4.15,4.15])pyrBox(114.5,.16,z,3.1,.32,.55,pyrGoldMat,false);
+  for(let i=0;i<3;i++){
+    const stone=new THREE.Mesh(new THREE.BoxGeometry(.72,.28,1.18),pyrStoneMat);
+    stone.position.set(113.65+i*.82,.13,(i-1)*1.75); stone.castShadow=!isTouch; scene.add(stone);
+    pyramidStones.push({mesh:stone,baseZ:stone.position.z,phase:i*1.9});
+  }
+  // A timed swinging blade guards the second corridor.
+  const bladePivot=new THREE.Group(); bladePivot.position.set(123.2,3.5,0); scene.add(bladePivot);
+  const chain=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.7,7),woodDark); chain.position.y=-.85; bladePivot.add(chain);
+  const blade=new THREE.Mesh(new THREE.BoxGeometry(2.15,.16,.38),new THREE.MeshStandardMaterial({color:0x9da1a1,metalness:.88,roughness:.25}));
+  blade.position.set(0,-1.72,0); blade.rotation.z=.08; bladePivot.add(blade);
+  pyramidBlades.push({pivot:bladePivot,blade,phase:.4});
+  // Two live snakes move across the floor and strike when approached.
+  buildPyramidSnake(118.7,-5.3,.2); buildPyramidSnake(126.0,5.4,2.2);
+  // Three rotating mirrors: each interaction physically turns a heavy bronze panel.
+  const spots=[[128.1,-3.0],[131.0,0],[133.6,3.0]], target=[1,3,2];
+  spots.forEach(([x,z],i)=>{
+    const stand=new THREE.Mesh(new THREE.CylinderGeometry(.34,.48,1.1,10),pyrStoneMat);stand.position.set(x,.55,z);stand.castShadow=!isTouch;scene.add(stand);
+    const pivot=new THREE.Group();pivot.position.set(x,1.55,z);scene.add(pivot);
+    const frame=new THREE.Mesh(new THREE.BoxGeometry(.18,1.25,.9),pyrGoldMat);pivot.add(frame);
+    const mirror=new THREE.Mesh(new THREE.BoxGeometry(.08,1.05,.68),new THREE.MeshStandardMaterial({color:0x7eaaa5,metalness:.92,roughness:.14,emissive:0x173c38,emissiveIntensity:.25}));
+    mirror.position.x=.13;pivot.add(mirror);
+    const data={x,z,i,state:0,pivot,mirror,target:target[i]};pyramidMirrors.push(data);
+    thing(x,z,'أدر مرآة '+(i+1),()=>{
+      if(S.mirrorSolved)return;
+      data.state=(data.state+1)%4;
+      data.pivot.rotation.y=data.state*Math.PI/2;
+      sfxDrawer(); tone(190+data.state*55,.12,.08,'triangle');
+      const good=pyramidMirrors.filter(m=>m.state===m.target).length;
+      sub('المرايا اتحركت... '+good+'/3 في الاتجاه الصحيح',1700);
+      if(good===3){
+        S.mirrorSolved=true;pyramidMirrorSolved=true;
+        if(pyramidGate){pyramidGate.open=true;}
+        sfxStoneDoor();thump(48,.8,1);
+        sub('انعكس الضوء على عين أبو الهول! البوابة الحجرية بدأت تفتح.',5000);
+        objective();
+      }
+    },null,()=>S.ch===4&&!S.mirrorSolved);
+  });
+  const clue=pyrBox(126.1,1.0,-1.25,.18,1.9,.9,pyrGoldMat,false);
+  thing(126.1,-2.0,'اقرأ نقش المرايا',()=>{
+    panel('<h3>نقش انعكاس الشمس</h3>«المرآة الأولى تواجه مطلع الشمس، والثانية تدير ظهرها للغروب، والثالثة تتبع ظل الجعران».<br><br>أدر كل مرآة ربع دورة حتى ينعكس الضوء على العين الحجرية. كل ضغطة تغيّر اتجاهها.',[['فهمت',closePanel]]);
+  },clue,()=>S.ch===4&&!S.mirrorSolved);
+  // The Sphinx is hidden in the final chamber until Kareem crosses the threshold.
+  buildPyramidSphinx();
+  const gatePivot=new THREE.Group();gatePivot.position.set(140.3,0,0);scene.add(gatePivot);
+  const gateLeaf=new THREE.Mesh(new THREE.BoxGeometry(.8,3.7,5.4),pyrStoneMat);gateLeaf.position.y=1.85;gatePivot.add(gateLeaf);
+  const gateCol={minX:139.85,maxX:140.75,minZ:-2.8,maxZ:2.8,id:'pyramid-gate',lvl:0};walls.push(gateCol);
+  pyramidGate={pivot:gatePivot,leaf:gateLeaf,col:gateCol,open:false,t:0};
+  thing(141.4,0,'اخرج من الهرم',()=>{
+    if(!S.mirrorSolved){sub('البوابة لا تزال مغلقة. وجّه المرايا أولاً.',2500);return;}
+    S.pyramidDone=true;objective();sfxWin();
+    panel('<h3>نهاية الفصل الثاني: لعنة الهرم</h3>كريم خرج من الهرم، لكن آثار أقدام المومياوات ظهرت خلفه في الرمل. الطريق التالي يقود إلى القرية الصامتة.',[['الفصل الثالث: القرية الصامتة',startVillageChapter]]);
+  },null,()=>S.ch===4&&S.mirrorSolved&&!S.pyramidDone);
+}
+function pyramidTick(dt) {
+  if(S.ch!==4||!pyramidBuilt)return;
+  const t=clock.elapsedTime;
+  pyramidHazardCD=Math.max(0,pyramidHazardCD-dt);
+  // Sphinx reveal: it rises from the dark chamber and its eyes ignite.
+  if(!S.sphinxSeen&&player.position.x>124.8){
+    S.sphinxSeen=true;
+    if(pyramidSphinx){pyramidSphinx.visible=true;pyramidSphinxRise=0;}
+    thump(42,1.1,1);noiseBurst(.8,95,1,.35,'lowpass');sfxHeartbeat();
+    setTimeout(()=>{if(S.ch===4)sub('صوت عميق يهز الهرم: «ابن صاحب الظل... رجعت أخيراً».',6000);},700);
+    buildPyramidEnemies();objective();
+  }
+  if(pyramidSphinx&&pyramidSphinx.visible){
+    pyramidSphinxRise=Math.min(1,pyramidSphinxRise+dt*.32);
+    pyramidSphinx.position.y=-3.8+3.8*(1-Math.pow(1-pyramidSphinxRise,3));
+    pyramidSphinx.rotation.y=Math.sin(t*.55)*.035;
+  }
+  pyramidStones.forEach((s,i)=>{s.mesh.position.z=s.baseZ+Math.sin(t*1.35+s.phase)*.52; s.mesh.rotation.y=Math.sin(t+s.phase)*.035;});
+  pyramidBlades.forEach(b=>{
+    b.pivot.rotation.z=Math.sin(t*1.8+b.phase)*.62;
+    const p=b.blade.getWorldPosition(new THREE.Vector3());
+    if(Math.abs(player.position.x-p.x)<1.05&&Math.abs(player.position.z-p.z)<1.1&&jy<.65&&pyramidHazardCD<=0){pyramidHazardCD=1.1;hurt(18);}
+  });
+  pyramidSnakes.forEach(s=>{
+    s.cd=Math.max(0,s.cd-dt);
+    const ph=t*2.1+s.phase;
+    s.segs.forEach((seg,i)=>{
+      const u=i/(s.segs.length-1);
+      seg.position.set(Math.sin(ph-u*1.8)*.24,.19+Math.sin(ph-u*2)*.035,s.z+Math.cos(ph-u*1.8)*.13);
+      seg.position.x=s.x-u*1.28;
+    });
+    s.head.position.set(s.x+.08+Math.sin(ph)*.26,.28+Math.sin(ph*1.4)*.08,s.z+Math.cos(ph)*.18);
+    const d=Math.hypot(player.position.x-s.head.getWorldPosition(new THREE.Vector3()).x,player.position.z-s.head.getWorldPosition(new THREE.Vector3()).z);
+    if(d<.9&&s.cd<=0&&pyramidHazardCD<=0){s.cd=2.2;pyramidHazardCD=1.0;hurt(12);sub('ثعبان محنط اندفع من بين الحجارة! ابعد عنه.',2300);sfxHurt();}
+  });
+  // The pit is passable only by jumping or landing on a moving stone.
+  if(player.position.x>113.0&&player.position.x<116.0&&Math.abs(player.position.z)<4.0&&jy<.35){
+    const onStone=pyramidStones.some(s=>Math.abs(player.position.x-s.mesh.position.x)<.58&&Math.abs(player.position.z-s.mesh.position.z)<.72);
+    if(!onStone&&pyramidHazardCD<=0){pyramidHazardCD=1.2;hurt(22);player.position.x=112.45;sub('كريم وقع في الحفرة! ارجع وخد قفزة محسوبة.',2800);}
+  }
+  if(!S.pitCleared&&player.position.x>117.2){S.pitCleared=true;objective();sfxPickup();}
+  if(pyramidGate){
+    pyramidGate.t+=((pyramidGate.open?1:0)-pyramidGate.t)*Math.min(1,dt*1.6);
+    pyramidGate.pivot.position.y=-pyramidGate.t*3.9;
+    pyramidGate.col.open=pyramidGate.t>.72;
+  }
+  pyramidLights.forEach(o=>{
+    const f=.82+Math.sin(t*8+o.phase)*.1+Math.sin(t*17+o.phase)*.05;
+    o.l.intensity=o.triggered?o.base*Math.max(0,pyramidSphinxRise):o.base*f;
+    if(o.flame)o.flame.material.color.setHex(Math.sin(t*10+o.phase)>0?0xffbd65:0xff8c32);
+  });
+}
+function startPyramidChapter() {
+  closePanel();S.ch=4;S.pitCleared=false;S.sphinxSeen=false;S.mirrorSolved=false;S.pyramidDone=false;
+  pyramidMirrorSolved=false;pyramidEnemiesSpawned=false;pyramidHazardCD=0;
+  const f=$('fade');f.style.opacity=1;
+  setTimeout(()=>{
+    lights.forEach(o=>{o.l.visible=false;});
+    buildPyramidChapter();level=0;
+    player.position.set(106,0,0);player.rotation.y=Math.PI/2;look.yaw=yaw=Math.PI/2;look.pitch=pitch=.12;snapCam=true;
+    scene.fog.color.set(0x100c08);scene.fog.density=.045;skyMat.uniforms.n.value=1;
+    sun.intensity=.025;hemi.intensity=.12;hemi.color.set(0x8b6745);scene.environmentIntensity=.035;renderer.toneMappingExposure=.92;
+    if(!flashOn)toggleFlash();objective();f.style.opacity=0;
+    sub('الفصل الثاني: داخل الهرم. باب حجري أغلق خلف كريم... والغبار بيتحرك من غير هوا.',6500);
+  },1200);
+}
+function startChapter2(){startPyramidChapter();}
 
 // ================= RPG: health, jump, loot, dealer, weapons =================
 let jy = 0, jv = 0, lastJy = 0, slowT = 0, slowMul = 1, hurtT = 0, catAlarm = false, atkCD = 0, handBone = null, weaponMesh = null, landT = 0;
@@ -1829,7 +2062,9 @@ function hitEnemy(e, d) {
   if (e.hp <= 0) { e.dead = true; e.deadT = 1.2; S.money += e.reward; hudRPG(); sfxPickup(); sub(e.name + ' وقع! +' + e.reward + ' جنيه', 3500); }
 }
 function enemyTick(dt) {
-  if (S.ch !== 3 || !catBuilt) return; buildEnemies();
+  if (S.ch === 3) { if (!catBuilt) return; buildEnemies(); }
+  else if (S.ch === 4) { if (!S.sphinxSeen) return; buildPyramidEnemies(); }
+  else return;
   if (S.artifact && !priestSpawned) { priestSpawned = true; const p = spawnEnemy('priest', 199, 0); sub('الكاهن الأسود ظهر في الضلمة... «حط الجعران مكانه».', 6000); noiseBurst(.6, 150, 1, .3, 'lowpass'); }
   for (const e of enemies) {
     const g = e.g; e.t += dt;
@@ -1866,4 +2101,4 @@ function enemyTick(dt) {
 }
 function resetEnemies() { for (const e of enemies) if (!e.dead) { e.x = e.hx; e.z = e.hz; e.hp = e.max; e.bar.visible = false; } }
 
-window.__game = { toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
