@@ -1819,7 +1819,7 @@ function pyramidTick(dt) {
     const wave=(Math.sin(cycle)+1)*.5;
     const targetY=wave>.38?4.35:0.72;
     c.rig.position.y+= (targetY-c.rig.position.y)*Math.min(1,dt*7);
-    c.warning=wave<.48?1-wave/.48:0;
+    c.warning=(cycle>2.62 && cycle<3.48)?1:0;
     c.down=targetY<1.2?1:0;
     if(c.down && Math.abs(player.position.x-c.x)<1.65 && Math.abs(player.position.z)<8.4 && jy<.55 && pyramidHazardCD<=0){
       pyramidHazardCD=1.05; hurt(20);
@@ -1827,7 +1827,7 @@ function pyramidTick(dt) {
       sub('السقف الحجري سحق الممر! راقب اهتزاز السلاسل واعبر وقت ارتفاعه.',3000);
       noiseBurst(.35,180,.9,.2,'lowpass'); thump(52,.45,.9);
     }
-    if(c.warning>.72 && Math.abs(player.position.x-c.x)<5.2 && Math.abs(player.position.z)<8.5 && !c.warned){
+    if(c.warning>.5 && Math.abs(player.position.x-c.x)<5.2 && Math.abs(player.position.z)<8.5 && !c.warned){
       c.warned=true; sub('السلاسل بتتهز... فخ السقف هينزل!',1800);
     }
     if(c.warning<.25)c.warned=false;
