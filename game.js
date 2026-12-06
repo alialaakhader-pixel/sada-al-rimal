@@ -840,8 +840,11 @@ loader.load('assets/char/Adventurer.glb', gltf => {
 });
 
 // Critical scene attachment: the player group must be in the active Three.js scene.
-// Keep the starting position aligned with the initial third-person camera.
-player.position.set(2, 0, 11);
+// Opening shot: stand in the open floor of the hall, facing the room, with the
+// camera behind him. The old start put him in the doorway, so the door arch and
+// the threshold furniture filled the first frame.
+player.position.set(0, 0, 5.5);
+player.rotation.y = Math.PI;
 player.visible = true;
 scene.add(player);
 
@@ -869,7 +872,7 @@ const camRay = new THREE.Raycaster();
 const keys = {}; let runHeld = false;
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyF') toggleFlash(); if (e.code === 'KeyE') interact(); if (e.code === 'Space') { e.preventDefault(); doJump(); } if (e.code === 'KeyJ') attack(); if (e.code === 'KeyK') useWhip(); if (e.code === 'KeyC') toggleProne(); });
 addEventListener('keyup', e => keys[e.code] = false);
-const look = { yaw: Math.PI, pitch: .3 }; let yaw = Math.PI, pitch = .3, uiOpen = false, started = false;
+const look = { yaw: 0, pitch: .26 }; let yaw = 0, pitch = .26, uiOpen = false, started = false;
 const lookTouch = {}; const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
 const dom = renderer.domElement; dom.style.touchAction = 'none';
 dom.addEventListener('pointerdown', e => {
@@ -935,7 +938,12 @@ const S = { photo: false, key: false, drawer: false, heard: false, blackout: fal
 let lightsOn = true, flickerMul = 1;
 function objective() {
   let t;
-  if (S.ch === 4) {
+  if (S.ch === 5) {
+    if (!S.starClue) t = 'الفصل الخامس: قاعة النجوم. دور على <b>النقش النحاسي</b> اللي فيه ترتيب الأقراص.';
+    else if (!S.starSolved) t = 'لف <b>الأقراص التلاتة</b> على الترتيب اللي في النقش (٢ - ١ - ٣).';
+    else if (!S.starDone) t = 'البوابة اتفتحت. اطلع من قاعة النجوم.';
+    else t = 'الفصل الخامس خلص.';
+  } else if (S.ch === 4) {
     if (!S.pitCleared) t = 'الفصل الثاني: داخل الهرم. اعبر <b>الحفرة المتحركة</b> بالقفز فوق الأحجار.';
     else if (!S.sphinxSeen) t = 'اتبع الممر الحجري بحذر. في شيء ضخم بيتحرك داخل الهرم.';
     else if (!S.mirrorSolved) t = 'أبو الهول ظهر! حرّك <b>المرايا الثلاث</b> لتوجيه شعاع الضوء وفتح البوابة.';
@@ -1440,7 +1448,7 @@ function frame(now) {
     if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; landT = .34; noiseBurst(.08, 300, 1, .1); playAct(acts.JumpLand ? 'JumpLand' : 'Jump', .07); } else if (jv < .5) playAct(acts.JumpAir ? 'JumpAir' : 'Jump', .12); }
     player.position.y += jy; lastJy = jy;
     enemyTick(dt);
-    const CXMIN = S.ch === 4 ? 104 : (S.ch === 3 ? 144 : -100), CXMAX = S.ch === 4 ? 142 : (S.ch === 3 ? 214 : 100); player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
+    const CXMIN = S.ch === 5 ? 104 : (S.ch === 4 ? 104 : (S.ch === 3 ? 144 : -100)), CXMAX = S.ch === 5 ? 142 : (S.ch === 4 ? 142 : (S.ch === 3 ? 214 : 100)); player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
     // interact prompt
     near = null; let bd = 1.9;
     for (const th of things) { if (!th.cond() || (th.lvl || 0) !== level) continue; const d = Math.hypot(th.x - player.position.x, th.z - player.position.z); if (d < bd) { bd = d; near = th; } }
@@ -1458,7 +1466,7 @@ function frame(now) {
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); pyramidTick(dt); catTick(dt); npcTick(dt);
+  shadowTick(dt); pyramidTick(dt); starTick(dt); catTick(dt); npcTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -1473,7 +1481,7 @@ function frame(now) {
   flash.target.position.set(0, 1.2, 6);
   if (composer) composer.render(); else renderer.render(scene, camera);
 }
-camPos.set(2, 3, 16);
+camPos.set(0, 2.7, 11.2);
 objective(); requestAnimationFrame(frame);
 
 $('go').textContent = 'ابدأ اللعب'; window.__ready = true;
@@ -1972,6 +1980,7 @@ function buildPyramidChapter() {
     S.pyramidDone=true;objective();sfxWin();
     panel('<h3>نهاية الفصل الثاني: لعنة الهرم</h3>كريم خرج من الهرم، لكن آثار أقدام المومياوات ظهرت خلفه في الرمل. الطريق التالي يقود إلى القرية الصامتة.',[['الفصل الثالث: القرية الصامتة',startVillageChapter]]);
   },null,()=>S.ch===4&&S.mirrorSolved&&!S.pyramidDone);
+  thing(141.4,2,'انزل لقاعة النجوم',()=>{ if(!S.pyramidDone){sub('لازم تخرج من الهرم الأول.',2200);return;} startChapter5(); },null,()=>S.ch===4&&S.pyramidDone,0);
 }
 function pyramidTick(dt) {
   if(S.ch!==4||!pyramidBuilt)return;
@@ -2060,6 +2069,127 @@ function startPyramidChapter() {
   },1200);
 }
 function startChapter2(){startPyramidChapter();}
+
+
+// ================= CHAPTER 5: the star hall =================
+// A second underground hall under the pyramid: a star-map ceiling and three
+// brass star discs that must be turned into the order carved on the plaque.
+const STAR = { x0: 104, x1: 142, z0: 20, z1: 40 };
+let starBuilt = false, starGate = null, starLights = [], starHazardCD = 0;
+const starDiscs = [], starCode = [2, 1, 3];
+function starBox(x, y, z, w, h, d, solid) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), pyrStoneMat);
+  m.position.set(x, y, z); m.castShadow = !isTouch; m.receiveShadow = !isTouch; scene.add(m);
+  if (solid) {
+    const col = { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, id: 'star-wall', lvl: 0 };
+    walls.push(col); wallMeshes.push(m);
+  }
+  return m;
+}
+function starTorch(x, z) {
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(.045, .075, .7, 7), woodDark);
+  stem.position.set(x, 2.15, z); scene.add(stem);
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 7), new THREE.MeshBasicMaterial({ color: 0xffa344 }));
+  flame.scale.y = 1.5; flame.position.set(x, 2.58, z); scene.add(flame);
+  const l = new THREE.PointLight(0xff9a45, isTouch ? 2.4 : 4.0, 11, 1.8); l.position.set(x, 2.6, z); scene.add(l);
+  starLights.push({ l, flame, base: l.intensity, phase: Math.random() * 8 });
+}
+function starTick(dt) {
+  if (S.ch !== 5 || !starBuilt) return;
+  const t = clock.elapsedTime;
+  starLights.forEach(o => {
+    o.l.intensity = o.base * (.86 + Math.sin(t * 7 + o.phase) * .1);
+    if (o.flame) o.flame.material.color.setHex(Math.sin(t * 9 + o.phase) > 0 ? 0xffc070 : 0xff8a30);
+  });
+  if (starGate) {
+    starGate.t += ((starGate.open ? 1 : 0) - starGate.t) * Math.min(1, dt * 1.4);
+    starGate.pivot.position.y = -starGate.t * 4.2;
+    starGate.col.open = starGate.t > .7;
+  }
+}
+function checkStarPuzzle() {
+  if (S.starSolved) return;
+  const ok = starDiscs.length === 3 && starDiscs.every((d, i) => d.v + 1 === starCode[i]);
+  if (!ok) return;
+  S.starSolved = true; objective(); sfxWin();
+  if (starGate) starGate.open = true;
+  sub('التلات أقراص اتظبطوا. حجر البوابة اتحرك ونزل.', 3800);
+}
+function buildStarHall() {
+  if (starBuilt) return;
+  starBuilt = true;
+  starBox(123, -.15, 30, 39, .3, 21);                       // floor
+  starBox(123, 2.6, 19.4, 39, 5.4, .9, true);               // north wall
+  starBox(123, 2.6, 40.6, 39, 5.4, .9, true);               // south wall
+  starBox(103.4, 2.6, 30, .9, 5.4, 21.4, true);             // west wall
+  starBox(142.6, 2.6, 30, .9, 5.4, 21.4, true);             // east wall
+  for (const x of [109, 117, 125, 133]) for (const z of [22.6, 37.4]) {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(.58, .72, 5.2, 10), pyrStoneMat);
+    c.position.set(x, 2.6, z); c.castShadow = !isTouch; scene.add(c);
+    // columns are solid: without this the hero walks straight through them
+    walls.push({ minX: x - .62, maxX: x + .62, minZ: z - .62, maxZ: z + .62, id: 'star-column', lvl: 0 });
+  }
+  // star-map ceiling
+  const sm = new THREE.MeshBasicMaterial({ color: 0xffe6a8 });
+  for (let i = 0; i < 90; i++) {
+    const st = new THREE.Mesh(new THREE.SphereGeometry(.05 + Math.random() * .03, 5, 4), sm);
+    st.position.set(105 + Math.random() * 36, 5.0 + Math.random() * .45, 21 + Math.random() * 18); scene.add(st);
+  }
+  for (const p of [[107, 21.6], [139, 21.6], [107, 38.4], [139, 38.4]]) starTorch(p[0], p[1]);
+  // three brass discs on the north wall
+  for (let i = 0; i < 3; i++) {
+    const x = 114 + i * 8;
+    const g = new THREE.Group(); g.position.set(x, 2.1, 20.1); scene.add(g);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, .16, 20), pyrGoldMat);
+    base.rotation.x = Math.PI / 2; g.add(base);
+    const needle = new THREE.Mesh(new THREE.BoxGeometry(.11, .72, .11), pyrGoldMat);
+    needle.position.set(0, .28, .12); g.add(needle);
+    const d = { g, v: 0, x };
+    starDiscs.push(d);
+    thing(x, 21.3, 'لف القرص ' + (i + 1), () => {
+      if (S.starSolved) { sub('القرص مثبت. البوابة اتفتحت خلاص.', 2200); return; }
+      d.v = (d.v + 1) % 3; d.g.rotation.z = -d.v * 2.0944; sfxPickup();
+      sub('القرص ' + (i + 1) + ' على ' + (d.v + 1) + '.', 1400);
+      checkStarPuzzle();
+    }, null, () => S.ch === 5 && !S.starSolved, 0);
+  }
+  // plaque with the carved order
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, .12), pyrGoldMat);
+  plaque.position.set(122, 1.5, 19.9); scene.add(plaque);
+  thing(122, 21.2, 'اقرأ النقش النحاسي', () => {
+    S.starClue = true; objective();
+    panel('<h3>النقش النحاسي</h3>تلات نجوم، وتحتهم أرقام محفورة: <b>٢ — ١ — ٣</b>. القرص الشمالي الأول، وبعده الغربي، وبعده الشرقي.', [['تمام', closePanel]]);
+    sfxPickup();
+  }, null, () => S.ch === 5, 0);
+  // gate out of the hall
+  const pivot = new THREE.Group(); pivot.position.set(140.6, 0, 30); scene.add(pivot);
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(.7, 4.0, 4.6), pyrStoneMat); leaf.position.y = 2.0; pivot.add(leaf);
+  const col = { minX: 140.25, maxX: 140.95, minZ: 27.7, maxZ: 32.3, id: 'star-gate', lvl: 0 }; walls.push(col);
+  starGate = { pivot, leaf, col, open: false, t: 0 };
+  thing(141.6, 30, 'اطلع من قاعة النجوم', () => {
+    if (!S.starSolved) { sub('البوابة مقفولة. ظبط الأقراص التلاتة الأول.', 2600); return; }
+    S.starDone = true; objective(); sfxWin();
+    panel('<h3>نهاية الفصل الخامس: قاعة النجوم</h3>كريم طلع من تحت الهرم، والسما فوقه مليانة نجوم بتتحرك. أول مرة يشوف الصحرا ساكتة كده.', [['تمام', closePanel]]);
+  }, null, () => S.ch === 5 && S.starSolved && !S.starDone, 0);
+}
+function startChapter5() {
+  closePanel(); S.ch = 5; S.starSolved = false; S.starDone = false; starHazardCD = 0;
+  starDiscs.forEach(d => { d.v = 0; d.g.rotation.z = 0; });
+  if (starGate) { starGate.open = false; starGate.t = 0; starGate.pivot.position.y = 0; starGate.col.open = false; }
+  const f = $('fade'); f.style.opacity = 1;
+  setTimeout(() => {
+    lights.forEach(o => { o.l.visible = false; });
+    buildStarHall(); level = 0;
+    player.position.set(107, 0, 30); player.rotation.y = Math.PI / 2;
+    look.yaw = yaw = Math.PI / 2; look.pitch = pitch = .1; snapCam = true;
+    scene.fog.color.set(0x0a0b14); scene.fog.density = .028; skyMat.uniforms.n.value = 1;
+    sun.intensity = .05; hemi.intensity = .2; hemi.color.set(0x8a86a8);
+    scene.environmentIntensity = .05; renderer.toneMappingExposure = 1.0;
+    if (!flashOn) toggleFlash();
+    objective(); f.style.opacity = 0;
+    sub('الفصل الخامس: قاعة النجوم. سقفها خريطة سما، وتلات أقراص نحاس مستنية الترتيب الصح.', 7000);
+  }, 1200);
+}
 
 // ================= RPG: health, jump, loot, dealer, weapons =================
 let jy = 0, jv = 0, lastJy = 0, slowT = 0, slowMul = 1, hurtT = 0, catAlarm = false, atkCD = 0, handBone = null, weaponMesh = null, landT = 0;
@@ -2322,4 +2452,4 @@ function enemyTick(dt) {
 }
 function resetEnemies() { for (const e of enemies) if (!e.dead) { e.x = e.hx; e.z = e.hz; e.hp = e.max; e.bar.visible = false; } }
 
-window.__game = { playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { startChapter5, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
