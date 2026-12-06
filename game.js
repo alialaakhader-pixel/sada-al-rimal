@@ -938,7 +938,12 @@ const S = { photo: false, key: false, drawer: false, heard: false, blackout: fal
 let lightsOn = true, flickerMul = 1;
 function objective() {
   let t;
-  if (S.ch === 5) {
+  if (S.ch === 6) {
+    if (!S.sunClue) t = 'الفصل السادس: معبد الشمس. اقرأ <b>قرص الشمس</b> عشان تعرف ترتيب الشعلات.';
+    else if (!S.sunSolved) t = 'ولّع <b>الشعلات الأربعة</b> بالترتيب اللي على القرص (٣ - ١ - ٤ - ٢). الغلط بيطفي كل النار.';
+    else if (!S.sunDone) t = 'الباب اتفتح. اطلع من معبد الشمس.';
+    else t = 'الفصل السادس خلص.';
+  } else if (S.ch === 5) {
     if (!S.starClue) t = 'الفصل الخامس: قاعة النجوم. دور على <b>النقش النحاسي</b> اللي فيه ترتيب الأقراص.';
     else if (!S.starSolved) t = 'لف <b>الأقراص التلاتة</b> على الترتيب اللي في النقش (٢ - ١ - ٣).';
     else if (!S.starDone) t = 'البوابة اتفتحت. اطلع من قاعة النجوم.';
@@ -1448,7 +1453,7 @@ function frame(now) {
     if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; landT = .34; noiseBurst(.08, 300, 1, .1); playAct(acts.JumpLand ? 'JumpLand' : 'Jump', .07); } else if (jv < .5) playAct(acts.JumpAir ? 'JumpAir' : 'Jump', .12); }
     player.position.y += jy; lastJy = jy;
     enemyTick(dt);
-    const CXMIN = S.ch === 5 ? 104 : (S.ch === 4 ? 104 : (S.ch === 3 ? 144 : -100)), CXMAX = S.ch === 5 ? 142 : (S.ch === 4 ? 142 : (S.ch === 3 ? 214 : 100)); player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
+    const CXMIN = (S.ch === 5 || S.ch === 6) ? 104 : (S.ch === 4 ? 104 : (S.ch === 3 ? 144 : -100)), CXMAX = (S.ch === 5 || S.ch === 6) ? 142 : (S.ch === 4 ? 142 : (S.ch === 3 ? 214 : 100)); player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
     // interact prompt
     near = null; let bd = 1.9;
     for (const th of things) { if (!th.cond() || (th.lvl || 0) !== level) continue; const d = Math.hypot(th.x - player.position.x, th.z - player.position.z); if (d < bd) { bd = d; near = th; } }
@@ -1466,7 +1471,7 @@ function frame(now) {
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); pyramidTick(dt); starTick(dt); catTick(dt); npcTick(dt);
+  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -2086,12 +2091,12 @@ function starBox(x, y, z, w, h, d, solid) {
   }
   return m;
 }
-function starTorch(x, z) {
+function starTorch(x, z, inten) {
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(.045, .075, .7, 7), woodDark);
   stem.position.set(x, 2.15, z); scene.add(stem);
   const flame = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 7), new THREE.MeshBasicMaterial({ color: 0xffa344 }));
   flame.scale.y = 1.5; flame.position.set(x, 2.58, z); scene.add(flame);
-  const l = new THREE.PointLight(0xff9a45, isTouch ? 2.4 : 4.0, 11, 1.8); l.position.set(x, 2.6, z); scene.add(l);
+  const l = new THREE.PointLight(0xff9a45, inten != null ? inten : (isTouch ? 2.4 : 4.0), 11, 1.8); l.position.set(x, 2.6, z); scene.add(l);
   starLights.push({ l, flame, base: l.intensity, phase: Math.random() * 8 });
 }
 function starTick(dt) {
@@ -2123,11 +2128,18 @@ function buildStarHall() {
   starBox(123, 2.6, 40.6, 39, 5.4, .9, true);               // south wall
   starBox(103.4, 2.6, 30, .9, 5.4, 21.4, true);             // west wall
   starBox(142.6, 2.6, 30, .9, 5.4, 21.4, true);             // east wall
-  for (const x of [109, 117, 125, 133]) for (const z of [22.6, 37.4]) {
+  for (const x of [109, 117, 125, 133]) {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(.58, .72, 5.2, 10), pyrStoneMat);
-    c.position.set(x, 2.6, z); c.castShadow = !isTouch; scene.add(c);
+    c.position.set(x, 2.6, 37.4); c.castShadow = !isTouch; scene.add(c);
     // columns are solid: without this the hero walks straight through them
-    walls.push({ minX: x - .62, maxX: x + .62, minZ: z - .62, maxZ: z + .62, id: 'star-column', lvl: 0 });
+    walls.push({ minX: x - .62, maxX: x + .62, minZ: 36.78, maxZ: 38.02, id: 'star-column', lvl: 0 });
+  }
+  // pilasters flat against the north wall: architecture without hiding the discs
+  for (const x of [110, 118, 126, 134]) {
+    const pl = new THREE.Mesh(new THREE.BoxGeometry(.9, 4.6, .34), pyrStoneMat);
+    pl.position.set(x, 2.3, 19.95); pl.castShadow = !isTouch; scene.add(pl);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.2, .26, .5), pyrStoneMat);
+    cap.position.set(x, 4.6, 20.05); scene.add(cap);
   }
   // star-map ceiling
   const sm = new THREE.MeshBasicMaterial({ color: 0xffe6a8 });
@@ -2136,6 +2148,18 @@ function buildStarHall() {
     st.position.set(105 + Math.random() * 36, 5.0 + Math.random() * .45, 21 + Math.random() * 18); scene.add(st);
   }
   for (const p of [[107, 21.6], [139, 21.6], [107, 38.4], [139, 38.4]]) starTorch(p[0], p[1]);
+  // The north wall carries the puzzle, so it cannot be the dark side of the
+  // room: two wall torches beside the discs plus one lamp over the aisle.
+  // Two soft lamps hung over the aisle light the whole north wall evenly. Wall
+  // torches this close to the discs blew them out to white.
+  for (const x of [116, 130]) {
+    const lamp = new THREE.PointLight(0xffd9a0, isTouch ? 2.0 : 3.4, 15, 1.4);
+    lamp.position.set(x, 4.6, 23.2); scene.add(lamp);
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe2b0 }));
+    glow.position.copy(lamp.position); scene.add(glow);
+    starLights.push({ l: lamp, flame: null, base: lamp.intensity, phase: Math.random() * 8 });
+  }
+
   // three brass discs on the north wall
   for (let i = 0; i < 3; i++) {
     const x = 114 + i * 8;
@@ -2171,6 +2195,7 @@ function buildStarHall() {
     S.starDone = true; objective(); sfxWin();
     panel('<h3>نهاية الفصل الخامس: قاعة النجوم</h3>كريم طلع من تحت الهرم، والسما فوقه مليانة نجوم بتتحرك. أول مرة يشوف الصحرا ساكتة كده.', [['تمام', closePanel]]);
   }, null, () => S.ch === 5 && S.starSolved && !S.starDone, 0);
+  thing(140, 30, 'اطلع لمعبد الشمس', () => { startChapter6(); }, null, () => S.ch === 5 && S.starDone, 0);
 }
 function startChapter5() {
   closePanel(); S.ch = 5; S.starSolved = false; S.starDone = false; starHazardCD = 0;
@@ -2183,11 +2208,153 @@ function startChapter5() {
     player.position.set(107, 0, 30); player.rotation.y = Math.PI / 2;
     look.yaw = yaw = Math.PI / 2; look.pitch = pitch = .1; snapCam = true;
     scene.fog.color.set(0x0a0b14); scene.fog.density = .028; skyMat.uniforms.n.value = 1;
-    sun.intensity = .05; hemi.intensity = .2; hemi.color.set(0x8a86a8);
-    scene.environmentIntensity = .05; renderer.toneMappingExposure = 1.0;
+    sun.intensity = .07; hemi.intensity = .34; hemi.color.set(0x9a96b8);
+    scene.environmentIntensity = .07; renderer.toneMappingExposure = 1.06;
     if (!flashOn) toggleFlash();
     objective(); f.style.opacity = 0;
     sub('الفصل الخامس: قاعة النجوم. سقفها خريطة سما، وتلات أقراص نحاس مستنية الترتيب الصح.', 7000);
+  }, 1200);
+}
+
+
+// ================= CHAPTER 6: the sun temple =================
+// An open courtyard above the star hall: a sun altar ringed by four braziers
+// that have to be lit in the order carved on the sun disc, while two Anubis
+// guardians walk the yard. Lighting them wrong puts every flame out.
+const SUN = { x0: 106, x1: 140, z0: 50, z1: 72 };
+let sunBuilt = false, sunLamp = null, sunHazardCD = 0, sunSolved = false, sunDone = false, sunClue = false;
+let sunIdx = 0, sunEnemiesSpawned = false;
+const sunBraziers = [], sunOrder = [3, 1, 4, 2], sunFlames = [];
+function sunBox(x, y, z, w, h, d, solid) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), pyrStoneMat);
+  m.position.set(x, y, z); m.castShadow = !isTouch; m.receiveShadow = !isTouch; scene.add(m);
+  if (solid) {
+    walls.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, id: 'sun-wall', lvl: 0 });
+    wallMeshes.push(m);
+  }
+  return m;
+}
+function buildSunTemple() {
+  if (sunBuilt) return;
+  sunBuilt = true;
+  sunBox(123, -.15, 61, 36, .3, 24);                        // courtyard floor
+  sunBox(123, 2.2, 49.6, 36, 4.4, .9, true);                // north wall
+  sunBox(123, 2.2, 72.4, 36, 4.4, .9, true);                // south wall
+  sunBox(105.4, 2.2, 61, .9, 4.4, 23.6, true);              // west wall
+  sunBox(140.6, 2.2, 61, .9, 4.4, 23.6, true);              // east wall
+  // colonnade along both long sides
+  for (const x of [110, 118, 126, 134]) for (const z of [52.4, 69.6]) {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(.5, .62, 4.4, 10), pyrStoneMat);
+    c.position.set(x, 2.2, z); c.castShadow = !isTouch; scene.add(c);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.5, .3, 1.5), pyrStoneMat);
+    cap.position.set(x, 4.45, z); scene.add(cap);
+    walls.push({ minX: x - .55, maxX: x + .55, minZ: z - .55, maxZ: z + .55, id: 'sun-column', lvl: 0 });
+  }
+  // sun altar in the middle, with a carved disc facing the player
+  sunBox(123, .45, 61, 5.2, .9, 5.2, true);
+  sunBox(123, 1.0, 61, 3.6, .25, 3.6);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, .16, 24), pyrGoldMat);
+  disc.rotation.x = Math.PI / 2; disc.position.set(123, 2.0, 58.5); scene.add(disc);
+  for (let i = 0; i < 12; i++) {
+    const ray = new THREE.Mesh(new THREE.BoxGeometry(.1, .42, .1), pyrGoldMat);
+    const a = i / 12 * Math.PI * 2;
+    ray.position.set(123 + Math.cos(a) * 1.42, 2.0 + Math.sin(a) * 1.42, 58.5); ray.rotation.z = -a; scene.add(ray);
+  }
+  sunLamp = new THREE.PointLight(0xffd07a, isTouch ? 2.4 : 4.2, 20, 1.4);
+  sunLamp.position.set(123, 4.2, 61); scene.add(sunLamp);
+  // wall torches for the yard
+  for (const p of [[108, 51.2], [138, 51.2], [108, 70.8], [138, 70.8]]) {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(.045, .075, .7, 7), woodDark);
+    stem.position.set(p[0], 2.15, p[1]); scene.add(stem);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 7), new THREE.MeshBasicMaterial({ color: 0xffa344 }));
+    flame.scale.y = 1.5; flame.position.set(p[0], 2.58, p[1]); scene.add(flame);
+    sunFlames.push({ mesh: flame, phase: Math.random() * 8 });
+  }
+  // the clue: a sun disc tablet with the order carved on it
+  const tablet = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, .14), pyrGoldMat);
+  tablet.position.set(123, 1.7, 49.95); scene.add(tablet);
+  thing(123, 51.2, 'اقرأ قرص الشمس', () => {
+    sunClue = true; S.sunClue = true; objective(); sfxPickup();
+    panel('<h3>قرص الشمس</h3>أربع شعلات حوالين المذبح، وتحتها الترتيب محفور: <b>٣ — ١ — ٤ — ٢</b>. الشعلة اللي على الرقم ٣ الأول، وبعدها ١، وبعدها ٤، وبعدها ٢. لو غلطت، كل النار بتنطفي.', [['تمام', closePanel]]);
+  }, null, () => S.ch === 6 && !sunSolved, 0);
+  // four braziers round the altar
+  const spots = [[119.6, 57.6], [126.4, 57.6], [119.6, 64.4], [126.4, 64.4]];
+  spots.forEach((sp, i) => {
+    const g = new THREE.Group(); g.position.set(sp[0], 0, sp[1]); scene.add(g);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.12, .2, 1.0, 8), pyrStoneMat); leg.position.y = .5; g.add(leg);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.46, .28, .38, 12), pyrGoldMat); bowl.position.y = 1.12; g.add(bowl);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 7), new THREE.MeshBasicMaterial({ color: 0xffb055 }));
+    flame.scale.y = 1.7; flame.position.y = 1.45; flame.visible = false; g.add(flame);
+    const num = new THREE.Mesh(new THREE.BoxGeometry(.3, .3, .06), pyrGoldMat);
+    num.position.set(0, .78, .24); g.add(num);
+    walls.push({ minX: sp[0] - .5, maxX: sp[0] + .5, minZ: sp[1] - .5, maxZ: sp[1] + .5, id: 'sun-brazier', lvl: 0 });
+    sunBraziers.push({ g, flame, n: i + 1, lit: false });
+    thing(sp[0], sp[1] + 1.0, 'ولّع الشعلة ' + (i + 1), () => {
+      if (sunSolved) { sub('الشعلات الأربعة ولعوا خلاص.', 2000); return; }
+      if (sunOrder[sunIdx] !== i + 1) {
+        sunBraziers.forEach(b => { b.lit = false; b.flame.visible = false; });
+        sunIdx = 0; sfxWrong();
+        sub('الشعلة ' + (i + 1) + ' مش التالية. الترتيب من الأول: ٣ — ١ — ٤ — ٢.', 3200);
+        return;
+      }
+      sunBraziers[i].lit = true; sunBraziers[i].flame.visible = true; sunIdx++;
+      tone(430 + sunIdx * 90, .18, .1, 'triangle');
+      if (sunIdx === 4) {
+        sunSolved = true; S.sunSolved = true; objective(); sfxWin();
+        if (sunLamp) sunLamp.intensity = isTouch ? 4.6 : 7.4;
+        sub('الشعلات الأربعة ولعوا بالترتيب. باب المعبد اتفتح.', 4000);
+      } else sub('الشعلة ' + (i + 1) + ' ولعت (' + sunIdx + '/4).', 1800);
+    }, null, () => S.ch === 6 && !sunSolved, 0);
+  });
+  // exit gate in the south wall
+  const pivot = new THREE.Group(); pivot.position.set(123, 0, 71.9); scene.add(pivot);
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.2, .7), pyrStoneMat); leaf.position.y = 2.1; pivot.add(leaf);
+  const col = { minX: 120.8, maxX: 125.2, minZ: 71.5, maxZ: 72.3, id: 'sun-gate', lvl: 0 }; walls.push(col);
+  sunGate = { pivot, leaf, col, open: false, t: 0 };
+  thing(123, 70.6, 'اطلع من معبد الشمس', () => {
+    if (!sunSolved) { sub('الباب مقفول. ولّع الشعلات الأربعة بالترتيب اللي على القرص.', 2800); return; }
+    sunDone = true; S.sunDone = true; objective(); sfxWin();
+    panel('<h3>نهاية الفصل السادس: معبد الشمس</h3>كريم طلع من المعبد، والشمس بتطلع على الرمل. بس اللي كان ماشي وراه لسه ما وصلش...', [['تمام', closePanel]]);
+  }, null, () => S.ch === 6 && sunSolved && !sunDone, 0);
+}
+let sunGate = null;
+function buildSunEnemies() {
+  if (sunEnemiesSpawned) return;
+  sunEnemiesSpawned = true;
+  spawnEnemy('anubis', 112, 56); spawnEnemy('anubis', 134, 66);
+}
+function sunTick(dt) {
+  if (S.ch !== 6 || !sunBuilt) return;
+  const t = clock.elapsedTime;
+  for (const f of sunFlames) f.mesh.material.color.setHex(Math.sin(t * 9 + f.phase) > 0 ? 0xffc070 : 0xff8a30);
+  sunBraziers.forEach((b, i) => {
+    if (b.lit) { const k = 1 + Math.sin(t * 11 + i) * .12; b.flame.scale.set(k, 1.7 * k, k); }
+  });
+  if (sunLamp) sunLamp.intensity = (sunSolved ? (isTouch ? 4.6 : 7.4) : (isTouch ? 2.4 : 4.2)) * (.94 + Math.sin(t * 6.2) * .06);
+  if (sunGate) {
+    sunGate.open = sunSolved;
+    sunGate.t += ((sunGate.open ? 1 : 0) - sunGate.t) * Math.min(1, dt * 1.5);
+    sunGate.pivot.position.y = -sunGate.t * 4.3;
+    sunGate.col.open = sunGate.t > .7;
+  }
+}
+function startChapter6() {
+  closePanel(); S.ch = 6; S.sunSolved = false; S.sunDone = false;
+  sunSolved = false; sunDone = false; sunIdx = 0; sunEnemiesSpawned = false;
+  sunBraziers.forEach(b => { b.lit = false; b.flame.visible = false; });
+  if (sunGate) { sunGate.open = false; sunGate.t = 0; sunGate.pivot.position.y = 0; sunGate.col.open = false; }
+  enemies.length = 0;
+  const f = $('fade'); f.style.opacity = 1;
+  setTimeout(() => {
+    lights.forEach(o => { o.l.visible = false; });
+    buildSunTemple(); level = 0;
+    player.position.set(123, 0, 68); player.rotation.y = Math.PI;
+    look.yaw = yaw = Math.PI; look.pitch = pitch = .16; snapCam = true;
+    scene.fog.color.set(0x2a2233); scene.fog.density = .012; skyMat.uniforms.n.value = 1;
+    sun.intensity = .55; hemi.intensity = .6; hemi.color.set(0x9b93c0);
+    scene.environmentIntensity = .18; renderer.toneMappingExposure = 1.08;
+    objective(); f.style.opacity = 0;
+    sub('الفصل السادس: معبد الشمس. ساحة مفتوحة وأربع شعلات حوالين المذبح. في حاجة بتتحرك بين العمد.', 7500);
   }, 1200);
 }
 
@@ -2415,6 +2582,7 @@ function hitEnemy(e, d) {
 function enemyTick(dt) {
   if (S.ch === 3) { if (!catBuilt) return; buildEnemies(); }
   else if (S.ch === 4) { if (!S.sphinxSeen) return; buildPyramidEnemies(); }
+  else if (S.ch === 6) { if (!sunBuilt) return; buildSunEnemies(); }
   else return;
   if (S.artifact && !priestSpawned) { priestSpawned = true; const p = spawnEnemy('priest', 199, 0); sub('الكاهن الأسود ظهر في الضلمة... «حط الجعران مكانه».', 6000); noiseBurst(.6, 150, 1, .3, 'lowpass'); }
   for (const e of enemies) {
@@ -2452,4 +2620,4 @@ function enemyTick(dt) {
 }
 function resetEnemies() { for (const e of enemies) if (!e.dead) { e.x = e.hx; e.z = e.hz; e.hp = e.max; e.bar.visible = false; } }
 
-window.__game = { startChapter5, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
