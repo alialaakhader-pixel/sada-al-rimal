@@ -1749,9 +1749,13 @@ function spikeTrap(x, z, off = 0) {
   g.position.set(x, 0, z); scene.add(g);
   const col = { minX: x - .6, maxX: x + .6, minZ: z - .75, maxZ: z + .75, id: 'spike', lvl: 0 }; walls.push(col);
   const rec = { g, col, off, model: 'dungeon-spike-trap' }; trapGroups.push(rec); catSpikes.push(rec);
-  rec.fit = () => fitTrapModel(g, 'dungeon-spike-trap', 1.35, 1.55);
+  rec.fit = () => {
+    const ok = fitTrapModel(g, 'dungeon-spike-trap', 1.35, 1.55);
+    if (ok) g.children.forEach(c => { if (c.geometry && c.geometry.type === 'ConeGeometry') c.visible = false; });
+    return ok;
+  };
   loadTrapModel('dungeon-spike-trap', 1.35, 1.55);
-  if (rec.fit()) g.children.slice(0, 12).forEach(c => { if (c.geometry && c.geometry.type === 'ConeGeometry') c.visible = false; });
+  rec.fit();
 }
 function bladeTrap(x, off = 0) {
   const piv = new THREE.Group(); piv.position.set(x, 3.35, 0); scene.add(piv);
