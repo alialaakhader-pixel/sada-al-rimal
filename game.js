@@ -192,7 +192,7 @@ const KAYKIT_SRC = {
   'upperleg.r': 'thigh_r', 'lowerleg.r': 'calf_r', 'foot.r': 'foot_r', 'toes.r': 'toe_r'
 };
 const LOGICAL = {
-  hips: ['hips'], spine: ['spine'], chest: ['spine2', 'chest'], neck: ['neck'], head: ['head'],
+  hips: ['hips'], spine: ['spine'], chest: ['spine2', 'spine02', 'chest'], neck: ['neck'], head: ['head'],
   upperarm_l: ['leftarm', 'upperarml'], forearm_l: ['leftforearm', 'lowerarml'], hand_l: ['lefthand', 'handl'],
   upperarm_r: ['rightarm', 'upperarmr'], forearm_r: ['rightforearm', 'lowerarmr'], hand_r: ['righthand', 'handr'],
   thigh_l: ['leftupleg', 'upperlegl'], calf_l: ['leftleg', 'lowerlegl'], foot_l: ['leftfoot', 'footl'], toe_l: ['lefttoebase', 'toesl'],
@@ -781,11 +781,66 @@ function configureHero(gltf, sourceName) {
   window.__charLoaded = clips.length;
   console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
   buildHeroClips();
+  // A natural idle for realistic rigs: the KayKit idle holds its arms away from
+  // the body for blocky characters, which reads as a bind pose on a human mesh.
+  // Retarget the authored idle/walk from the CC0 tevy Casual Walker instead.
+  if (!natSrc) loader.load('assets/char/casual_walker_lod1.glb', g => {
+    natSrc = g;
+    const n = applyNaturalClips();
+    console.info('natural idle loaded:', n, 'clips');
+  }, undefined, e => console.warn('natural idle source failed', e));
+  applyNaturalClips();
 }
 let heroPriority = 0;
 // KayKit clip library (CC0) loaded once and retargeted onto whatever hero rig wins.
 let kkLib = null, heroBones = null;
 const heroNative = new Set();
+let natSrc = null;
+// tevy rig bone names -> logical joints (KayKit's map does not name forearms,
+// thighs, calves or toes on this skeleton).
+const TEVY_SRC = {
+  hips: 'hips', spine: 'spine', chest: 'chest', neck: 'neck', head: 'head',
+  upperarm_L: 'upperarm_l', forearm_L: 'forearm_l', hand_L: 'hand_l',
+  upperarm_R: 'upperarm_r', forearm_R: 'forearm_r', hand_R: 'hand_r',
+  thigh_L: 'thigh_l', calf_L: 'calf_l', foot_L: 'foot_l', toe_L: 'toe_l',
+  thigh_R: 'thigh_r', calf_R: 'calf_r', foot_R: 'foot_r', toe_R: 'toe_r'
+};
+// Re-bake the natural idle/walk onto whichever hero rig is live right now.
+let armFix = null;
+// Karim's mesh is bound in an A-pose; the CC0 idle is authored from an arms-down
+// rest, so the delta retarget leaves his arms out. Measure the gap once at the
+// live pose and carry the offset on the upper arms every frame.
+function buildArmFix() {
+  const L = logicalBones(heroVisualRoot); armFix = [];
+  heroVisualRoot.updateMatrixWorld(true);
+  for (const [side, up, fore] of [['l', 'upperarm_l', 'forearm_l'], ['r', 'upperarm_r', 'forearm_r']]) {
+    const ua = L[up], fa = L[fore]; if (!ua || !fa || !ua.parent) continue;
+    const a = new THREE.Vector3().setFromMatrixPosition(ua.matrixWorld);
+    const b = new THREE.Vector3().setFromMatrixPosition(fa.matrixWorld);
+    const cur = b.sub(a).normalize();
+    const sgn = side === 'l' ? 1 : -1;
+    const tgt = new THREE.Vector3(0.20 * sgn, -0.97, 0.02).normalize();
+    if (cur.dot(tgt) > 0.985) continue;
+    const R = new THREE.Quaternion().setFromUnitVectors(cur, tgt);
+    const pw = ua.parent.getWorldQuaternion(new THREE.Quaternion());
+    armFix.push([ua, pw.clone().invert().multiply(R).multiply(pw)]);
+  }
+  console.info('arm fix bones:', armFix.length);
+  window.__armFix = armFix.length;
+}
+function applyNaturalClips() {
+  if (!natSrc || !heroVisualRoot || !mixer) return 0;
+  const pick = re => (natSrc.animations || []).find(c => re.test(c.name));
+  let n = 0;
+  for (const [key, re] of [['Idle', /^idle$/i], ['Walk', /^walk$/i]]) {
+    const clip = pick(re); if (!clip) continue;
+    const rt = bakeRetarget(clip, natSrc.scene, heroVisualRoot, 24, TEVY_SRC);
+    if (!rt) continue;
+    acts[key] = mixer.clipAction(rt); heroNative.add(key); n++;
+  }
+  if (n) { curAct = null; playAct('Idle', 0); window.__natApplied = n; buildArmFix(); }
+  return n;
+}
 function buildHeroClips() {
   if (!HERO_RETARGET || !kkLib || !heroVisualRoot || !mixer) return 0;
   const find = re => (kkLib.animations || []).find(c => re.test(c.name));
@@ -810,6 +865,7 @@ function buildHeroClips() {
     if (rt) { acts.Swim = mixer.clipAction(rt); acts.Crawl = acts.Swim; built++; }
   }
   if (built) { window.__heroClips = Object.keys(acts); console.info('hero clips retargeted:', built, Object.keys(acts).join(',')); }
+  applyNaturalClips();
   return built;
 }
 let ualLib = null;
@@ -1497,6 +1553,11 @@ function frame(now) {
   if (mixer) mixer.update(dt);
   for (const mx of extraMixers) mx.update(dt);
   armOverlay(dt);
+  // armOverlay rewrites the upper arms from the A-pose rest every frame, so the
+  // arms-down offset has to land after it, on top of the overlay's swing.
+  if (armFix && (curAct === acts.Idle || curAct === acts.Walk)) {
+    for (const [b, q] of armFix) b.quaternion.premultiply(q);
+  }
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
