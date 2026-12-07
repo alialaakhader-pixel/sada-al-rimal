@@ -1579,9 +1579,73 @@ function frame(now) {
 camPos.set(0, 2.7, 11.2);
 objective(); requestAnimationFrame(frame);
 
+// ---- progress save -------------------------------------------------------
+// A phone player closes the app constantly, so remember the chapter, the money,
+// the weapon and the story flags, and offer to continue from the title screen.
+const SAVE_KEY = 'sada_save_v2';
+const SAVE_FLAGS = ['done', 'ch2done', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved',
+  'pyramidDone', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'artifact', 'sold', 'talked'];
+const STORY_CH = { 1: 1, 4: 2, 2: 3, 3: 4, 5: 5, 6: 6 };
+let resuming = false;
+function saveGame() {
+  if (!started || resuming) return;
+  // Nothing worth remembering until the first chapter is behind him.
+  if (S.ch === 1 && !S.done && !S.ch2done) return;
+  try {
+    const flags = {}; for (const k of SAVE_FLAGS) if (S[k] !== undefined) flags[k] = S[k];
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, ch: S.ch, money: S.money, hp: S.hp,
+      hunger: S.hunger, energy: S.energy, weapon: S.weapon, weapons: S.weapons,
+      plates: S.plates, plateIdx: S.plateIdx, flags, ts: Date.now() }));
+  } catch (e) { }
+}
+function readSave() {
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 2 ? s : null; } catch (e) { return null; }
+}
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
+function applySave(s) {
+  if (STORY_CH[s.ch]) S.ch = s.ch;
+  if (typeof s.money === 'number') S.money = s.money;
+  if (typeof s.hp === 'number') S.hp = s.hp;
+  if (typeof s.hunger === 'number') S.hunger = s.hunger;
+  if (typeof s.energy === 'number') S.energy = s.energy;
+  if (s.weapons) S.weapons = s.weapons;
+  if (s.weapon) S.weapon = s.weapon;
+  if (s.plates) S.plates = s.plates;
+  if (typeof s.plateIdx === 'number') S.plateIdx = s.plateIdx;
+  for (const k in (s.flags || {})) S[k] = s.flags[k];
+  try { hudRPG(); } catch (e) { }
+  try { equip(S.weapon); } catch (e) { }
+}
+function resumeGame() {
+  let s = null; try { s = readSave(); } catch (e) { }
+  if (!s) return false;
+  try { applySave(s); } catch (e) { console.warn('apply failed', e); }
+  resuming = false;
+  const go = { 4: startChapter2, 2: startVillageChapter, 3: enterCatacombs, 5: startChapter5, 6: startChapter6 }[s.ch];
+  if (go) setTimeout(() => { try { go(); } catch (e) { console.warn('resume failed', e); } }, 2600);
+  sub('رجعنا من حيث ما وقفت: الفصل ' + (STORY_CH[s.ch] || 1), 4200);
+  return true;
+}
+window.addEventListener('pagehide', saveGame);
+setInterval(saveGame, 10000);
+
 $('go').textContent = 'ابدأ اللعب'; window.__ready = true;
+{
+  const sv = readSave();
+  if (sv && STORY_CH[sv.ch]) {
+    $('go').textContent = 'كمّل من الفصل ' + STORY_CH[sv.ch];
+    $('go').dataset.resume = '1';
+    const fresh = document.createElement('button');
+    fresh.textContent = 'من الأول';
+    fresh.style.cssText = 'margin-top:10px;background:#0000;border:1px solid #e8b85c66;color:#e8b85c;border-radius:8px;padding:6px 14px;font-size:14px';
+    fresh.onclick = (ev) => { ev.stopPropagation(); clearSave(); delete $('go').dataset.resume; $('go').textContent = 'ابدأ اللعب'; fresh.remove(); };
+    $('go').after(fresh);
+  }
+}
 $('go').onclick = () => {
-  initAudio(); $('start').style.display = 'none'; started = true; try { if (!window.__noWorld) { loadWorld(); } loadModels(); } catch (e) { console.warn(e); }
+  initAudio(); $('start').style.display = 'none'; started = true;
+  const doResume = $('go').dataset.resume === '1';
+  if (doResume) { delete $('go').dataset.resume; resuming = true; setTimeout(resumeGame, 1200); } try { if (!window.__noWorld) { loadWorld(); } loadModels(); } catch (e) { console.warn(e); }
   sub('بعد المغرب. العربية وقفت قدام بيت أبوك، والريح بتصفّر...', 6000);
   if (isTouch) { try { const p = (document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : null); (p && p.then ? p : Promise.resolve()).then(() => (screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : null)).catch(() => {}); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 };
@@ -2876,4 +2940,4 @@ function enemyTick(dt) {
 }
 function resetEnemies() { for (const e of enemies) if (!e.dead) { e.x = e.hx; e.z = e.hz; e.hp = e.max; e.bar.visible = false; } }
 
-window.__game = { startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { saveGame, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
