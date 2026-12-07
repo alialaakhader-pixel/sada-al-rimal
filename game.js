@@ -1694,6 +1694,7 @@ function decorHouse() {
 const CB = { x0: 146, x1: 212, z0: -9, z1: 9 };
 let catBuilt = false, catDoor = null;
 const catSpikes = [], catBlades = [], catLights = [], catPlates = [], catPool = [], catCull = ['catC1', 'catC2', 'catC3', 'catC4', 'catPil1', 'catPil2'];
+window.__catSpikes = catSpikes;
 let catPoolT = 0;
 const CAT_ORDER = [2, 0, 3, 1]; // III, I, IV, II
 function catStone() { return new THREE.MeshStandardMaterial({ map: sandTex, color: 0x8f8676, bumpMap: sandTex, bumpScale: 1.2, roughness: 1 }); }
@@ -1712,12 +1713,37 @@ function torch(x, z, y = 2.3) {
   g.add(stick, flame); g.position.set(x, y, z); scene.add(g);
   catLights.push({ pos: new THREE.Vector3(x, y + .15, z), flame, base: 7.5 });
 }
+// Real downloaded trap models (tevy, CC0-1.0). Each loads once, then clones into
+// every trap of that kind, fitted to the collider footprint.
+const trapProto = {}, trapGroups = [];
+function fitTrapModel(g, name, fitW, fitD) {
+  const p = trapProto[name]; if (!p) return false;
+  const o = p.src.clone(true);
+  o.scale.setScalar(p.s);
+  o.position.set(-p.c.x * p.s, -p.minY * p.s, -p.c.z * p.s);
+  o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  g.add(o); g.userData.__model = name;
+  return true;
+}
+function loadTrapModel(name, fitW, fitD) {
+  if (trapProto[name]) return;
+  loader.load('assets/traps/' + name + '.glb', g => {
+    const src = g.scene; src.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(src), size = bb.getSize(new THREE.Vector3());
+    const s = Math.min(fitW / (size.x || 1), fitD / (size.z || 1));
+    trapProto[name] = { src, s, minY: bb.min.y, c: bb.getCenter(new THREE.Vector3()) };
+    for (const rec of trapGroups) if (rec.model === name && !rec.g.userData.__model) fitTrapModel(rec.g, name, fitW, fitD);
+    console.info('trap model ready:', name, 'scale', s.toFixed(3));
+  }, undefined, e => console.warn('trap model failed', name, e));
+}
 function spikeTrap(x, z, off = 0) {
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x8d8d8d, metalness: .75, roughness: .35 });
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.085, .62, 6), m); c.position.set(-.45 + i * .3, .3, -.4 + j * .4); g.add(c); }
   g.position.set(x, 0, z); scene.add(g);
   const col = { minX: x - .6, maxX: x + .6, minZ: z - .75, maxZ: z + .75, id: 'spike', lvl: 0 }; walls.push(col);
-  catSpikes.push({ g, col, off });
+  const rec = { g, col, off, model: 'dungeon-spike-trap' }; trapGroups.push(rec); catSpikes.push(rec);
+  loadTrapModel('dungeon-spike-trap', 1.35, 1.55);
+  if (fitTrapModel(g, 'dungeon-spike-trap', 1.35, 1.55)) g.children.slice(0, 12).forEach(c => { if (c.geometry && c.geometry.type === 'ConeGeometry') c.visible = false; });
 }
 function bladeTrap(x, off = 0) {
   const piv = new THREE.Group(); piv.position.set(x, 3.35, 0); scene.add(piv);
