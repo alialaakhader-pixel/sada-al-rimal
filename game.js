@@ -1982,7 +1982,7 @@ function buildPyramidChapter() {
       const k = 1.2 / (size.x || 1);           // widest part is the ball: about 1.2m across
       m.scale.setScalar(k); m.updateMatrixWorld(true);
       const b2 = new THREE.Box3().setFromObject(m);
-      m.position.set(108.5 - (b2.min.x + b2.max.x) / 2, .4 - b2.min.y, -(b2.min.z + b2.max.z) / 2);
+      m.position.set(108.5 - (b2.min.x + b2.max.x) / 2, .6 - b2.min.y, -(b2.min.z + b2.max.z) / 2);
       scene.add(m);
       const mesh = m.getObjectByProperty('isMesh', true);
       if (mesh) {
