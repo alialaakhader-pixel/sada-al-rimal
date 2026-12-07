@@ -1969,21 +1969,28 @@ function buildPyramidChapter() {
     teeth.position.set(0,-1.79,0); rig.add(teeth);
     pyramidCrushers.push({rig,slab,x,phase,warning:0,down:0});
   });
-  // Swinging mace trap (CC-BY-4.0, Ryukuza): a second hazard in the entry
-  // corridor, hung from the ceiling so it sweeps the middle of the passage.
+  // Swinging mace trap (CC-BY-4.0, Ryukuza): hangs in the narrow entry passage
+  // and sweeps across it, so the player has to time a run past the ball.
   if (!window.__maceTrapLoaded) {
     window.__maceTrapLoaded = true;
     new GLTFLoader().load('assets/props/mace_trap/scene.gltf', gltf => {
       const m = gltf.scene;
       m.name = 'maceTrap';
       m.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.frustumCulled = false;
-        if (o.material) { o.material.emissive = new THREE.Color(0x6b4a20); o.material.emissiveIntensity = .5; o.material.color.multiplyScalar(1.25); } } });
+        if (o.material) { o.material.emissive = new THREE.Color(0x6b4a20); o.material.emissiveIntensity = .35; } } });
       const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
-      const k = 2.4 / (size.y || 1);
+      const k = 1.2 / (size.x || 1);           // widest part is the ball: about 1.2m across
       m.scale.setScalar(k); m.updateMatrixWorld(true);
       const b2 = new THREE.Box3().setFromObject(m);
-      m.position.set(119.5 - (b2.min.x + b2.max.x) / 2, 4.15 - b2.max.y, -(b2.min.z + b2.max.z) / 2);
+      m.position.set(108.5 - (b2.min.x + b2.max.x) / 2, .4 - b2.min.y, -(b2.min.z + b2.max.z) / 2);
       scene.add(m);
+      const mesh = m.getObjectByProperty('isMesh', true);
+      if (mesh) {
+        mesh.geometry.computeBoundingBox();
+        const glow = new THREE.PointLight(0xffc070, 2.2, 6, 2);
+        glow.position.copy(mesh.geometry.boundingBox.getCenter(new THREE.Vector3()));
+        mesh.add(glow);
+      }
       // Visible ceiling chain and mount, so the trap never reads as a floating ball.
       const maceChainMat = new THREE.MeshStandardMaterial({color:0x7a6f5c, metalness:.6, roughness:.55});
       for (let y = 4.45, i = 0; y > m.position.y + .05; y -= .24, i++) {
@@ -1995,9 +2002,6 @@ function buildPyramidChapter() {
       const maceMount = new THREE.Mesh(new THREE.BoxGeometry(1.0, .26, 1.0), pyrStoneMat);
       maceMount.position.set(m.position.x, 4.58, m.position.z);
       maceMount.castShadow = !isTouch; scene.add(maceMount);
-      const maceGlow = new THREE.PointLight(0xffd9a0, 1.6, 10, 2);
-      maceGlow.position.set(m.position.x + .6, m.position.y + .8, m.position.z + .8);
-      scene.add(maceGlow);
       if (gltf.animations && gltf.animations.length) {
         const mx = new THREE.AnimationMixer(m);
         const a = mx.clipAction(gltf.animations[0]); a.play();
