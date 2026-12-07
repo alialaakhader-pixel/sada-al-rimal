@@ -1929,12 +1929,12 @@ function buildPyramidEnemies() {
 }
 function buildPyramidChapter() {
   if(pyramidBuilt)return; pyramidBuilt=true;
-  const floorMap = pbrTex('assets/tex/floor_diff.jpg', true, 20, 10);
-  const floorNor = pbrTex('assets/tex/floor_nor.jpg', false, 20, 10);
-  const floorRgh = pbrTex('assets/tex/floor_rough.jpg', false, 20, 10);
+  const floorMap = pbrTex('assets/tex/tile_diff.jpg', true, 14, 7);
+  const floorNor = pbrTex('assets/tex/tile_nor.jpg', false, 14, 7);
+  const floorRgh = pbrTex('assets/tex/tile_rough.jpg', false, 14, 7);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,18.4),new THREE.MeshStandardMaterial({color:0xffffff,map:floorMap,normalMap:floorNor,roughnessMap:floorRgh,roughness:1}));
   floor.rotation.x=-Math.PI/2; floor.position.set(124,.025,0); floor.receiveShadow=!isTouch; scene.add(floor);
-  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(40,18.4),new THREE.MeshStandardMaterial({color:0x27221b,roughness:1,side:THREE.DoubleSide}));
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(40,18.4),new THREE.MeshStandardMaterial({color:0x6a5c48,map:pbrTex('assets/tex/wall_diff.jpg',true,8,4),normalMap:pbrTex('assets/tex/wall_nor.jpg',false,8,4),roughness:1,side:THREE.DoubleSide}));
   ceiling.rotation.x=Math.PI/2; ceiling.position.set(124,4.35,0); scene.add(ceiling);
   pyrBox(124,2.05,-9.35,40,4.1,.5,pyrStoneMat,true);
   pyrBox(124,2.05,9.35,40,4.1,.5,pyrStoneMat,true);
