@@ -741,15 +741,37 @@ function configureHero(gltf, sourceName) {
   for (const key of Object.keys(acts)) delete acts[key];
   curAct = null;
   const clips = gltf.animations || [];
+  heroNative.clear();
   for (const clip of clips) {
     const action=mixer.clipAction(clip);
     const n=clip.name.toLowerCase();
     if (/idle|stand|breath/.test(n)) acts.Idle=action;
-    if (/walk/.test(n)) acts.Walk=action;
-    if (/run|sprint/.test(n)) acts.Run=action;
+    if (/walk/.test(n)) { acts.Walk=action; heroNative.add('Walk'); }
+    if (/run|sprint/.test(n)) { acts.Run=action; heroNative.add('Run'); }
     if (/jump/.test(n)) acts.Jump=action;
   }
-  if(!acts.Idle && clips[0]) acts.Idle=mixer.clipAction(clips[0]);
+  // Karim's Adventurer.glb carries one baked Mixamo cycle named "mixamo.com".
+  // Bind it as his own walk, with the hips root motion dropped and the keys
+  // normalised, so the stride comes from his own clip instead of a retarget.
+  if (!acts.Walk && clips.length === 1 && clips[0]) {
+    const c = clips[0];
+    // Build a fresh clip from the rotation tracks only: a new clip object gets
+    // its own bindings, and with no translation tracks at all the hips can no
+    // longer drag the body off the player origin.
+    const rotTracks = [];
+    for (const t of c.tracks) {
+      if (!/\.quaternion$/.test(t.name)) continue;
+      const v = t.values;
+      for (let i = 0; i < v.length; i += 4) {
+        const m = Math.hypot(v[i], v[i+1], v[i+2], v[i+3]) || 1;
+        v[i] /= m; v[i+1] /= m; v[i+2] /= m; v[i+3] /= m;
+      }
+      rotTracks.push(t);
+    }
+    const own = new THREE.AnimationClip('own_walk', c.duration, rotTracks);
+    acts.Walk = mixer.clipAction(own); heroNative.add('Walk');
+  }
+  if(!acts.Idle && clips[0] && !heroNative.has('Walk')) acts.Idle=mixer.clipAction(clips[0]);
   window.__kareemRig=null;
   window.__heroBoneCount=0;
   window.__charLoaded=clips.length;
@@ -762,6 +784,7 @@ function configureHero(gltf, sourceName) {
 let heroPriority = 0;
 // KayKit clip library (CC0) loaded once and retargeted onto whatever hero rig wins.
 let kkLib = null, heroBones = null;
+const heroNative = new Set();
 function buildHeroClips() {
   if (!HERO_RETARGET || !kkLib || !heroVisualRoot || !mixer) return 0;
   const find = re => (kkLib.animations || []).find(c => re.test(c.name));
@@ -772,6 +795,7 @@ function buildHeroClips() {
     Attack: /(?:Melee.*(?:Slice|Attack)|(?:Slice|Attack).*Melee|Unarmed.*Attack|Punch)/i };
   let built = 0;
   for (const key in map) {
+    if (heroNative.has(key)) continue;
     const clip = find(map[key]); if (!clip) continue;
     const rt = bakeRetarget(clip, kkLib.scene, heroVisualRoot, 24) || retargetHumanoid(clip, kkLib.scene, heroVisualRoot); if (!rt) continue;
     const a = mixer.clipAction(rt); acts[key] = a; built++;
@@ -1434,7 +1458,7 @@ function frame(now) {
         if (isProne) playAct(acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle'), .16);
         else playAct(run ? 'Run' : 'Walk', .16);
       }
-      if (acts.Walk) acts.Walk.timeScale = Math.max(.72, speed / 2.4);
+      if (acts.Walk) acts.Walk.timeScale = Math.min(1.6, Math.max(.8, speed / 1.6));
       if (acts.Run) acts.Run.timeScale = Math.max(.82, speed / 5.0);
       if (acts.Crawl && acts.Crawl !== acts.LieIdle) acts.Crawl.timeScale = Math.max(.78, speed / .72);
     } else if (!actionBusy) playAct(sitting && acts.Sit ? 'Sit' : (isProne ? (acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle')) : 'Idle'), .22);
