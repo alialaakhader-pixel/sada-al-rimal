@@ -2382,28 +2382,6 @@ function buildSunTemple() {
     sunDone = true; S.sunDone = true; objective(); sfxWin();
     panel('<h3>نهاية الفصل السادس: معبد الشمس</h3>كريم طلع من المعبد، والشمس بتطلع على الرمل. بس اللي كان ماشي وراه لسه ما وصلش...', [['تمام', closePanel]]);
   }, null, () => S.ch === 6 && sunSolved && !sunDone, 0);
-  // Sanctum behind the sun gate, dressed with the Egyptian tomb set (CC-BY-4.0, dreadwolf_entertainment).
-  if (!window.__sunSanctumBuilt) {
-    window.__sunSanctumBuilt = true;
-    sunBox(123, -.15, 80.6, 12, .3, 16);
-    sunBox(117.4, 2.2, 80.6, .9, 4.4, 16.4, true);
-    sunBox(128.6, 2.2, 80.6, .9, 4.4, 16.4, true);
-    sunBox(123, 2.2, 88.9, 12.2, 4.4, .9, true);
-    sunBox(123, 4.5, 80.6, 12, .3, 16.4);
-    const sanctumLamp = new THREE.PointLight(0xffcf88, 2.6, 14, 1.6);
-    sanctumLamp.position.set(123, 3.6, 77.4); scene.add(sanctumLamp);
-    loader.load('assets/props/tomb_sanctum/scene.glb', gltf => {
-      const shrine = gltf.scene;
-      shrine.name = 'sunSanctum';
-      shrine.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.frustumCulled = false; } });
-      const bb = new THREE.Box3().setFromObject(shrine), sz = bb.getSize(new THREE.Vector3());
-      const k = 5.6 / (sz.x || 1);
-      shrine.scale.setScalar(k); shrine.updateMatrixWorld(true);
-      const b2 = new THREE.Box3().setFromObject(shrine);
-      shrine.position.set(123 - (b2.min.x + b2.max.x) / 2, -.15 - b2.min.y, 71.9 - (b2.min.z + b2.max.z) / 2);
-      scene.add(shrine);
-    }, undefined, e => console.warn('sanctum failed', e));
-  }
 }
 let sunGate = null;
 function buildSunEnemies() {
