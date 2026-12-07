@@ -2809,6 +2809,12 @@ function openDealer() {
     else h += '«الأسلحة اللي معايا مفيش زيها في السوق. اللي معاه فلوس يشتري.»';
     for (const k of ['sword', 'axe', 'khopesh']) { const w = WEAPONS[k]; if (S.weapons[k]) btns.push([S.weapon === k ? '✔ ' + w.name : 'استخدم ' + w.name, () => { equip(k); sfxUI(); show(); }]); else btns.push(['اشتري ' + w.name + ' (' + w.price + ')', () => { if (S.money >= w.price) { S.money -= w.price; S.weapons[k] = true; equip(k); sfxPickup(); hudRPG(); show(); } else { sfxWrong(); sub('معاكش فلوس كفاية.', 2500); } }]); }
     if (S.weapon !== 'dagger') btns.push(['استخدم الخنجر', () => { equip('dagger'); show(); }]);
+    // Money has to buy survival, not only weapons.
+    btns.push([S.hp >= 100 ? 'باندج (60) — صحتك كاملة' : 'باندج (60) — يرجّع 45 صحة', () => {
+      if (S.hp >= 100) { sub('صحتك كاملة، مش محتاج باندج.', 2200); return; }
+      if (S.money < 60) { sfxWrong(); sub('معاكش فلوس كفاية.', 2500); return; }
+      S.money -= 60; S.hp = Math.min(100, S.hp + 45); hudRPG(); sfxPickup(); show();
+    }]);
     btns.push(['مع السلامة', closePanel]); panel(h, btns);
   };
   show();
