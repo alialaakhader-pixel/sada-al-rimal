@@ -847,12 +847,14 @@ function loadKareem(i) {
     loadKareem(i + 1);
   });
 }
-// Load the selected Adventurer Boy first. It always wins if it loads successfully.
-loader.load('assets/char/Adventurer.glb', gltf => {
+// Karim's body. The realistic CC0 young man is the default now; ?hero=boy keeps
+// the old Adventurer Boy available for comparison frames.
+const HERO_MODEL = /[?&]hero=boy/.test(location.search) ? 'assets/char/Adventurer.glb' : 'assets/char/Karim_man.glb';
+loader.load(HERO_MODEL, gltf => {
   if (heroPriority >= 3) return;
   try {
     heroPriority = 3;
-    configureHero(gltf, 'Adventurer Boy — primary Kareem');
+    configureHero(gltf, HERO_MODEL.indexOf('Adventurer') >= 0 ? 'Adventurer Boy — primary Kareem' : 'Grab3D Man base character (CC0 1.0) — primary Kareem');
   } catch (e) {
     heroPriority = Math.min(heroPriority, 2);
     console.warn('Adventurer Boy setup failed:', e);
