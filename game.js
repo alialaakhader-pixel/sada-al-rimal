@@ -1725,6 +1725,13 @@ function fitTrapModel(g, name, fitW, fitD) {
   g.add(o); g.userData.__model = name;
   return true;
 }
+function fitHangModel(piv, name, scale) {
+  const p = trapProto[name]; if (!p) return false;
+  const o = p.src.clone(true); o.scale.setScalar(scale);
+  o.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  piv.add(o); piv.userData.__model = name;
+  return true;
+}
 function loadTrapModel(name, fitW, fitD) {
   if (trapProto[name]) return;
   loader.load('assets/traps/' + name + '.glb', g => {
@@ -1732,7 +1739,7 @@ function loadTrapModel(name, fitW, fitD) {
     const bb = new THREE.Box3().setFromObject(src), size = bb.getSize(new THREE.Vector3());
     const s = Math.min(fitW / (size.x || 1), fitD / (size.z || 1));
     trapProto[name] = { src, s, minY: bb.min.y, c: bb.getCenter(new THREE.Vector3()) };
-    for (const rec of trapGroups) if (rec.model === name && !rec.g.userData.__model) fitTrapModel(rec.g, name, fitW, fitD);
+    for (const rec of trapGroups) if (rec.model === name && !rec.g.userData.__model) rec.fit();
     console.info('trap model ready:', name, 'scale', s.toFixed(3));
   }, undefined, e => console.warn('trap model failed', name, e));
 }
@@ -1742,15 +1749,20 @@ function spikeTrap(x, z, off = 0) {
   g.position.set(x, 0, z); scene.add(g);
   const col = { minX: x - .6, maxX: x + .6, minZ: z - .75, maxZ: z + .75, id: 'spike', lvl: 0 }; walls.push(col);
   const rec = { g, col, off, model: 'dungeon-spike-trap' }; trapGroups.push(rec); catSpikes.push(rec);
+  rec.fit = () => fitTrapModel(g, 'dungeon-spike-trap', 1.35, 1.55);
   loadTrapModel('dungeon-spike-trap', 1.35, 1.55);
-  if (fitTrapModel(g, 'dungeon-spike-trap', 1.35, 1.55)) g.children.slice(0, 12).forEach(c => { if (c.geometry && c.geometry.type === 'ConeGeometry') c.visible = false; });
+  if (rec.fit()) g.children.slice(0, 12).forEach(c => { if (c.geometry && c.geometry.type === 'ConeGeometry') c.visible = false; });
 }
 function bladeTrap(x, off = 0) {
   const piv = new THREE.Group(); piv.position.set(x, 3.35, 0); scene.add(piv);
   const arm = new THREE.Mesh(new THREE.BoxGeometry(.10, 2.0, .10), new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: .7, roughness: .5 })); arm.position.y = -1.0; piv.add(arm);
   const bl = new THREE.Mesh(new THREE.BoxGeometry(1.3, .70, .06), new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: .85, roughness: .3 })); bl.position.y = -1.85; bl.rotation.z = Math.PI / 2; piv.add(bl);
   const col = { minX: x - 1.3, maxX: x + 1.3, minZ: -.3, maxZ: .3, id: 'blade', lvl: 0 }; walls.push(col);
-  catBlades.push({ piv, col, off });
+  const rec = { g: piv, piv, col, off, model: 'dungeon-pendulum-blade' };
+  rec.fit = () => fitHangModel(piv, 'dungeon-pendulum-blade', 0.74);
+  trapGroups.push(rec); catBlades.push(rec);
+  loadTrapModel('dungeon-pendulum-blade', 1, 1);
+  if (rec.fit()) { arm.visible = false; bl.visible = false; }
 }
 function pressurePlate(x, z, idx) {
   const m = new THREE.MeshStandardMaterial({ color: 0x7d7362, roughness: .9, emissive: 0x000000 });
