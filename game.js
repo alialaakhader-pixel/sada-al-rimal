@@ -1743,6 +1743,22 @@ function loadTrapModel(name, fitW, fitD) {
     console.info('trap model ready:', name, 'scale', s.toFixed(3));
   }, undefined, e => console.warn('trap model failed', name, e));
 }
+// A downloaded CC0 prop dropped into an existing group, so it inherits that
+// group's animation and collision without new bookkeeping.
+function propModel(name, group, fitW, fitD) {
+  const rec = { g: group, model: name };
+  rec.fit = () => fitTrapModel(group, name, fitW, fitD);
+  trapGroups.push(rec);
+  loadTrapModel(name, fitW, fitD);
+  return rec.fit();
+}
+function propHang(name, group, scale) {
+  const rec = { g: group, model: name };
+  rec.fit = () => fitHangModel(group, name, scale);
+  trapGroups.push(rec);
+  loadTrapModel(name, 1, 1);
+  return rec.fit();
+}
 function spikeTrap(x, z, off = 0) {
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x8d8d8d, metalness: .75, roughness: .35 });
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.085, .62, 6), m); c.position.set(-.45 + i * .3, .3, -.4 + j * .4); g.add(c); }
@@ -2115,6 +2131,9 @@ function buildPyramidChapter() {
   for(let i=0;i<3;i++){
     const stone=new THREE.Mesh(new THREE.BoxGeometry(.72,.28,1.18),pyrStoneMat);
     stone.position.set(113.65+i*.82,.13,(i-1)*1.75); stone.castShadow=!isTouch; scene.add(stone);
+    stone.material.visible = false;
+    { const sg = new THREE.Group(); sg.position.y = -.13; stone.add(sg);
+      propModel(i % 2 ? 'granite-stepping-stone-2' : 'granite-stepping-stone-1', sg, 1.0, 1.35); }
     pyramidStones.push({mesh:stone,baseZ:stone.position.z,phase:i*1.9});
   }
   // A timed swinging blade guards the second corridor.
@@ -2122,6 +2141,8 @@ function buildPyramidChapter() {
   const chain=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.7,7),woodDark); chain.position.y=-.85; bladePivot.add(chain);
   const blade=new THREE.Mesh(new THREE.BoxGeometry(2.15,.16,.38),new THREE.MeshStandardMaterial({color:0x9da1a1,metalness:.88,roughness:.25}));
   blade.position.set(0,-1.72,0); blade.rotation.z=.08; bladePivot.add(blade);
+  chain.material.visible = false; blade.material.visible = false;
+  { const bg = new THREE.Group(); bladePivot.add(bg); propHang('dungeon-pendulum-blade', bg, .72); }
   pyramidBlades.push({pivot:bladePivot,blade,phase:.4});
   // Paired ceiling crushers: heavy stone slabs rise and slam down in alternating rhythm.
   // Their warning shake gives the player a readable timing window before crossing.
@@ -2244,7 +2265,7 @@ function pyramidTick(dt) {
   pyramidBlades.forEach(b=>{
     b.pivot.rotation.z=Math.sin(t*1.8+b.phase)*.62;
     const p=b.blade.getWorldPosition(new THREE.Vector3());
-    if(Math.abs(player.position.x-p.x)<1.05&&Math.abs(player.position.z-p.z)<1.1&&jy<.65&&pyramidHazardCD<=0){pyramidHazardCD=1.1;hurt(18);}
+    if(Math.abs(player.position.x-p.x)<.75&&Math.abs(player.position.z-p.z)<.95&&jy<.65&&pyramidHazardCD<=0){pyramidHazardCD=1.1;hurt(18);}
   });
   // Alternating crushers: a metallic rattle and visible lift warn before each slam.
   pyramidCrushers.forEach((c,i)=>{
