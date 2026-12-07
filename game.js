@@ -1846,8 +1846,22 @@ let pyramidBuilt = false, pyramidGate = null, pyramidSphinx = null, pyramidSphin
 let pyramidEnemiesSpawned = false, pyramidHazardCD = 0, pyramidBladeT = 0;
 const pyramidMirrors = [], pyramidStones = [], pyramidSnakes = [], pyramidBlades = [], pyramidCrushers = [], pyramidLights = [];
 let pyramidMirrorSolved = false;
-const pyrStoneMat = new THREE.MeshStandardMaterial({ color: 0x8b785e, map: wallTex, bumpMap: wallTex, bumpScale: .8, roughness: .96 });
+// Real photo-scanned sandstone (Poly Haven, CC0) instead of the flat canvas texture.
+const texL = new THREE.TextureLoader();
+function pbrTex(url, srgb, rx, ry) {
+  const t = texL.load(url);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  t.repeat.set(rx, ry);
+  return t;
+}
+const stoneMap = pbrTex('assets/tex/wall_diff.jpg', true, 2, 2);
+const stoneNor = pbrTex('assets/tex/wall_nor.jpg', false, 2, 2);
+const stoneRgh = pbrTex('assets/tex/wall_rough.jpg', false, 2, 2);
+const pyrStoneMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: stoneMap, normalMap: stoneNor, roughnessMap: stoneRgh, roughness: 1 });
 const pyrGoldMat = new THREE.MeshStandardMaterial({ color: 0xb18a4c, metalness: .55, roughness: .42 });
+const pyrFloorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: pbrTex('assets/tex/floor_diff.jpg', true, 12, 8), normalMap: pbrTex('assets/tex/floor_nor.jpg', false, 12, 8), roughnessMap: pbrTex('assets/tex/floor_rough.jpg', false, 12, 8), roughness: 1 });
 function pyrBox(x,y,z,w,h,d,mat=pyrStoneMat,solid=false) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
   m.position.set(x,y,z); m.castShadow=!isTouch; m.receiveShadow=!isTouch; scene.add(m);
@@ -1915,7 +1929,10 @@ function buildPyramidEnemies() {
 }
 function buildPyramidChapter() {
   if(pyramidBuilt)return; pyramidBuilt=true;
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,18.4),new THREE.MeshStandardMaterial({color:0x62513e,map:floorTex,roughness:1}));
+  const floorMap = pbrTex('assets/tex/floor_diff.jpg', true, 20, 10);
+  const floorNor = pbrTex('assets/tex/floor_nor.jpg', false, 20, 10);
+  const floorRgh = pbrTex('assets/tex/floor_rough.jpg', false, 20, 10);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,18.4),new THREE.MeshStandardMaterial({color:0xffffff,map:floorMap,normalMap:floorNor,roughnessMap:floorRgh,roughness:1}));
   floor.rotation.x=-Math.PI/2; floor.position.set(124,.025,0); floor.receiveShadow=!isTouch; scene.add(floor);
   const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(40,18.4),new THREE.MeshStandardMaterial({color:0x27221b,roughness:1,side:THREE.DoubleSide}));
   ceiling.rotation.x=Math.PI/2; ceiling.position.set(124,4.35,0); scene.add(ceiling);
@@ -2291,8 +2308,8 @@ const SUN = { x0: 106, x1: 140, z0: 50, z1: 72 };
 let sunBuilt = false, sunLamp = null, sunHazardCD = 0, sunSolved = false, sunDone = false, sunClue = false;
 let sunIdx = 0, sunEnemiesSpawned = false;
 const sunBraziers = [], sunOrder = [3, 1, 4, 2], sunFlames = [];
-function sunBox(x, y, z, w, h, d, solid) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), pyrStoneMat);
+function sunBox(x, y, z, w, h, d, solid, mat) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || pyrStoneMat);
   m.position.set(x, y, z); m.castShadow = !isTouch; m.receiveShadow = !isTouch; scene.add(m);
   if (solid) {
     walls.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, id: 'sun-wall', lvl: 0 });
@@ -2303,7 +2320,7 @@ function sunBox(x, y, z, w, h, d, solid) {
 function buildSunTemple() {
   if (sunBuilt) return;
   sunBuilt = true;
-  sunBox(123, -.15, 61, 36, .3, 24);                        // courtyard floor
+  sunBox(123, -.15, 61, 36, .3, 24, false, pyrFloorMat);    // courtyard floor
   sunBox(123, 2.2, 49.6, 36, 4.4, .9, true);                // north wall
   sunBox(123, 2.2, 72.4, 36, 4.4, .9, true);                // south wall
   sunBox(105.4, 2.2, 61, .9, 4.4, 23.6, true);              // west wall
