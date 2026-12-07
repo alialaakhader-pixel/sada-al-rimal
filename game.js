@@ -1976,15 +1976,27 @@ function buildPyramidChapter() {
     new GLTFLoader().load('assets/props/mace_trap/scene.gltf', gltf => {
       const m = gltf.scene;
       m.name = 'maceTrap';
-      m.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.frustumCulled = false; } });
+      m.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.frustumCulled = false;
+        if (o.material) { o.material.emissive = new THREE.Color(0x6b4a20); o.material.emissiveIntensity = .5; o.material.color.multiplyScalar(1.25); } } });
       const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
-      const k = 2.7 / (size.y || 1);
+      const k = 2.4 / (size.y || 1);
       m.scale.setScalar(k); m.updateMatrixWorld(true);
       const b2 = new THREE.Box3().setFromObject(m);
-      m.position.set(116.0 - (b2.min.x + b2.max.x) / 2, 3.85 - b2.max.y, -(b2.min.z + b2.max.z) / 2);
+      m.position.set(119.5 - (b2.min.x + b2.max.x) / 2, 4.15 - b2.max.y, -(b2.min.z + b2.max.z) / 2);
       scene.add(m);
-      const maceGlow = new THREE.PointLight(0xffb066, 2.4, 12, 2);
-      maceGlow.position.set(m.position.x + 1.6, m.position.y + 1.0, m.position.z);
+      // Visible ceiling chain and mount, so the trap never reads as a floating ball.
+      const maceChainMat = new THREE.MeshStandardMaterial({color:0x7a6f5c, metalness:.6, roughness:.55});
+      for (let y = 4.45, i = 0; y > m.position.y + .05; y -= .24, i++) {
+        const link = new THREE.Mesh(new THREE.TorusGeometry(.085, .026, 6, 10), maceChainMat);
+        link.position.set(m.position.x, y, m.position.z);
+        link.rotation.y = i % 2 ? Math.PI / 2 : 0;
+        link.castShadow = !isTouch; scene.add(link);
+      }
+      const maceMount = new THREE.Mesh(new THREE.BoxGeometry(1.0, .26, 1.0), pyrStoneMat);
+      maceMount.position.set(m.position.x, 4.58, m.position.z);
+      maceMount.castShadow = !isTouch; scene.add(maceMount);
+      const maceGlow = new THREE.PointLight(0xffd9a0, 1.6, 10, 2);
+      maceGlow.position.set(m.position.x + .6, m.position.y + .8, m.position.z + .8);
       scene.add(maceGlow);
       if (gltf.animations && gltf.animations.length) {
         const mx = new THREE.AnimationMixer(m);
