@@ -1969,6 +1969,30 @@ function buildPyramidChapter() {
     teeth.position.set(0,-1.79,0); rig.add(teeth);
     pyramidCrushers.push({rig,slab,x,phase,warning:0,down:0});
   });
+  // Swinging mace trap (CC-BY-4.0, Ryukuza): a second hazard in the entry
+  // corridor, hung from the ceiling so it sweeps the middle of the passage.
+  if (!window.__maceTrapLoaded) {
+    window.__maceTrapLoaded = true;
+    new GLTFLoader().load('assets/props/mace_trap/scene.gltf', gltf => {
+      const m = gltf.scene;
+      m.name = 'maceTrap';
+      m.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.frustumCulled = false; } });
+      const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
+      const k = 2.7 / (size.y || 1);
+      m.scale.setScalar(k); m.updateMatrixWorld(true);
+      const b2 = new THREE.Box3().setFromObject(m);
+      m.position.set(121.5 - (b2.min.x + b2.max.x) / 2, 3.85 - b2.max.y, -(b2.min.z + b2.max.z) / 2);
+      scene.add(m);
+      const maceGlow = new THREE.PointLight(0xffb066, 1.35, 9, 2);
+      maceGlow.position.set(m.position.x, m.position.y + 1.1, m.position.z);
+      scene.add(maceGlow);
+      if (gltf.animations && gltf.animations.length) {
+        const mx = new THREE.AnimationMixer(m);
+        const a = mx.clipAction(gltf.animations[0]); a.play();
+        extraMixers.push(mx);
+      }
+    }, undefined, e => console.warn('mace trap failed', e));
+  }
   // Two live snakes move across the floor and strike when approached.
   buildPyramidSnake(118.7,-5.3,.2); buildPyramidSnake(126.0,5.4,2.2);
   // Three rotating mirrors: each interaction physically turns a heavy bronze panel.
