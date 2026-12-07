@@ -1981,10 +1981,10 @@ function buildPyramidChapter() {
       const k = 2.7 / (size.y || 1);
       m.scale.setScalar(k); m.updateMatrixWorld(true);
       const b2 = new THREE.Box3().setFromObject(m);
-      m.position.set(121.5 - (b2.min.x + b2.max.x) / 2, 3.85 - b2.max.y, -(b2.min.z + b2.max.z) / 2);
+      m.position.set(116.0 - (b2.min.x + b2.max.x) / 2, 3.85 - b2.max.y, -(b2.min.z + b2.max.z) / 2);
       scene.add(m);
-      const maceGlow = new THREE.PointLight(0xffb066, 1.35, 9, 2);
-      maceGlow.position.set(m.position.x, m.position.y + 1.1, m.position.z);
+      const maceGlow = new THREE.PointLight(0xffb066, 2.4, 12, 2);
+      maceGlow.position.set(m.position.x + 1.6, m.position.y + 1.0, m.position.z);
       scene.add(maceGlow);
       if (gltf.animations && gltf.animations.length) {
         const mx = new THREE.AnimationMixer(m);
