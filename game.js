@@ -738,6 +738,7 @@ function configureHero(gltf, sourceName) {
   // Use the source GLB's authored skeletal animation clips. Avoid hand-written
   // Euler rotations on unknown skeleton axes: they distort the imported bind pose.
   mixer = new THREE.AnimationMixer(m);
+  window.__mixer = mixer; window.__acts = acts; window.__bake = bakeRetarget; window.__rt = retargetHumanoid; window.__kkLib = kkLib;
   for (const key of Object.keys(acts)) delete acts[key];
   curAct = null;
   const clips = gltf.animations || [];
