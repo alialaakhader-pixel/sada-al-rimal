@@ -1336,8 +1336,10 @@ function legOverlay(dt) {
   }
   if (moving) {
     const s = Math.sin(legPh);
-    turn('calf_l', Math.max(0, -s) * .28); turn('calf_r', Math.max(0, s) * .28);
-    turn('foot_l', -.2 * s); turn('foot_r', .2 * s);
+    // The walk clip already bends the knees through the stride; the extra knee
+    // flex layered here doubled the bend and read as a hitch. Keep a small
+    // ankle roll only.
+    turn('foot_l', -.1 * s); turn('foot_r', .1 * s);
   }
 }
 // Drive the arms from their own rest pose instead of trusting mismatched
