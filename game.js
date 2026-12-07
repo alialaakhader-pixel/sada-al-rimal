@@ -1757,6 +1757,50 @@ function spikeTrap(x, z, off = 0) {
   loadTrapModel('dungeon-spike-trap', 1.35, 1.55);
   rec.fit();
 }
+const catDarts = [];
+window.__catDarts = catDarts;
+const dartGeo = new THREE.CylinderGeometry(.018, .018, .52, 5);
+const dartMat = new THREE.MeshStandardMaterial({ color: 0x6b5334, metalness: .35, roughness: .7 });
+// Wall-mounted dart trap: the CC0 plate from tevy sits flush on a wall and fires
+// a dart straight out across the corridor on a fixed cycle.
+function dartTrap(x, y, z, ry) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
+  const rec = { g, model: 'dungeon-dart-trap-plate' };
+  rec.fit = () => {
+    const p = trapProto['dungeon-dart-trap-plate']; if (!p) return false;
+    const o = p.src.clone(true); o.scale.setScalar(1.45);
+    o.traverse(n => { if (n.isMesh) { n.castShadow = !isTouch; n.receiveShadow = !isTouch; } });
+    g.add(o); g.userData.__model = 'dungeon-dart-trap-plate'; return true;
+  };
+  trapGroups.push(rec);
+  loadTrapModel('dungeon-dart-trap-plate', 1, 1);
+  rec.fit();
+  catDarts.push({ g, x, y, z, ry, t: .6 + Math.random() * 1.6, shots: [] });
+}
+function catDartTick(dt) {
+  for (const d of catDarts) {
+    d.t -= dt;
+    if (d.t <= 0) {
+      d.t = 2.2;
+      const dx = Math.sin(d.ry), dz = Math.cos(d.ry);
+      const m = new THREE.Mesh(dartGeo, dartMat);
+      m.position.set(d.x + dx * .22, d.y, d.z + dz * .22);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, 0, dz));
+      scene.add(m);
+      d.shots.push({ m, dx, dz, life: .85 });
+    }
+    for (let i = d.shots.length - 1; i >= 0; i--) {
+      const s = d.shots[i];
+      const px0 = s.m.position.x, pz0 = s.m.position.z;
+      s.m.position.x += s.dx * 9 * dt; s.m.position.z += s.dz * 9 * dt; s.life -= dt;
+      // Swept test: at a low frame rate one step can cross the whole corridor.
+      const xa = Math.min(px0, s.m.position.x) - .45, xb = Math.max(px0, s.m.position.x) + .45;
+      const za = Math.min(pz0, s.m.position.z) - .45, zb = Math.max(pz0, s.m.position.z) + .45;
+      if (player.position.x > xa && player.position.x < xb && player.position.z > za && player.position.z < zb && jy < 1.7) { hurt(12); s.life = 0; }
+      if (s.life <= 0) { scene.remove(s.m); d.shots.splice(i, 1); }
+    }
+  }
+}
 function bladeTrap(x, off = 0) {
   const piv = new THREE.Group(); piv.position.set(x, 3.35, 0); scene.add(piv);
   const arm = new THREE.Mesh(new THREE.BoxGeometry(.10, 2.0, .10), new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: .7, roughness: .5 })); arm.position.y = -1.0; piv.add(arm);
@@ -1811,6 +1855,7 @@ function catTick(dt) {
     b.piv.rotation.x = Math.sin(t * (catAlarm ? 2.2 : 1.5) + b.off) * 1.0;
     b.col.open = true; { const bm = b.piv.children[1], wp = bm.getWorldPosition(new THREE.Vector3()); if (Math.abs(player.position.x - wp.x) < .95 && Math.abs(player.position.z - wp.z) < .6 && jy < .7) hurt(20); }
   }
+  catDartTick(dt);
   if (catDoor) { catDoor.t += ((catDoor.open ? 1 : 0) - catDoor.t) * Math.min(1, dt * 2); catDoor.piv.position.y = -catDoor.t * 3.2; catDoor.col.open = catDoor.t > .5; }
   catPoolT -= dt;
   if (catPoolT <= 0) { catPoolT = .25; const px = player.position.x, pz = player.position.z;
@@ -1846,6 +1891,7 @@ function buildCatacombs() {
   // spike hall
   cw(172, -4, 172, -1.5); cw(172, 1.5, 172, 4);
   spikeTrap(176, 0, 0); spikeTrap(179.5, 0, .5);
+  dartTrap(176.8, 1.45, -3.62, 0); dartTrap(180.4, 1.45, -3.62, 0);
   torch(174, 3); torch(182, -3);
   // plate chamber
   torch(186, -3.5); torch(186, 3.5); torch(192, -3.5); torch(192, 3.5);
