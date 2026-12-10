@@ -981,7 +981,11 @@ $('dodge').addEventListener('pointerdown', e => { e.stopPropagation(); doDodge()
 
 // ---------- audio ----------
 let actx, master, droneGain;
-function initAudio() { try { _initAudio(); } catch (e) { console.warn('audio init failed', e); } }
+function initAudio() {
+  try { _initAudio(); } catch (e) { console.warn('audio init failed', e); }
+  if (actx && S.muted) { try { master.gain.value = 0; } catch (e) { } }
+  if (S.lowQuality) setQuality(true);
+}
 function _initAudio() {
   if (actx) return; actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = .6; master.connect(actx.destination);
   droneGain = actx.createGain(); droneGain.gain.value = .05; droneGain.connect(master);
@@ -1499,6 +1503,8 @@ const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vec
 function frame(now) {
   requestAnimationFrame(frame);
   now = now || performance.now(); if (capMs && now - lastRender < capMs - 2) return; lastRender = now; qTick(now);
+  pauseTick();
+  if (paused) { clock.getDelta(); renderer.render(scene, camera); return; }
   const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul * (hitStop > 0 ? .12 : 1); if (hitStop > 0) hitStop -= rdt; if (atkCD > 0) atkCD -= rdt; if (attackAnimT > 0) attackAnimT = Math.max(0, attackAnimT - rdt); if (landT > 0) landT -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(clock.elapsedTime*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;const nextX=Math.sin((phase-((i+2)/15)*.34)*Math.PI*2)*Math.max(0,1-(i+2)/15)*.48;const dir=new THREE.Vector3(nextX-wave,-.075,.01).normalize();link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);});} hudRPG(); const t = clock.elapsedTime;
   if (started && !uiOpen) {
     S.hunger=Math.max(0,S.hunger-rdt*.035); if(S.hunger<=0) S.hp=Math.max(1,S.hp-rdt*.7); if(!runHeld && S.energy<100) S.energy=Math.min(100,S.energy+rdt*.9);
@@ -1589,7 +1595,7 @@ objective(); requestAnimationFrame(frame);
 // the weapon and the story flags, and offer to continue from the title screen.
 const SAVE_KEY = 'sada_save_v2';
 const SAVE_FLAGS = ['done', 'ch2done', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved',
-  'pyramidDone', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'artifact', 'sold', 'talked', 'ending', 'shadowDown'];
+  'pyramidDone', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'artifact', 'sold', 'talked', 'ending', 'shadowDown', 'muted', 'lowQuality'];
 const STORY_CH = { 1: 1, 4: 2, 2: 3, 3: 4, 5: 5, 6: 6, 7: 7, 8: 8 };
 let resuming = false;
 function saveGame() {
@@ -2723,7 +2729,7 @@ function doDodge(){
   const p={x:player.position.x-Math.sin(player.rotation.y)*1.7,z:player.position.z-Math.cos(player.rotation.y)*1.7};
   resolve(p); player.position.x=p.x; player.position.z=p.z; noiseBurst(.06,700,.6,.08);
 }
-addEventListener('keydown',e=>{if(e.code==='KeyV')doDodge();});
+addEventListener('keydown',e=>{if(e.code==='KeyV')doDodge(); if((e.code==='Escape'||e.code==='KeyP')&&started&&!uiOpen)openPause();});
 function doJump() {
   if (!started || uiOpen || jy > 0 || wasSt || isProne) return;
   initAudio(); jv = 7.1; jy = .001; slowT = .28; landT = 0; sfxJump();
@@ -2897,6 +2903,49 @@ function makeAnubis() {
 }
 function makePriest() {
   return createMummyGuardian(THREE);
+}
+// ---------- pause menu: sound and drawing quality where a phone player needs them ----------
+let paused = false, pauseBtn = null;
+function setMuted(v) {
+  S.muted = !!v;
+  if (actx) { try { master.gain.linearRampToValueAtTime(S.muted ? 0 : .6, actx.currentTime + .15); } catch (e) { } }
+  try { saveGame(); } catch (e) { }
+}
+function setQuality(low) {
+  S.lowQuality = !!low;
+  try {
+    renderer.setPixelRatio(S.lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = !S.lowQuality;
+    if (sun) sun.castShadow = !S.lowQuality;
+    scene.traverse(o => { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); } });
+  } catch (e) { }
+  try { saveGame(); } catch (e) { }
+}
+function renderPause() {
+  panel('<h3>وقفة</h3>اللعبة واقفة. مش هتحصل حاجة لحد ما ترجع.<br><br>' +
+    'الصوت: <b>' + (S.muted ? 'مقفول' : 'مفتوح') + '</b><br>' +
+    'جودة الرسم: <b>' + (S.lowQuality ? 'خفيفة (أسرع على الموبايل)' : 'عالية') + '</b>',
+    [
+      ['كمّل', () => { paused = false; closePanel(); }],
+      [S.muted ? 'افتح الصوت' : 'اقفل الصوت', () => { setMuted(!S.muted); renderPause(); }],
+      [S.lowQuality ? 'جودة عالية' : 'جودة خفيفة', () => { setQuality(!S.lowQuality); renderPause(); }],
+      ['حفظ وخروج من اللعبة', () => { try { saveGame(); } catch (e) { } paused = false; closePanel(); location.reload(); }]
+    ]);
+}
+function openPause() {
+  if (!started || S.hp <= 0) return;
+  paused = true; renderPause();
+}
+function pauseTick() {
+  if (!pauseBtn) {
+    pauseBtn = document.createElement('div');
+    pauseBtn.id = 'pauseBtn';
+    pauseBtn.textContent = '⏸';
+    pauseBtn.style.cssText = 'position:fixed;left:10px;top:64px;width:44px;height:44px;border-radius:12px;background:#00000088;border:1px solid #e8b85c55;color:#e8b85c;font-size:20px;line-height:42px;text-align:center;z-index:30;display:none;user-select:none;cursor:pointer';
+    pauseBtn.onclick = (e) => { e.stopPropagation(); openPause(); };
+    document.body.appendChild(pauseBtn);
+  }
+  pauseBtn.style.display = started && !uiOpen && S.hp > 0 ? 'block' : 'none';
 }
 // ---------- per-chapter ambience and monster voices ----------
 let amb = null, ambCh = 0, ambOneShotT = 6;
@@ -3279,4 +3328,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { saveGame, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { saveGame, openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
