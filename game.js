@@ -1565,7 +1565,7 @@ function frame(now) {
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt);
+  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -1588,7 +1588,7 @@ objective(); requestAnimationFrame(frame);
 // the weapon and the story flags, and offer to continue from the title screen.
 const SAVE_KEY = 'sada_save_v2';
 const SAVE_FLAGS = ['done', 'ch2done', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved',
-  'pyramidDone', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'artifact', 'sold', 'talked', 'ending'];
+  'pyramidDone', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'artifact', 'sold', 'talked', 'ending', 'shadowDown'];
 const STORY_CH = { 1: 1, 4: 2, 2: 3, 3: 4, 5: 5, 6: 6, 7: 7, 8: 8 };
 let resuming = false;
 function saveGame() {
@@ -2907,12 +2907,13 @@ function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, 
 function hitEnemy(e, d) {
   e.hp -= d; e.flash = .2; noiseBurst(.15, 700, 1, .15); const dx = e.x - player.position.x, dz = e.z - player.position.z, l = Math.hypot(dx, dz) || 1; e.x += dx / l * .7; e.z += dz / l * .7;
   e.bar.visible = true; e.bar.scale.x = Math.max(.01, e.hp / e.max);
-  if (e.hp <= 0) { e.dead = true; e.deadT = 1.2; S.money += e.reward; hudRPG(); sfxPickup(); sub(e.name + ' وقع! +' + e.reward + ' جنيه', 3500); }
+  if (e.hp <= 0) { e.dead = true; e.deadT = 1.2; if (e.kind === 'shadow') { onShadowDown(); return; } S.money += e.reward; hudRPG(); sfxPickup(); sub(e.name + ' وقع! +' + e.reward + ' جنيه', 3500); }
 }
 function enemyTick(dt) {
   if (S.ch === 3) { if (!catBuilt) return; buildEnemies(); }
   else if (S.ch === 4) { if (!S.sphinxSeen) return; buildPyramidEnemies(); }
   else if (S.ch === 6) { if (!sunBuilt) return; buildSunEnemies(); }
+  else if (S.ch === 8) { if (!templeBuilt) return; }
   else return;
   if (S.artifact && !priestSpawned) { priestSpawned = true; const p = spawnEnemy('priest', 199, 0); sub('الكاهن الأسود ظهر في الضلمة... «حط الجعران مكانه».', 6000); noiseBurst(.6, 150, 1, .3, 'lowpass'); }
   for (const e of enemies) {
@@ -2976,7 +2977,7 @@ function buildNightDesert() {
   pyrBox(X1 - 2.2, 6.2, 0, 2.6, 1.2, 11, pyrStoneMat, false);
   thing(X1 - 3.2, 0, 'ادخل المعبد المدفون', () => startChapter8(), null, () => S.ch === 7, 0);
   const g = new THREE.Group();
-  const robe = new THREE.Mesh(new THREE.ConeGeometry(.62, 2.1, 10), new THREE.MeshStandardMaterial({ color: 0x0a0a12, roughness: 1 }));
+  const robe = new THREE.Mesh(new THREE.ConeGeometry(.62, 2.1, 10), new THREE.MeshStandardMaterial({ color: 0x14121e, emissive: 0x241436, emissiveIntensity: .85, roughness: 1 }));
   robe.position.y = 1.05; g.add(robe);
   const head = new THREE.Mesh(new THREE.SphereGeometry(.26, 12, 10), new THREE.MeshStandardMaterial({ color: 0x0d0d16, roughness: 1 }));
   head.position.y = 2.15; g.add(head);
@@ -3041,13 +3042,14 @@ function buildBuriedTemple() {
   pyrBox(392, .35, 0, 5, .7, 5, pyrStoneMat, false);
   pyrBox(392, 1.1, 0, 1.4, 1.1, 1.4, pyrGoldMat, false);
   const g = new THREE.Group();
-  const robe = new THREE.Mesh(new THREE.ConeGeometry(.7, 2.4, 12), new THREE.MeshStandardMaterial({ color: 0x09090f, roughness: 1 }));
-  robe.position.y = 1.2; g.add(robe);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 12), new THREE.MeshStandardMaterial({ color: 0x0c0c14, roughness: 1 }));
-  head.position.y = 2.5; g.add(head);
-  for (const sx of [-.11, .11]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffcc66, emissive: 0xffaa33, emissiveIntensity: 2.6 })); eye.position.set(sx, 2.55, .25); g.add(eye); }
+  const robe = new THREE.Mesh(new THREE.ConeGeometry(.85, 2.9, 14), new THREE.MeshStandardMaterial({ color: 0x16131f, emissive: 0x2c1a44, emissiveIntensity: 1, roughness: 1 }));
+  robe.position.y = 1.45; g.add(robe);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.34, 14, 12), new THREE.MeshStandardMaterial({ color: 0x16131f, emissive: 0x2c1a44, emissiveIntensity: 1, roughness: 1 }));
+  head.position.y = 3; g.add(head);
+  const aura = new THREE.PointLight(0x8a4ae0, 3.2, 11, 2); aura.position.y = 1.9; g.add(aura);
+  for (const sx of [-.12, .12]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(.055, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffcc66, emissive: 0xffaa33, emissiveIntensity: 3 })); eye.position.set(sx, 3.05, .28); g.add(eye); }
   g.position.set(392, .7, 0); scene.add(g); templeShadow = g;
-  thing(388.5, 0, 'قابل الظل', () => showFinale(), null, () => S.ch === 8 && !S.ending, 0);
+  thing(388.5, 0, 'قابل الظل', () => showFinale(), null, () => S.ch === 8 && !S.ending && S.shadowDown, 0);
 }
 function endingPanel(kind) {
   const money = S.money || 0;
@@ -3074,8 +3076,67 @@ function showFinale() {
     ['ولّع المعبد', () => { S.ending = 'fire'; objective(); endingPanel('fire'); }]
   ]);
 }
+// The Shadow is the one real fight in the game: he walks you down, throws sand
+// and gets faster when he is hurt. Beat him and the three endings open up.
+let shadowFoe = null, shadowOrbs = [], shadowPhase2 = false;
+function spawnShadowBoss() {
+  if (!templeShadow || shadowFoe) return;
+  const g = templeShadow;
+  g.position.set(392, 0, 0);
+  const e = { kind: 'shadow', g, bar: null, x: 392, z: 0, hx: 392, hz: 0, hp: 12, max: 12, dmg: 18, speed: 1.5, aggro: 60, cd: 0, dead: false, flash: 0, t: 0, reward: 0, name: 'الظل', R: .8 };
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .11), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true }));
+  bar.renderOrder = 9; bar.position.y = 3.7; bar.visible = false; g.add(bar); e.bar = bar;
+  enemies.push(e); shadowFoe = e; shadowPhase2 = false;
+  noiseBurst(.9, 120, 1, .3, 'lowpass'); thump(48, .9, .5);
+  sub('الظل قام من على المذبح. مفيش كلام تاني، لازم تقاتله.', 6000);
+}
+function onShadowDown() {
+  S.shadowDown = true;
+  if (shadowFoe) { shadowFoe.dead = true; shadowFoe.deadT = 0; }
+  for (const o of shadowOrbs) scene.remove(o.mesh);
+  shadowOrbs = [];
+  sfxWin(); sub('الظل ركع على ركبة واحدة. القاعة كلها سكتت. قرّب منه وقرر.', 7000);
+}
+function shadowBossTick(dt) {
+  if (S.ch !== 8 || !templeBuilt) return;
+  if (!shadowFoe && !S.shadowDown && !S.ending && player.position.x > 372) spawnShadowBoss();
+  if (!shadowFoe) return;
+  const e = shadowFoe;
+  if (e.dead || S.shadowDown) {
+    e.g.visible = true; e.g.position.set(392, .22, 0); e.g.rotation.set(0, 0, .1); e.g.scale.setScalar(.82);
+    if (e.bar) e.bar.visible = false;
+    return;
+  }
+  if (!shadowPhase2 && e.hp <= 6) {
+    shadowPhase2 = true; e.speed = 1.95; e.dmg = 22;
+    noiseBurst(.7, 90, 1, .3, 'lowpass'); thump(40, 1.1, .55);
+    sub('الظل اتجنّن. الرمل حواليه بقى بيتحرك.', 4000);
+  }
+  e.orbCD = (e.orbCD || 3) - dt;
+  const dx = player.position.x - e.x, dz = player.position.z - e.z, d = Math.hypot(dx, dz) || 1;
+  if (e.orbCD <= 0 && d > 4 && d < 22) {
+    e.orbCD = shadowPhase2 ? 2.3 : 3.4;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), new THREE.MeshStandardMaterial({ color: 0xc9a86a, emissive: 0x8a6a2a, emissiveIntensity: 1.1, roughness: 1 }));
+    m.position.set(e.x, 1.6, e.z); scene.add(m);
+    shadowOrbs.push({ mesh: m, vx: (dx / d) * 7.2, vz: (dz / d) * 7.2, life: 3.2 });
+    noiseBurst(.2, 700, 1.2, .12); tone(180, .3, .1, 'sawtooth', 0, 90);
+  }
+  for (let i = shadowOrbs.length - 1; i >= 0; i--) {
+    const o = shadowOrbs[i];
+    o.mesh.position.x += o.vx * dt; o.mesh.position.z += o.vz * dt; o.life -= dt;
+    const hit = Math.hypot(o.mesh.position.x - player.position.x, o.mesh.position.z - player.position.z) < .85;
+    if (hit || o.life <= 0) {
+      if (hit) { hurt(12); noiseBurst(.3, 400, 1, .22, 'lowpass'); }
+      scene.remove(o.mesh); o.mesh.geometry.dispose(); o.mesh.material.dispose(); shadowOrbs.splice(i, 1);
+    }
+  }
+}
 function startChapter8() {
   closePanel(); S.ch = 8; S.ending = null;
+  enemies.length = 0; shadowFoe = null; shadowPhase2 = false;
+  for (const o of shadowOrbs) scene.remove(o.mesh);
+  shadowOrbs = [];
+  if (!S.shadowDown && templeShadow) templeShadow.visible = true;
   const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
     buildBuriedTemple(); level = 0;
@@ -3090,4 +3151,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { saveGame, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { saveGame, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
