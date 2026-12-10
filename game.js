@@ -3084,8 +3084,8 @@ function spawnShadowBoss() {
   const g = templeShadow;
   g.position.set(392, 0, 0);
   const e = { kind: 'shadow', g, bar: null, x: 392, z: 0, hx: 392, hz: 0, hp: 12, max: 12, dmg: 18, speed: 1.5, aggro: 60, cd: 0, dead: false, flash: 0, t: 0, reward: 0, name: 'الظل', R: .8 };
-  const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .11), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true }));
-  bar.renderOrder = 9; bar.position.y = 3.7; bar.visible = false; g.add(bar); e.bar = bar;
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(3.4, .26), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true }));
+  bar.renderOrder = 9; bar.position.y = 3.6; bar.visible = false; g.add(bar); e.bar = bar;
   enemies.push(e); shadowFoe = e; shadowPhase2 = false;
   noiseBurst(.9, 120, 1, .3, 'lowpass'); thump(48, .9, .5);
   sub('الظل قام من على المذبح. مفيش كلام تاني، لازم تقاتله.', 6000);
