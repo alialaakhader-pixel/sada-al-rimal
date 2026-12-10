@@ -1499,7 +1499,7 @@ const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vec
 function frame(now) {
   requestAnimationFrame(frame);
   now = now || performance.now(); if (capMs && now - lastRender < capMs - 2) return; lastRender = now; qTick(now);
-  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul; if (atkCD > 0) atkCD -= rdt; if (attackAnimT > 0) attackAnimT = Math.max(0, attackAnimT - rdt); if (landT > 0) landT -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(clock.elapsedTime*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;const nextX=Math.sin((phase-((i+2)/15)*.34)*Math.PI*2)*Math.max(0,1-(i+2)/15)*.48;const dir=new THREE.Vector3(nextX-wave,-.075,.01).normalize();link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);});} hudRPG(); const t = clock.elapsedTime;
+  const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul * (hitStop > 0 ? .12 : 1); if (hitStop > 0) hitStop -= rdt; if (atkCD > 0) atkCD -= rdt; if (attackAnimT > 0) attackAnimT = Math.max(0, attackAnimT - rdt); if (landT > 0) landT -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(clock.elapsedTime*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;const nextX=Math.sin((phase-((i+2)/15)*.34)*Math.PI*2)*Math.max(0,1-(i+2)/15)*.48;const dir=new THREE.Vector3(nextX-wave,-.075,.01).normalize();link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);});} hudRPG(); const t = clock.elapsedTime;
   if (started && !uiOpen) {
     S.hunger=Math.max(0,S.hunger-rdt*.035); if(S.hunger<=0) S.hp=Math.max(1,S.hp-rdt*.7); if(!runHeld && S.energy<100) S.energy=Math.min(100,S.energy+rdt*.9);
     let fx = 0, fz = 0;
@@ -1565,7 +1565,7 @@ function frame(now) {
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt);
+  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); puffTick(dt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -1575,6 +1575,7 @@ function frame(now) {
   camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.9, hits[0].distance - .35);
   const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, (player.position.y > 1.6 ? FH : 0) + 2.75); }
   camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false; camera.position.copy(camPos);
+  if (shakeT > 0) { shakeT -= rdt; const sk = Math.max(0, shakeT) / .2; camera.position.x += Math.sin(t * 88) * .1 * sk; camera.position.y += Math.sin(t * 67) * .08 * sk; }
   camera.lookAt(head.x, head.y - (isProne ? .05 : .18), head.z);
   // flashlight direction follows facing
   flash.target.position.set(0, 1.2, 6);
@@ -2645,7 +2646,7 @@ let sunGate = null;
 function buildSunEnemies() {
   if (sunEnemiesSpawned) return;
   sunEnemiesSpawned = true;
-  spawnEnemy('anubis', 112, 56); spawnEnemy('anubis', 134, 66);
+  spawnEnemy('anubis', 112, 56); spawnEnemy('anubis', 134, 66); spawnEnemy('sand', 122, 60);
 }
 function sunTick(dt) {
   if (S.ch !== 6 || !sunBuilt) return;
@@ -2798,8 +2799,9 @@ function useWhip() {
   if(target){ target.hit(); return; }
   let struck=false;
   for(const e of enemies){ if(e.dead) continue; const d=Math.hypot(e.x-px,e.z-pz);
-    if(d<5.2){ e.flash=.18; e.cd=Math.max(e.cd,.7); e.x += (e.x-px)/(d||1)*.45; e.z += (e.z-pz)/(d||1)*.45; struck=true; }
+    if(d<5.2){ e.flash=.18; e.cd=Math.max(e.cd,.7); e.x += (e.x-px)/(d||1)*.75; e.z += (e.z-pz)/(d||1)*.75; puff(e.x,1.1,e.z,6,0xd8c9a0); struck=true; }
   }
+  if (struck) { flashWord('صدّ!'); shakeT = .18; }
   sub(struck?'الكرباج صدّ الحارس وأبعده!':'الكرباج مش واصل لحاجة. قرّب ووجّه الضربة.',1800);
 }
 function openDealer() {
@@ -2896,16 +2898,62 @@ function makeAnubis() {
 function makePriest() {
   return createMummyGuardian(THREE);
 }
+// ---------- combat feel: hit-stop, camera kick, sand puffs, push flash ----------
+let hitStop = 0, shakeT = 0, puffs = [], pwEl = null, pwT = 0;
+const puffGeo = new THREE.SphereGeometry(1, 6, 5);
+function puff(x, y, z, n = 9, color = 0xc9a86a) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .9, depthWrite: false }));
+    m.position.set(x + (Math.random() - .5) * .3, y + (Math.random() - .5) * .3, z + (Math.random() - .5) * .3);
+    m.scale.setScalar(.05 + Math.random() * .07); scene.add(m);
+    puffs.push({ m, vx: (Math.random() - .5) * 2.4, vy: .7 + Math.random() * 1.8, vz: (Math.random() - .5) * 2.4, life: .5 });
+  }
+}
+function puffTick(dt) {
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const p = puffs[i]; p.life -= dt;
+    if (p.life <= 0) { scene.remove(p.m); p.m.material.dispose(); puffs.splice(i, 1); continue; }
+    p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
+    p.vy -= 3.4 * dt; p.m.material.opacity = Math.max(0, p.life * 1.7); p.m.scale.multiplyScalar(1 + dt * .7);
+  }
+}
+function flashWord(txt, color = '#ffe9a8') {
+  if (!pwEl) {
+    pwEl = document.createElement('div');
+    pwEl.style.cssText = 'position:fixed;left:50%;top:36%;transform:translate(-50%,-50%) scale(1);font:800 42px/1 system-ui,-apple-system,sans-serif;text-shadow:0 0 20px rgba(0,0,0,.85);pointer-events:none;opacity:0;transition:opacity .16s ease-out, transform .16s ease-out;z-index:40;letter-spacing:2px';
+    document.body.appendChild(pwEl);
+  }
+  pwEl.textContent = txt; pwEl.style.color = color; pwEl.style.opacity = '1';
+  pwEl.style.transform = 'translate(-50%,-50%) scale(1.14)';
+  clearTimeout(pwT);
+  pwT = setTimeout(() => { pwEl.style.opacity = '0'; pwEl.style.transform = 'translate(-50%,-50%) scale(.9)'; }, 240);
+}
+function makeSand() {
+  const g = new THREE.Group();
+  const sand = new THREE.MeshStandardMaterial({ color: 0xc9a86a, roughness: 1, emissive: 0x2a2010, emissiveIntensity: .5 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x8a7040, roughness: 1, emissive: 0x1a1408, emissiveIntensity: .5 });
+  const base = new THREE.Mesh(new THREE.ConeGeometry(.5, 1.3, 9), sand); base.position.y = .65; g.add(base);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(.62, .7, .34), dark); torso.position.y = 1.45; g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), sand); head.position.y = 1.98; g.add(head);
+  for (const sx of [-.09, .09]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(.038, 6, 5), new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffbb44, emissiveIntensity: 2.4 })); eye.position.set(sx, 2.02, .19); g.add(eye); }
+  const arm = (sx) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.14, .62, .14), sand); m.position.set(sx * .42, 1.5, 0); m.geometry.translate(0, -.31, 0); m.position.y = 1.75; g.add(m); return m; };
+  g.userData.arm1 = arm(-1); g.userData.arm2 = arm(1);
+  const leg = (sx) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.16, .5, .16), dark); m.position.set(sx * .16, .5, 0); m.geometry.translate(0, -.25, 0); g.add(m); return m; };
+  g.userData.leg1 = leg(-1); g.userData.leg2 = leg(1);
+  return g;
+}
 function spawnEnemy(kind, x, z) {
-  const a = kind === 'anubis'; const g = a ? makeAnubis() : makePriest(); g.position.set(x, 0, z); scene.add(g);
+  const a = kind === 'anubis', sd = kind === 'sand'; const g = a ? makeAnubis() : (sd ? makeSand() : makePriest()); g.position.set(x, 0, z); scene.add(g);
   const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true })); bar.renderOrder = 9; bar.position.y = a ? 2.7 : 2.5; bar.visible = false; g.add(bar);
-  if (!a) loadMummyModel(g, bar);
-  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : 4, max: a ? 5 : 4, dmg: a ? 28 : 16, speed: a ? 1.5 : 2.6, aggro: a ? 9 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, reward: a ? 200 : 350, name: a ? 'حارس أنوبيس' : 'مومياء الكاهن الأسود', R: a ? .6 : .45 };
+  if (kind === 'priest') loadMummyModel(g, bar);
+  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : sd ? 3 : 4, max: a ? 5 : sd ? 3 : 4, dmg: a ? 28 : sd ? 14 : 16, speed: a ? 1.5 : sd ? 3.0 : 2.6, aggro: a ? 9 : sd ? 17 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, orbit: Math.random() * 6.28, reward: a ? 200 : sd ? 280 : 350, name: a ? 'حارس أنوبيس' : sd ? 'خادم الرمل' : 'مومياء الكاهن الأسود', R: a ? .6 : sd ? .42 : .45 };
   enemies.push(e); return e;
 }
-function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); }
+function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); spawnEnemy('sand', 182, 2.5); }
 function hitEnemy(e, d) {
-  e.hp -= d; e.flash = .2; noiseBurst(.15, 700, 1, .15); const dx = e.x - player.position.x, dz = e.z - player.position.z, l = Math.hypot(dx, dz) || 1; e.x += dx / l * .7; e.z += dz / l * .7;
+  e.hp -= d; e.flash = .2; noiseBurst(.15, 700, 1, .15);
+  hitStop = .055; shakeT = .2;
+  puff(e.x, 1.15, e.z, 10, e.kind === 'sand' ? 0xd8b878 : 0xb9a184); const dx = e.x - player.position.x, dz = e.z - player.position.z, l = Math.hypot(dx, dz) || 1; e.x += dx / l * .7; e.z += dz / l * .7;
   e.bar.visible = true; e.bar.scale.x = Math.max(.01, e.hp / e.max);
   if (e.hp <= 0) { e.dead = true; e.deadT = 1.2; if (e.kind === 'shadow') { onShadowDown(); return; } S.money += e.reward; hudRPG(); sfxPickup(); sub(e.name + ' وقع! +' + e.reward + ' جنيه', 3500); }
 }
@@ -2923,7 +2971,14 @@ function enemyTick(dt) {
     const dx = player.position.x - e.x, dz = player.position.z - e.z, d = Math.hypot(dx, dz);
     const home = Math.hypot(e.hx - e.x, e.hz - e.z);
     let tx = null;
-    if (S.hp > 0 && d < e.aggro && level === 0) tx = [player.position.x, player.position.z]; else if (home > .5) tx = [e.hx, e.hz];
+    if (S.hp > 0 && d < e.aggro && level === 0) {
+      if (e.kind === 'sand') {
+        // circles you for a few seconds, then darts straight in
+        const cycle = e.t % 4.6;
+        if (cycle < 1.1) tx = [player.position.x, player.position.z];
+        else { const ang = (e.orbit || 0) + e.t * .85; tx = [player.position.x + Math.cos(ang) * 3.1, player.position.z + Math.sin(ang) * 3.1]; }
+      } else tx = [player.position.x, player.position.z];
+    } else if (home > .5) tx = [e.hx, e.hz];
     if (tx && d > 1.5) { const ex = tx[0] - e.x, ez = tx[1] - e.z, l = Math.hypot(ex, ez) || 1; const sp = e.speed * dt; e.x += ex / l * sp; e.z += ez / l * sp; resolve(e); g.rotation.y = Math.atan2(ex, ez); g.position.y = Math.abs(Math.sin(e.t * 5)) * .035; e.moving = true; } else e.moving = false;
     if (d < 1.9 && S.hp > 0) {
       g.rotation.y = Math.atan2(dx, dz);
@@ -3152,4 +3207,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { saveGame, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { saveGame, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
