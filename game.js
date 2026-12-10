@@ -1565,7 +1565,7 @@ function frame(now) {
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); puffTick(dt);
+  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); puffTick(dt); ambTick(rdt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -2898,6 +2898,78 @@ function makeAnubis() {
 function makePriest() {
   return createMummyGuardian(THREE);
 }
+// ---------- per-chapter ambience and monster voices ----------
+let amb = null, ambCh = 0, ambOneShotT = 6;
+function buildAmbience() {
+  if (!actx || amb) return;
+  amb = {};
+  const mk = (v) => { const n = actx.createGain(); n.gain.value = v; n.connect(master); return n; };
+  const nb = actx.createBuffer(1, actx.sampleRate * 3, actx.sampleRate), d = nb.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const ns = actx.createBufferSource(); ns.buffer = nb; ns.loop = true;
+  const nf = actx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 480; nf.Q.value = .55;
+  amb.windG = mk(.0001); ns.connect(nf); nf.connect(amb.windG); ns.start(); amb.windF = nf;
+  amb.deepG = mk(.0001); amb.deepOsc = [];
+  [41, 55, 73.4].forEach((f, i) => {
+    const o = actx.createOscillator(); o.type = i ? 'sine' : 'triangle'; o.frequency.value = f;
+    const lf = actx.createBiquadFilter(); lf.type = 'lowpass'; lf.frequency.value = 190;
+    o.connect(lf); lf.connect(amb.deepG); o.start(); amb.deepOsc.push(o);
+  });
+  amb.shimG = mk(.0001); amb.shimOsc = [];
+  [1174, 1568, 2093].forEach((f, i) => {
+    const o = actx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    const gg = actx.createGain(); gg.gain.value = .3 / (i + 1);
+    o.connect(gg); gg.connect(amb.shimG); o.start(); amb.shimOsc.push(o);
+  });
+  try { droneGain.gain.linearRampToValueAtTime(.03, actx.currentTime + 1.5); } catch (e) { }
+  amb.an = actx.createAnalyser(); amb.an.fftSize = 2048; master.connect(amb.an); amb.buf = new Float32Array(amb.an.fftSize);
+}
+const AMB_TABLE = {
+  1: { wind: .035, wf: 380, deep: .05, df: [41, 55, 73.4], shim: 0 },
+  2: { wind: .055, wf: 520, deep: .03, df: [49, 73, 98], shim: 0 },
+  3: { wind: .012, wf: 300, deep: .095, df: [36, 54, 72], shim: 0 },
+  4: { wind: .022, wf: 340, deep: .075, df: [43, 58, 87], shim: 0 },
+  5: { wind: .010, wf: 420, deep: .045, df: [55, 82, 110], shim: .028 },
+  6: { wind: .032, wf: 600, deep: .05, df: [49, 65, 98], shim: .012 },
+  7: { wind: .08, wf: 700, deep: .06, df: [38, 52, 78], shim: 0 },
+  8: { wind: .015, wf: 260, deep: .10, df: [33, 49, 66], shim: 0 }
+};
+function setAmbience(ch) {
+  if (!actx) return; buildAmbience(); if (!amb) return;
+  const a = AMB_TABLE[ch] || AMB_TABLE[1], t = actx.currentTime;
+  try {
+    amb.windG.gain.linearRampToValueAtTime(a.wind, t + 2.2);
+    amb.windF.frequency.linearRampToValueAtTime(a.wf, t + 2.2);
+    amb.deepG.gain.linearRampToValueAtTime(a.deep, t + 2.2);
+    amb.shimG.gain.linearRampToValueAtTime(a.shim, t + 2.2);
+    amb.deepOsc.forEach((o, i) => o.frequency.linearRampToValueAtTime(a.df[i], t + 2.2));
+  } catch (e) { }
+}
+function ambOneShot() {
+  const ch = S.ch;
+  if (ch === 3) { tone(1500 + Math.random() * 400, .2, .028, 'sine', 0, 900); noiseBurst(.12, 2200, 3, .018); }
+  else if (ch === 7) { noiseBurst(1.7, 320, .8, .05); tone(180, 1.9, .028, 'sine', 0, 118); }
+  else if (ch === 8) { thump(38, 1.5, .1); }
+  else if (ch === 4) { noiseBurst(.9, 260, .7, .032, 'lowpass'); }
+  else if (ch === 1) { creak(); }
+  else if (ch === 5) { tone(880, 1.3, .018, 'sine', 0, 1320); }
+  else if (ch === 6) { noiseBurst(1.2, 700, .6, .028); }
+  else { noiseBurst(.8, 500, .6, .022); }
+}
+function voice(kind, vol = 1) {
+  if (!actx) return;
+  if (kind === 'anubis') { tone(92, .55, .11 * vol, 'sawtooth', 0, 54); noiseBurst(.38, 220, 1, .09 * vol, 'lowpass'); }
+  else if (kind === 'priest') { noiseBurst(.55, 900, 2.2, .06 * vol); tone(210, .5, .045 * vol, 'sine', 0, 138); }
+  else if (kind === 'sand') { noiseBurst(.32, 2600, 1.6, .08 * vol); tone(430, .26, .035 * vol, 'sawtooth', 0, 250); }
+  else if (kind === 'shadow') { thump(42, 1.2, .28 * vol); noiseBurst(.75, 140, 1, .11 * vol, 'lowpass'); }
+}
+function ambTick(dt) {
+  if (!actx) return;
+  buildAmbience();
+  if (S.ch !== ambCh) { ambCh = S.ch; setAmbience(S.ch); }
+  ambOneShotT -= dt;
+  if (ambOneShotT <= 0) { ambOneShotT = 9 + Math.random() * 13; ambOneShot(); }
+}
 // ---------- combat feel: hit-stop, camera kick, sand puffs, push flash ----------
 let hitStop = 0, shakeT = 0, puffs = [], pwEl = null, pwT = 0;
 const puffGeo = new THREE.SphereGeometry(1, 6, 5);
@@ -2947,7 +3019,7 @@ function spawnEnemy(kind, x, z) {
   const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true })); bar.renderOrder = 9; bar.position.y = a ? 2.7 : 2.5; bar.visible = false; g.add(bar);
   if (kind === 'priest') loadMummyModel(g, bar);
   const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : sd ? 3 : 4, max: a ? 5 : sd ? 3 : 4, dmg: a ? 28 : sd ? 14 : 16, speed: a ? 1.5 : sd ? 3.0 : 2.6, aggro: a ? 9 : sd ? 17 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, orbit: Math.random() * 6.28, reward: a ? 200 : sd ? 280 : 350, name: a ? 'حارس أنوبيس' : sd ? 'خادم الرمل' : 'مومياء الكاهن الأسود', R: a ? .6 : sd ? .42 : .45 };
-  enemies.push(e); return e;
+  enemies.push(e); voice(kind, .9); return e;
 }
 function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); spawnEnemy('sand', 182, 2.5); }
 function hitEnemy(e, d) {
@@ -2982,7 +3054,7 @@ function enemyTick(dt) {
     if (tx && d > 1.5) { const ex = tx[0] - e.x, ez = tx[1] - e.z, l = Math.hypot(ex, ez) || 1; const sp = e.speed * dt; e.x += ex / l * sp; e.z += ez / l * sp; resolve(e); g.rotation.y = Math.atan2(ex, ez); g.position.y = Math.abs(Math.sin(e.t * 5)) * .035; e.moving = true; } else e.moving = false;
     if (d < 1.9 && S.hp > 0) {
       g.rotation.y = Math.atan2(dx, dz);
-      if (e.cd <= 0) { e.cd = e.kind === 'anubis' ? 1.8 : 1.2; hurt(e.dmg); noiseBurst(.1, 300, 1, .15); e.lunge = .25; e.attackT = .48; }
+      if (e.cd <= 0) { e.cd = e.kind === 'anubis' ? 1.8 : e.kind === 'sand' ? 1.6 : 1.2; voice(e.kind, .55); hurt(e.dmg); noiseBurst(.1, 300, 1, .15); e.lunge = .25; e.attackT = .48; }
     }
     if (e.lunge > 0) { e.lunge -= dt; g.scale.setScalar(1 + e.lunge * .5); } else g.scale.setScalar(1);
     // Procedural locomotion: alternating arm swing, torso counter-rotation, breathing and a committed attack wind-up.
@@ -3207,4 +3279,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { saveGame, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { saveGame, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
