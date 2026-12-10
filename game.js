@@ -3085,7 +3085,7 @@ function spawnShadowBoss() {
   g.position.set(392, 0, 0);
   const e = { kind: 'shadow', g, bar: null, x: 392, z: 0, hx: 392, hz: 0, hp: 12, max: 12, dmg: 18, speed: 1.5, aggro: 60, cd: 0, dead: false, flash: 0, t: 0, reward: 0, name: 'الظل', R: .8 };
   const bar = new THREE.Mesh(new THREE.PlaneGeometry(3.4, .26), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true }));
-  bar.renderOrder = 9; bar.position.y = 3.6; bar.visible = false; g.add(bar); e.bar = bar;
+  bar.renderOrder = 9; bar.visible = false; scene.add(bar); e.bar = bar;
   enemies.push(e); shadowFoe = e; shadowPhase2 = false;
   noiseBurst(.9, 120, 1, .3, 'lowpass'); thump(48, .9, .5);
   sub('الظل قام من على المذبح. مفيش كلام تاني، لازم تقاتله.', 6000);
@@ -3104,9 +3104,10 @@ function shadowBossTick(dt) {
   const e = shadowFoe;
   if (e.dead || S.shadowDown) {
     e.g.visible = true; e.g.position.set(392, .22, 0); e.g.rotation.set(0, 0, .1); e.g.scale.setScalar(.82);
-    if (e.bar) e.bar.visible = false;
+    if (e.bar) { e.bar.visible = false; scene.remove(e.bar); }
     return;
   }
+  if (e.bar) { e.bar.position.set(e.x, 3.6, e.z); e.bar.quaternion.copy(camera.quaternion); }
   if (!shadowPhase2 && e.hp <= 6) {
     shadowPhase2 = true; e.speed = 1.95; e.dmg = 22;
     noiseBurst(.7, 90, 1, .3, 'lowpass'); thump(40, 1.1, .55);
