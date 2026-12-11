@@ -1384,7 +1384,7 @@ function talkGuard() {
   let i = 0; const show = () => { if (i < lines.length) panel(lines[i], [['التالي', () => { i++; show(); }]]); else { S.talked = true; S.ch2done = true; objective(); sfxWin(); panel('<h3>نهاية الفصل الثالث: القرية الصامتة</h3>الفصل الرابع: <b>السراديب</b>.', [['كمل استكشاف', closePanel], ['ارجع من الأول', () => location.reload()]]); } }; show();
 }
 function startVillageChapter() {
-  closePanel(); S.ch = 2; const f = $('fade'); f.style.opacity = 1;
+  closePanel(); S.ch = 2; enemies.length = 0; villageEnemyDone = false; const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
     lights.forEach(o => { o.l.visible = false; }); if (window.__nicheLight) window.__nicheLight.visible = false; buildVillage(); level = 0; player.position.set(36, 0, 26); player.rotation.y = Math.PI / 2; look.yaw = yaw = -Math.PI / 2; snapCam = true;
     scene.fog.color.set(0x0a1020); scene.fog.density = .018; skyMat.uniforms.n.value = 1; sun.intensity = .12; sun.color.set(0x7788cc); hemi.intensity = .16; hemi.color.set(0x3a4a7a); scene.environmentIntensity = .08; renderer.toneMappingExposure = .85;
@@ -2085,7 +2085,7 @@ function exitCatacombs() {
     objective(); f.style.opacity = 0; sub('رجعت للقرية.', 3000); }, 1200);
 }
 function enterCatacombs() {
-  closePanel(); S.ch = 3; const f = $('fade'); f.style.opacity = 1;
+  closePanel(); S.ch = 3; enemies.length = 0; villageEnemyDone = false; const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
     villageLights.forEach(l => l.visible = false); buildCatacombs(); level = 0; player.position.set(148.5, 0, 0); player.rotation.y = Math.PI / 2; look.yaw = yaw = Math.PI / 2; snapCam = true;
     scene.fog.color.set(0x0b0906); scene.fog.density = .055; skyMat.uniforms.n.value = 1; sun.intensity = .04; hemi.intensity = .10; hemi.color.set(0x6a5a44); scene.environmentIntensity = .04; renderer.toneMappingExposure = 1.05;
@@ -3125,6 +3125,17 @@ function spawnEnemy(kind, x, z) {
   const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : sd ? 3 : 4, max: a ? 5 : sd ? 3 : 4, dmg: a ? 28 : sd ? 14 : 16, speed: a ? 1.5 : sd ? 3.0 : 2.6, aggro: a ? 9 : sd ? 17 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, orbit: Math.random() * 6.28, reward: a ? 200 : sd ? 280 : 350, name: a ? 'حارس أنوبيس' : sd ? 'خادم الرمل' : 'مومياء الكاهن الأسود', R: a ? .6 : sd ? .42 : .45 };
   enemies.push(e); voice(kind, .9); return e;
 }
+// The village is the one chapter with no threat at all, so the moment the third
+// lantern is lit the sand outside the well wakes up and one servant hunts you.
+let villageEnemyDone = false;
+function buildVillageEnemies() {
+  if (villageEnemyDone) return;
+  villageEnemyDone = true;
+  const e = spawnEnemy('sand', 48, 30.5);
+  e.hp = e.max = 2; e.dmg = 9; e.speed = 2.15; e.aggro = 26; e.reward = 120;
+  sub('حاجة اتحركت في الضلمة ورا البيوت... <b>اجري</b>!', 6000);
+  noiseBurst(.8, 110, 1, .38, 'lowpass'); sfxHeartbeat();
+}
 function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); spawnEnemy('sand', 182, 2.5); spawnEnemy('priest', 199, -4); }
 function hitEnemy(e, d) {
   e.hp -= d; e.flash = .2; noiseBurst(.15, 700, 1, .15);
@@ -3138,6 +3149,7 @@ function enemyTick(dt) {
   else if (S.ch === 4) { if (!S.sphinxSeen) return; buildPyramidEnemies(); }
   else if (S.ch === 6) { if (!sunBuilt) return; buildSunEnemies(); }
   else if (S.ch === 8) { if (!templeBuilt) return; }
+  else if (S.ch === 2) { if (S.lant < 3) return; buildVillageEnemies(); }
   else return;
   if (S.artifact && !priestSpawned) { priestSpawned = true; const p = spawnEnemy('priest', 199, 0); sub('الكاهن الأسود ظهر في الضلمة... «حط الجعران مكانه».', 6000); noiseBurst(.6, 150, 1, .3, 'lowpass'); }
   for (const e of enemies) {
