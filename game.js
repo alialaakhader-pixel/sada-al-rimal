@@ -3010,9 +3010,24 @@ function renderPause() {
       ['كمّل', () => { paused = false; closePanel(); }],
       [S.muted ? 'افتح الصوت' : 'اقفل الصوت', () => { setMuted(!S.muted); renderPause(); }],
       [S.lowQuality ? 'جودة عالية' : 'جودة خفيفة', () => { setQuality(!S.lowQuality); renderPause(); }],
+      ['الأزرار', renderControls],
       ['الفصول', renderChapters],
       ['حفظ وخروج من اللعبة', () => { try { saveGame(); } catch (e) { } paused = false; closePanel(); location.reload(); }]
     ]);
+}
+function renderControls() {
+  panel('<h3>الأزرار</h3>' +
+    '<div style="text-align:right;line-height:2">' +
+    '🕹️ <b>العصا</b> تحت الشمال: المشي.<br>' +
+    '✋ <b>سحب</b> على نص الشاشة: تلف الكاميرا.<br>' +
+    '🗡️ <b>ضرب</b>: تضرب اللي قدامك.<br>' +
+    '✋ <b>تفاعل</b>: تفتح صناديق وتكلم الناس وتقرا.<br>' +
+    '⚡ <b>جري</b>: تجري وتستهلك طاقة.<br>' +
+    '<b>قفز</b> و<b>مراوغة</b> و<b>انبطاح</b>: حركة أسرع أو تنام على الأرض.<br>' +
+    '<b>كشاف</b>: تشغّل النور في الضلمة.<br>' +
+    '⏸ <b>الوقفة</b>: الصوت، جودة الرسم، واختيار الفصل.' +
+    '</div>',
+    [['رجوع', renderPause]]);
 }
 function openPause() {
   if (!started || S.hp <= 0) return;
@@ -3165,7 +3180,7 @@ function spawnEnemy(kind, x, z) {
   const g = a ? makeAnubis() : (sd ? makeSand() : (sc ? makeScarab() : makePriest())); g.position.set(x, 0, z); scene.add(g);
   const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true })); bar.renderOrder = 9; bar.position.y = a ? 2.7 : sc ? .85 : 2.5; bar.visible = false; g.add(bar);
   if (kind === 'priest') loadMummyModel(g, bar);
-  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : sd ? 3 : sc ? 1 : 4, max: a ? 5 : sd ? 3 : sc ? 1 : 4, dmg: a ? 28 : sd ? 14 : sc ? 6 : 16, speed: a ? 1.5 : sd ? 3.0 : sc ? 3.5 : 2.6, aggro: a ? 9 : sd ? 17 : sc ? 16 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, orbit: Math.random() * 6.28, reward: a ? 200 : sd ? 280 : sc ? 40 : 350, name: a ? 'حارس أنوبيس' : sd ? 'خادم الرمل' : sc ? 'جعران أسود' : 'مومياء الكاهن الأسود', R: a ? .6 : sd ? .42 : sc ? .22 : .45 };
+  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 4 : sd ? 3 : sc ? 1 : 5, max: a ? 4 : sd ? 3 : sc ? 1 : 5, dmg: a ? 16 : sd ? 11 : sc ? 5 : 13, speed: a ? 1.5 : sd ? 3.0 : sc ? 3.5 : 2.6, aggro: a ? 9 : sd ? 17 : sc ? 16 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, orbit: Math.random() * 6.28, reward: a ? 200 : sd ? 280 : sc ? 40 : 350, name: a ? 'حارس أنوبيس' : sd ? 'خادم الرمل' : sc ? 'جعران أسود' : 'مومياء الكاهن الأسود', R: a ? .6 : sd ? .42 : sc ? .22 : .45 };
   enemies.push(e); voice(kind, .9); return e;
 }
 // The village is the one chapter with no threat at all, so the moment the third
