@@ -1663,6 +1663,7 @@ function buildVillage() {
   });
   // house lights (dim, cold)
   [[46, 20], [74, 20], [46, 42]].forEach(([x, z]) => { const l = new THREE.PointLight(0x6688cc, 3, 9, 1.8); l.position.set(x, 2.2, z); scene.add(l); villageLights.push(l); });
+  thing(72, 48.7, 'كلّم الحارس', talkGuard, null, () => !!(guardNPC && guardNPC.visible) && S.guardOpen && guardDoor && guardDoor.opening && !S.talked);
   // guard building door
   { const piv = new THREE.Group(); piv.position.set(71.2, 0, 47); scene.add(piv); const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.5, .1), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 })); leaf.position.set(.8, 1.25, 0); piv.add(leaf);
     const col = { minX: 71.2, maxX: 72.8, minZ: 46.94, maxZ: 47.06, id: 'gdoor', lvl: 0 }; walls.push(col); guardDoor = { piv, col, t: 0, opening: false };
@@ -1674,9 +1675,13 @@ function buildVillage() {
   // guard NPC (KayKit Knight, CC0, rigged)
   loader.load('assets/char/Knight.glb', gltf => {
     const m = gltf.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (o.material) { o.material = o.material.clone(); o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .25) * vec3(.9,.85,.8) * .8;'); }; } } });
-    const bb = new THREE.Box3().setFromObject(m); m.scale.setScalar(1.9 / (bb.getSize(new THREE.Vector3()).y || 1.9)); const g = new THREE.Group(); g.add(m); g.position.set(72, 0, 48.7); g.rotation.y = 0; g.visible = false; scene.add(g); guardNPC = g;
+    const bb = new THREE.Box3().setFromObject(m); m.scale.setScalar(1.9 / (bb.getSize(new THREE.Vector3()).y || 1.9)); const g = new THREE.Group(); g.add(m); scene.add(g); guardNPC = g;
+    // the house is solid now, so the guard lives at the door once it is opened.
+    // If the model arrives after the player already opened it, he must still appear.
+    const outNow = !!(S.guardOpen && guardDoor && guardDoor.opening);
+    g.position.set(72, 0, outNow ? 48.7 : 42); g.rotation.y = 0; g.visible = outNow;
     const mx = new THREE.AnimationMixer(m); const clip = gltf.animations.find(c => /^Idle$/.test(c.name)) || gltf.animations.find(c => /idle/i.test(c.name)); if (clip) mx.clipAction(clip).play(); extraMixers.push(mx);
-    thing(72, 48.7, 'كلّم الحارس', talkGuard, null, () => S.guardOpen && guardDoor.opening && !S.talked);
+
   }, undefined, e => console.warn('guard failed', e));
   // the Shadow (procedural, seen once at a distance)
   { const g = new THREE.Group(); const bm = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1 }); const body = new THREE.Mesh(new THREE.CylinderGeometry(.18, .5, 2.6, 8), bm); body.position.y = 1.3; const head = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), bm); head.position.y = 2.75; g.add(body, head);
