@@ -310,6 +310,19 @@ function groundChild(g, m, targetH) {
   return bb;
 }
 
+function groundSkinned(g, m, targetH) {
+  g.updateMatrixWorld(true);
+  let bb = new THREE.Box3().setFromObject(m, true);
+  const s = targetH / (bb.getSize(new THREE.Vector3()).y || targetH);
+  m.scale.multiplyScalar(s);
+  g.updateMatrixWorld(true);
+  bb = new THREE.Box3().setFromObject(m, true);
+  bb.applyMatrix4(new THREE.Matrix4().copy(g.matrixWorld).invert());
+  const c = bb.getCenter(new THREE.Vector3());
+  m.position.x -= c.x; m.position.z -= c.z; m.position.y -= bb.min.y;
+  g.updateMatrixWorld(true);
+  return bb;
+}
 // ---- mummy: Sketchfab model retargeted from the boy's walk clip ----
 const RIG_MAP = { pelvis: 'pelvis', spine: 'spine_01', chest: 'spine_03', neck: 'neck_01', head: 'head',
   armL: 'upperarm_l', armR: 'upperarm_r', foreL: 'lowerarm_l', foreR: 'lowerarm_r',
@@ -368,21 +381,22 @@ function loadMummyModel(g, bar) {
       if (o.material) { o.material = o.material.clone(); o.material.userData.e = 0x000000; o.material.userData.i = 0;
         o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .55) * vec3(1.0,.95,.86) * .8;'); }; }
     });
-    // Measure in group space and scale to a real 2.05 m mummy standing on the floor.
-    groundChild(g, m, 2.05);
-    g.userData.rig = rigBones(m);
-    const walkSrc = (kkLib && kkLib.animations.find(c => /^Walking_A$/.test(c.name))) || (advGLTF && advGLTF.animations && advGLTF.animations[0]);
-    if (walkSrc) {
-      const rc = retargetClip(walkSrc, (kkLib && /^Walking_A$/.test(walkSrc.name)) ? kkLib.scene : advGLTF.scene, g.userData.rig);
-      if (rc) { const mx = new THREE.AnimationMixer(m); const a = mx.clipAction(rc); a.play(); a.timeScale = .8; extraMixers.push(mx); g.userData.mix = mx; g.userData.act = a; g.userData.rig = null; }
-    }
     g.children.slice().forEach(c => { if (c !== bar) g.remove(c); });
     g.add(m);
+    // The skinned bounds are only right once the bones sit inside the updated group,
+    // so attach first, then measure and scale to a real 2.05 m mummy on the floor.
+    g.updateMatrixWorld(true);
+    groundSkinned(g, m, 2.05);
+    // This rig does not share the boy's bind orientation, so a retargeted clip mangles the
+    // skeleton. Keep the bone map and let enemyTick's procedural gait drive it instead.
+    g.userData.rig = rigBones(m);
+    g.userData.mix = null;
+    g.updateMatrixWorld(true);
   };
   if (mummyGLB) return apply(mummyGLB);
   if (mummyLoading) { setTimeout(() => loadMummyModel(g, bar), 400); return; }
   mummyLoading = true;
-  loader.load('assets/char/Mummy.glb', gltf => { mummyGLB = gltf.scene; mummyLoading = false; apply(mummyGLB); }, undefined, e => { mummyLoading = false; console.warn('mummy failed', e); });
+  loader.load('assets/char/Mummy.glb', gltf => { mummyGLB = gltf.scene; mummyLoading = false; try { apply(mummyGLB); } catch (err) { console.warn('mummy apply failed', err); } }, undefined, e => { mummyLoading = false; console.warn('mummy failed', e); });
 }
 
 // ---- village: walking boy NPC + owner-provided obelisk ----
@@ -2652,7 +2666,7 @@ let sunGate = null;
 function buildSunEnemies() {
   if (sunEnemiesSpawned) return;
   sunEnemiesSpawned = true;
-  spawnEnemy('anubis', 112, 56); spawnEnemy('anubis', 134, 66); spawnEnemy('sand', 122, 60);
+  spawnEnemy('anubis', 112, 56); spawnEnemy('anubis', 134, 66); spawnEnemy('sand', 122, 60); spawnEnemy('priest', 126, 63);
 }
 function sunTick(dt) {
   if (S.ch !== 6 || !sunBuilt) return;
@@ -3070,7 +3084,7 @@ function spawnEnemy(kind, x, z) {
   const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : sd ? 3 : 4, max: a ? 5 : sd ? 3 : 4, dmg: a ? 28 : sd ? 14 : 16, speed: a ? 1.5 : sd ? 3.0 : 2.6, aggro: a ? 9 : sd ? 17 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, orbit: Math.random() * 6.28, reward: a ? 200 : sd ? 280 : 350, name: a ? 'حارس أنوبيس' : sd ? 'خادم الرمل' : 'مومياء الكاهن الأسود', R: a ? .6 : sd ? .42 : .45 };
   enemies.push(e); voice(kind, .9); return e;
 }
-function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); spawnEnemy('sand', 182, 2.5); }
+function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); spawnEnemy('sand', 182, 2.5); spawnEnemy('priest', 199, -4); }
 function hitEnemy(e, d) {
   e.hp -= d; e.flash = .2; noiseBurst(.15, 700, 1, .15);
   hitStop = .055; shakeT = .2;
@@ -3328,4 +3342,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { saveGame, openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { saveGame, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
