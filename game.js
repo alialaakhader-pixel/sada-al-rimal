@@ -3327,6 +3327,18 @@ function buildDealer() {
   const head = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), skin); head.position.y = 1.7;
   const tb = new THREE.Mesh(new THREE.SphereGeometry(.27, 12, 8), new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 1 })); tb.scale.y = .6; tb.position.y = 1.9;
   g.add(body, head, tb); g.position.set(64, 0, 37.2); g.rotation.y = Math.PI; g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g);
+  // a real hooded trader instead of the cone figure; the cone only shows until the model is on screen
+  loader.load('assets/char/Rogue_Hooded.glb', gltf => {
+    const m = gltf.scene;
+    m.traverse(o => { if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false; });
+    const bb = new THREE.Box3().setFromObject(m); const h = bb.getSize(new THREE.Vector3()).y || 1.8;
+    m.scale.setScalar(1.82 / h);
+    const hg = new THREE.Group(); hg.add(m); hg.position.set(64, 0, 37.2); hg.rotation.y = Math.PI; scene.add(hg);
+    const mx = new THREE.AnimationMixer(m); const clip = (gltf.animations || []).find(c => /idle/i.test(c.name));
+    if (clip) mx.clipAction(clip).play(); extraMixers.push(mx);
+    g.visible = false;
+  }, undefined, e => console.warn('dealer model failed', e));
+  { const dl = new THREE.PointLight(0xffb066, 2.6, 7, 1.8); dl.position.set(64, 1.7, 36.4); scene.add(dl); villageLights.push(dl); }
   const table = new THREE.Mesh(new THREE.BoxGeometry(2.2, .8, .9), woodDark); table.position.set(64, .4, 35.8); scene.add(table);
   walls.push({ minX: 62.9, maxX: 65.1, minZ: 35.3, maxZ: 36.3, id: 'dealer', lvl: 0 });
   const cloth2 = new THREE.Mesh(new THREE.BoxGeometry(2.3, .04, 1.0), new THREE.MeshStandardMaterial({ color: 0x8a2a2a })); cloth2.position.set(64, .82, 35.8); scene.add(cloth2);
