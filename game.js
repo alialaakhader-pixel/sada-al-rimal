@@ -1034,6 +1034,94 @@ function sfxPhone() { tone(660, .08, .08, 'sine'); tone(880, .08, .08, 'sine', .
 function sfxWin() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, .08, 'triangle', i * .15)); }
 function sfxHeartbeat() { thumpAt(0); thumpAt(.28); }
 
+// ---------- heartbeat: a pulse that rises with real danger ----------
+// It reads the live distance to every enemy (and the two chasers), plus low hp,
+// so it is silent in a safe room and loud when a mummy is two steps away.
+let hbT = 0, hbLevel = 0;
+function dangerLevel() {
+  let d = 0;
+  const px = player.position.x, pz = player.position.z;
+  for (const e of enemies) {
+    if (e.dead || !e.g || !e.g.visible) continue;
+    const k = 1 - Math.hypot(px - e.g.position.x, pz - e.g.position.z) / 14;
+    if (k > d) d = k;
+  }
+  for (const o of [nightShadow, typeof shadowFoe !== 'undefined' ? shadowFoe : null]) {
+    if (!o || !o.g || !o.g.visible || o.dead) continue;
+    const k = 1 - Math.hypot(px - o.g.position.x, pz - o.g.position.z) / 16;
+    if (k > d) d = k;
+  }
+  if (S.hp <= 35) d = Math.max(d, (35 - S.hp) / 35 * .85);
+  return Math.max(0, Math.min(1, d));
+}
+function hbBeat(v) {
+  if (!actx) return;
+  const t0 = actx.currentTime;
+  const beat = (at, amp) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.setValueAtTime(64, t0 + at); o.frequency.exponentialRampToValueAtTime(34, t0 + at + .18);
+    g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(amp, t0 + at + .02);
+    g.gain.exponentialRampToValueAtTime(.001, t0 + at + .22);
+    o.connect(g); g.connect(master); o.start(t0 + at); o.stop(t0 + at + .25);
+  };
+  beat(0, .32 * v); beat(.19, .19 * v);
+}
+function hbTick(dt) {
+  if (!actx || !started || paused || uiOpen) return;
+  const t = dangerLevel();
+  hbLevel += (t - hbLevel) * Math.min(1, dt * 1.5);
+  if (hbLevel < .1) { hbT = 0; return; }
+  hbT -= dt;
+  if (hbT <= 0) { hbT = 60 / (54 + hbLevel * 74); hbBeat(.25 + hbLevel * .75); }
+}
+
+// ---------- horror beats: things that happen, not things that stand there ----------
+let scareT = 24, apparition = null, apparT = 0;
+function buildApparition() {
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1, transparent: true, opacity: 0 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(.2, .56, 2.6, 10), m); body.position.y = 1.3; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 10), m); head.position.y = 2.72; g.add(head);
+  const eyes = [];
+  for (const x of [-.11, .11]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(.038, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff2a10, transparent: true, opacity: 0 }));
+    e.position.set(x, 2.76, .27); g.add(e); eyes.push(e);
+  }
+  g.visible = false; g.userData = { m, eyes }; scene.add(g); apparition = g;
+}
+function scareApparition() {
+  if (!apparition) buildApparition();
+  const v = new THREE.Vector3(); camera.getWorldDirection(v); v.y = 0;
+  if (v.lengthSq() < .01) v.set(0, 0, -1); v.normalize();
+  const x = player.position.x + v.x * 5.5, z = player.position.z + v.z * 5.5;
+  apparition.position.set(x, 0, z);
+  apparition.rotation.y = Math.atan2(player.position.x - x, player.position.z - z);
+  apparition.visible = true; apparT = 1.5;
+  apparition.userData.m.opacity = 0; apparition.userData.eyes.forEach(e => e.material.opacity = 0);
+  voice('shadow', .8);
+}
+function apparitionTick(dt) {
+  if (!apparition || !apparition.visible) return;
+  apparT -= dt;
+  const k = apparT > 1.1 ? (1.5 - apparT) / .4 : Math.max(0, apparT / 1.1);
+  apparition.userData.m.opacity = .92 * Math.min(1, k);
+  apparition.userData.eyes.forEach(e => e.material.opacity = Math.min(1, k * 1.4));
+  apparition.position.y = Math.sin(clock.elapsedTime * 2) * .06;
+  if (apparT <= 0) apparition.visible = false;
+}
+function scareTick(dt) {
+  apparitionTick(dt);
+  if (!started || paused || uiOpen || S.ch === 0) return;
+  scareT -= dt;
+  if (scareT > 0) return;
+  scareT = 26 + Math.random() * 32;
+  const r = Math.random();
+  if (r < .3) scareApparition();
+  else if (r < .55) { thump(38, .9, .5); noiseBurst(.5, 160, 1, .08, 'lowpass'); sub('حاجة قفلت باب وراك.', 3000); }
+  else if (r < .78) { for (let i = 0; i < 4; i++) noiseBurst(.12, 1100 + i * 220, 3, .05, 'bandpass', i * .42); sub('خطوات وراك... بتقرب.', 3000); }
+  else { flickerMul = .25; setTimeout(() => { flickerMul = 1; }, 430); noiseBurst(.3, 900, 2, .05); sub('النور بيتقطع...', 2600); }
+}
+
 // ---------- story state ----------
 const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, advTalked: false, plates: [false, false, false, false], plateIdx: 0, catdone: false, pitCleared: false, sphinxSeen: false, mirrorSolved: false, pyramidDone: false, endings: {} };
 let lightsOn = true, flickerMul = 1;
@@ -1416,6 +1504,17 @@ function buildVillage() {
     }, null, () => !(bulb.material.emissiveIntensity > 0 && S.lant > i));
   });
   buildDealer();
+  // Real CC0 market props instead of flat boxes: a pottery stall by the well,
+  // two standing jars and a coal brazier that actually lights the ground.
+  { const st = new THREE.Group(); st.position.set(64.6, 0, 34.6); st.rotation.y = -.5; scene.add(st); propModel('pottery-stall', st, 2.4, 1.6);
+    walls.push({ minX: 63.4, maxX: 65.8, minZ: 33.9, maxZ: 35.3, id: 'stall', lvl: 0 });
+    for (const a of [[62.9, 33.3, .4], [66.3, 33.1, -.7]]) {
+      const j = new THREE.Group(); j.position.set(a[0], 0, a[1]); j.rotation.y = a[2]; scene.add(j); propModel('standing-amphora', j, .58, .58);
+      walls.push({ minX: a[0] - .3, maxX: a[0] + .3, minZ: a[1] - .3, maxZ: a[1] + .3, id: 'jar', lvl: 0 });
+    }
+    const br = new THREE.Group(); br.position.set(57.6, 0, 34.4); scene.add(br); propModel('iron-coal-brazier', br, .85, .85);
+    const bl = new THREE.PointLight(0xff9a45, 2.8, 8.5, 1.8); bl.position.set(57.6, 1.15, 34.4); scene.add(bl); villageLights.push(bl);
+  }
   // Route marker: after the catacombs the road east leads up to the plateau, so
   // the story never dead-ends in the village with chapters 5-8 unreachable.
   { const stM = new THREE.Mesh(new THREE.BoxGeometry(.66, 2.15, .44), new THREE.MeshStandardMaterial({ color: 0xa2926f, roughness: .95 }));
@@ -1459,7 +1558,7 @@ function buildVillage() {
   // diaries
   const dm = new THREE.MeshStandardMaterial({ color: 0x5a1a14, emissive: 0x220806 });
   [[46, 19.2, 'd1', 'الدفتر الأول', '«الحارس سابلنا ورقة قبل ما يختفي: النور لازم يمشي مع الشمس. يبدأ من الجهة اللي بتطلع منها...»'], [74, 19.2, 'd2', 'الدفتر التاني', '«...وبعدها الجنوب، وفي الآخر الجهة اللي بتغيب فيها. الحارس مش بيفتح لحد ما القرية تنور. والظل بيخاف من النور.»']].forEach(([x, z, k, ttl, txt]) => {
-    const crate = new THREE.Mesh(new THREE.BoxGeometry(.8, .6, .8), woodDark); crate.position.set(x, .3, z); scene.add(crate); walls.push({ minX: x - .4, maxX: x + .4, minZ: z - .4, maxZ: z + .4, id: 'crate', lvl: 0 });
+    const crate = new THREE.Group(); crate.position.set(x, 0, z); scene.add(crate); propModel('wooden-crate', crate, .92, .92); walls.push({ minX: x - .42, maxX: x + .42, minZ: z - .42, maxZ: z + .42, id: 'crate', lvl: 0 });
     const book = new THREE.Mesh(new THREE.BoxGeometry(.3, .05, .22), dm); book.position.set(x, .63, z); scene.add(book);
     thing(x, z + .3, 'اقرأ ' + ttl, () => { S[k] = true; book.visible = false; objective(); sfxPickup(); panel('<h3>' + ttl + '</h3>' + txt, [['تمام', closePanel]]); }, null, () => !S[k]);
   });
@@ -1689,7 +1788,7 @@ function frame(now) {
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); templeTick(dt); puffTick(dt); houseScareTick(dt); healTick(dt); foodTick(dt); ambTick(rdt);
+  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); templeTick(dt); puffTick(dt); houseScareTick(dt); healTick(dt); foodTick(dt); ambTick(rdt); hbTick(rdt); scareTick(rdt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -3554,6 +3653,9 @@ function buildBuriedTemple() {
     lamp.position.set(.85, .3, .3); stall.add(lamp);
     const lampL = new THREE.PointLight(0xffa850, 1.6, 7, 2); lampL.position.set(.85, .4, .3); stall.add(lampL);
     stall.position.set(350, 0, -6.5); scene.add(stall);
+    for (const a of [[348.3, -7.5, .5], [351.5, -7.7, -.6]]) {
+      const j = new THREE.Group(); j.position.set(a[0], 0, a[1]); j.rotation.y = a[2]; scene.add(j); propModel('standing-amphora', j, .6, .6);
+    }
   }
   thing(351.2, -6.5, 'كلّم التاجر الغريب', () => openTrader(), null, () => S.ch === 8, 0);
   // the slab that drops behind the player once he is deep enough in the hall
@@ -3741,4 +3843,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { objective, saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { objective, dangerLevel, hbLevel: () => hbLevel, scareApparition, scareTick, saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
