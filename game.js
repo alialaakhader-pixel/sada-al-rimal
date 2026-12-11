@@ -486,6 +486,10 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
   [[-17, 9, 4.2, .9], [17, -7, 3.9, 2.6], [-12, -11, 4.1, 1.7]].forEach(([x, z, h, r]) => {
     placeModel('assets/props/olive-tree.glb', { size: h, along: 'y', x, y: 0, z, ry: r, name: 'olive' + Math.round(x) + '_' + Math.round(z) });
   });
+  // the leaf cards are single sided, so the canopy vanished when seen from behind
+  const leafFix = gltf => { gltf.scene.traverse(o => { if (o.isMesh && o.material) { o.material.side = THREE.DoubleSide; o.material.needsUpdate = true; } }); };
+  getGLTF('assets/props/umbrella-acacia.glb').then(leafFix).catch(() => {});
+  getGLTF('assets/props/olive-tree.glb').then(leafFix).catch(() => {});
   // old car near the entrance
   const car = new THREE.Group();
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0x6b6354, metalness: .35, roughness: .62 });
