@@ -1692,9 +1692,9 @@ function buildVillage() {
   placeModel('assets/props/red-sandstone-arch.glb', { size: 4.4, along: 'y', x: 39.6, y: 0, z: 26, ry: Math.PI / 2, name: 'vArch' });
   walls.push({ minX: 38.2, maxX: 41.0, minZ: 21.6, maxZ: 23.5, id: 'archL', lvl: 0 });
   walls.push({ minX: 38.2, maxX: 41.0, minZ: 28.5, maxZ: 30.4, id: 'archR', lvl: 0 });
-  placeModel('assets/props/fallen-doric-column.glb', { size: 2.6, x: 44.5, y: 0, z: 33.4, ry: .9, name: 'vCol1' });
-  placeModel('assets/props/unfinished-column-drum.glb', { size: 1.15, x: 52.4, y: 0, z: 35.8, ry: .4, name: 'vDrum1' });
-  placeModel('assets/props/weathered-doric-column.glb', { size: 3.1, along: 'y', x: 69.6, y: 0, z: 26.4, ry: .5, name: 'vCol2' });
+  placeModel('assets/props/fallen-doric-column.glb', { size: 4.6, x: 44.5, y: 0, z: 33.4, ry: .9, name: 'vCol1' });
+  placeModel('assets/props/unfinished-column-drum.glb', { size: 1.5, x: 52.4, y: 0, z: 35.8, ry: .4, name: 'vDrum1' });
+  placeModel('assets/props/weathered-doric-column.glb', { size: 4.4, along: 'y', x: 69.6, y: 0, z: 26.4, ry: .5, name: 'vCol2' });
   ruin(46, 20, 6, 5, 'adobe-house'); ruin(74, 20, 6, 5, 'village-house'); ruin(46, 42, 7, 5, 'adobe-house'); ruin(72, 44, 8, 6, 'adobe-house');
   // well
   // The village well: the tevy well GLB comes out degenerate under meshopt, so the
