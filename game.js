@@ -1612,7 +1612,7 @@ function frame(now) {
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); puffTick(dt); houseScareTick(dt); healTick(dt); ambTick(rdt);
+  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); templeTick(dt); puffTick(dt); houseScareTick(dt); healTick(dt); ambTick(rdt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -2787,7 +2787,7 @@ function die() {
   const f = $('fade'); f.style.opacity = 1; uiOpen = true;
   setTimeout(() => {
     const x = player.position.x; const sp = S.ch === 7 ? [244, 0] : S.ch === 8 ? [344, 0] : S.ch === 4 ? [106, 0] : (x >= 184 ? [186, 0] : x >= 172 ? [173.5, 0] : x >= 160 ? [161.5, 0] : [148.5, 0]);
-    S.hp = 100; hurtT = 2; resetEnemies(); jy = jv = lastJy = 0; level = 0; player.position.set(sp[0], 0, sp[1]); snapCam = true; if (S.ch === 7 && nightShadow) { nightShadow.position.set(240.5, 0, 0); }
+    S.hp = 100; hurtT = 2; resetEnemies(); jy = jv = lastJy = 0; level = 0; player.position.set(sp[0], 0, sp[1]); snapCam = true; if (S.ch === 7 && nightShadow) { nightShadow.position.set(240.5, 0, 0); } if (S.ch === 8) unsealTemple();
     uiOpen = false; f.style.opacity = 0; sub('وقعت... رجعت لآخر نقطة أمان.', 3500);
   }, 1300);
 }
@@ -3359,7 +3359,7 @@ function startChapter7() {
 }
 
 // ================= CHAPTER 8: the buried temple =================
-let templeBuilt = false, templeShadow = null;
+let templeBuilt = false, templeShadow = null, templeSlab = null, templeSealed = false, templeBeats = 0;
 function buildBuriedTemple() {
   if (templeBuilt) return; templeBuilt = true;
   const X0 = 340, X1 = 400;
@@ -3387,7 +3387,37 @@ function buildBuriedTemple() {
   const aura = new THREE.PointLight(0x8a4ae0, 3.2, 11, 2); aura.position.y = 1.9; g.add(aura);
   for (const sx of [-.12, .12]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(.055, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffcc66, emissive: 0xffaa33, emissiveIntensity: 3 })); eye.position.set(sx, 3.05, .28); g.add(eye); }
   g.position.set(392, .7, 0); scene.add(g); templeShadow = g;
+  // the slab that drops behind the player once he is deep enough in the hall
+  templeSlab = new THREE.Mesh(new THREE.BoxGeometry(.9, 7.2, 24.2), pyrStoneMat);
+  templeSlab.position.set(345.2, 14, 0); templeSlab.castShadow = !isTouch; scene.add(templeSlab);
   thing(388.5, 0, 'قابل الظل', () => showFinale(), null, () => S.ch === 8 && !S.ending && S.shadowDown, 0);
+}
+function unsealTemple() {
+  templeSealed = false; templeBeats = 0;
+  if (templeSlab) templeSlab.position.y = 14;
+  for (let i = walls.length - 1; i >= 0; i--) if (walls[i].id === 'temple-slab') walls.splice(i, 1);
+}
+// the walk to the Shadow: the hall seals behind you, and he talks you in
+function templeTick(dt) {
+  if (S.ch !== 8 || !templeBuilt) return;
+  const px = player.position.x;
+  if (!templeSealed && px > 352) {
+    templeSealed = true;
+    if (templeSlab) templeSlab.position.y = 3.6;
+    walls.push({ minX: 344.75, maxX: 345.65, minZ: -12.2, maxZ: 12.2, id: 'temple-slab', lvl: 0 });
+    noiseBurst(.85, 85, 1, .45, 'lowpass'); thump(42, .9, .55); shakeT = .4;
+    sub('حجر نزل من السقف وقفل الباب وراك. مفيش رجوع من هنا.', 4500);
+  }
+  if (templeBeats === 0 && px > 358) {
+    templeBeats = 1; thump(55, .5, .35);
+    sub('الظل: «كنت فاكر إنك هتوصل؟ أنا اللي كنت ماشي وراك من أول يوم.»', 5200);
+  } else if (templeBeats === 1 && px > 366) {
+    templeBeats = 2; thump(50, .5, .4);
+    sub('الظل: «كل حاجة خدتها، خدتها من حد. حتى اللي في إيدك ده.»', 5200);
+  } else if (templeBeats === 2 && px > 371) {
+    templeBeats = 3;
+    sub('الظل: «تعالى بقى. خلينا نشوف آخرتها.»', 3600);
+  }
 }
 function endingPanel(kind) {
   const money = S.money || 0;
@@ -3491,9 +3521,11 @@ function startChapter8() {
     sun.intensity = .12; hemi.intensity = .26; hemi.color.set(0x6a5a44);
     scene.environmentIntensity = .12; renderer.toneMappingExposure = 1.05;
     if (nightShadow) nightShadow.visible = false;
+    unsealTemple();
+    spawnHeal(352, 5.5); spawnHeal(370, -5.5);
     objective(); f.style.opacity = 0;
     sub('الفصل الثامن: المعبد المدفون. الظل واقف على المذبح ومستنيك.', 6500);
   }, 1300);
 }
 
-window.__game = { saveGame, heals, spawnHeal, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { saveGame, heals, spawnHeal, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
