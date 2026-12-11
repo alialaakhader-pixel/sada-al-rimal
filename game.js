@@ -1672,7 +1672,7 @@ thing(7.35,-6.1,'افتح التلاجة',()=>{
 
 
 // ================= CHAPTER 2: the silent village =================
-const villageLights = []; let villageBuilt = false, shadowFig = null, guardNPC = null, guardDoor = null, adventurerNPC = null, advAct = null;
+const villageLights = []; let campfire = null; let villageBuilt = false, shadowFig = null, guardNPC = null, guardDoor = null, adventurerNPC = null, advAct = null;
 const lanterns = [];
 function ruin(cx, cz, w, d, model) {
   const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
@@ -1767,6 +1767,29 @@ function buildVillage() {
     const c1 = new THREE.Group(); c1.position.set(55.2, 0, 33.9); c1.rotation.y = .4; scene.add(c1); propModel('wooden-crate', c1, .6, .6);
     const c2 = new THREE.Group(); c2.position.set(56.1, 0, 34.2); c2.rotation.y = -.25; scene.add(c2); propModel('wooden-crate', c2, .5, .5);
     const b2 = new THREE.Group(); b2.position.set(54.6, 0, 31.4); scene.add(b2); propModel('wooden-barrel', b2, .58, .58);
+  }
+  // A village campfire in the open ground by the well: logs, stones, a hanging pot
+  // and a flickering light, so the middle of the market has a warm focal point.
+  { const cf = new THREE.Group(); cf.position.set(60, 0, 35.4); scene.add(cf);
+    const ash = new THREE.Mesh(new THREE.CircleGeometry(.62, 18), new THREE.MeshStandardMaterial({ color: 0x1c1611, roughness: 1 })); ash.rotation.x = -Math.PI / 2; ash.position.y = .015; cf.add(ash);
+    const stoneG = new THREE.DodecahedronGeometry(.17, 0), stoneM = new THREE.MeshStandardMaterial({ color: 0x8b8378, roughness: 1 });
+    for (let i = 0; i < 9; i++) { const st = new THREE.Mesh(stoneG, stoneM); const a = i / 9 * Math.PI * 2; st.position.set(Math.cos(a) * .66, .1, Math.sin(a) * .66); st.rotation.set(Math.random(), Math.random(), Math.random()); st.castShadow = !isTouch; cf.add(st); }
+    const logM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6a4a2c, roughness: .95 });
+    for (let i = 0; i < 4; i++) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.07, .085, .95, 8), logM); lg.rotation.set(Math.PI / 2, i * Math.PI / 4, 0); lg.position.set(Math.cos(i * Math.PI / 4) * .12, .13 + i * .04, Math.sin(i * Math.PI / 4) * .12); lg.castShadow = !isTouch; cf.add(lg); }
+    const flameM = new THREE.MeshStandardMaterial({ color: 0xff7a22, emissive: 0xff5a10, emissiveIntensity: 2.4, roughness: .6, transparent: true, opacity: .92 });
+    const flameM2 = new THREE.MeshStandardMaterial({ color: 0xffc24a, emissive: 0xffa030, emissiveIntensity: 2.8, roughness: .6, transparent: true, opacity: .95 });
+    const flames = [];
+    for (const [fx, fz, hh, m] of [[0, 0, .62, flameM], [.13, .09, .44, flameM2], [-.12, -.07, .5, flameM2], [.02, -.14, .34, flameM]]) {
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(.15, hh, 7), m); fl.position.set(fx, hh * .5 + .1, fz); cf.add(fl); flames.push(fl);
+    }
+    const ember = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff9a3c })); ember.position.y = .1; cf.add(ember);
+    const cfLight = new THREE.PointLight(0xff8a3a, 5.2, 10, 1.7); cfLight.position.set(60, .95, 35.4); scene.add(cfLight); villageLights.push(cfLight);
+    // a three legged pot stand over the fire
+    const poleM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x5e4227, roughness: .95 });
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; const pl = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, 1.5, 6), poleM); pl.position.set(Math.cos(a) * .5, .75, Math.sin(a) * .5); pl.rotation.set(Math.sin(a) * .28, 0, -Math.cos(a) * .28); pl.castShadow = !isTouch; cf.add(pl); }
+    const pot = new THREE.Mesh(new THREE.SphereGeometry(.24, 14, 10, 0, Math.PI * 2, 0, Math.PI * .62), new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: .85, metalness: .35, side: THREE.DoubleSide })); pot.rotation.x = Math.PI; pot.position.y = 1.34; pot.castShadow = !isTouch; cf.add(pot);
+    campfire = { light: cfLight, base: 5.2, flames, ember };
+    walls.push({ minX: 59.2, maxX: 60.8, minZ: 34.6, maxZ: 36.2, id: 'campfire', lvl: 0 });
   }
   buildDealer();
   buildCrow();
@@ -2005,6 +2028,7 @@ function frame(now) {
   pauseTick();
   if (paused) { clock.getDelta(); renderer.render(scene, camera); return; }
   const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul * (hitStop > 0 ? .12 : 1); if (hitStop > 0) hitStop -= rdt; if (atkCD > 0) atkCD -= rdt; if (attackAnimT > 0) attackAnimT = Math.max(0, attackAnimT - rdt); if (landT > 0) landT -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(clock.elapsedTime*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;const nextX=Math.sin((phase-((i+2)/15)*.34)*Math.PI*2)*Math.max(0,1-(i+2)/15)*.48;const dir=new THREE.Vector3(nextX-wave,-.075,.01).normalize();link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);});} hudRPG(); const t = clock.elapsedTime;
+  if (campfire) { const f = .82 + Math.sin(t * 13.7) * .1 + Math.sin(t * 29.3 + 1.7) * .07; campfire.light.intensity = campfire.base * f; campfire.ember.material.color.setRGB(1, .55 + .12 * f, .18); campfire.flames.forEach((fl, i) => { const w = Math.sin(t * 9.3 + i * 2.1); fl.scale.y = 1 + w * .17; fl.scale.x = fl.scale.z = .94 + Math.sin(t * 11.7 + i) * .08; fl.rotation.z = w * .07; }); }
   if (started && !uiOpen) {
     S.hunger=Math.max(0,S.hunger-rdt*(S.ch<=2?.035:.012)); if(S.hunger<=0) S.hp=Math.max(1,S.hp-rdt*.7); if(!runHeld && S.energy<100) S.energy=Math.min(100,S.energy+rdt*.9);
     let fx = 0, fz = 0;
