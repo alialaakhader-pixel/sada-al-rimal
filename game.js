@@ -3092,6 +3092,7 @@ function voice(kind, vol = 1) {
   if (kind === 'anubis') { tone(92, .55, .11 * vol, 'sawtooth', 0, 54); noiseBurst(.38, 220, 1, .09 * vol, 'lowpass'); }
   else if (kind === 'priest') { noiseBurst(.55, 900, 2.2, .06 * vol); tone(210, .5, .045 * vol, 'sine', 0, 138); }
   else if (kind === 'sand') { noiseBurst(.32, 2600, 1.6, .08 * vol); tone(430, .26, .035 * vol, 'sawtooth', 0, 250); }
+  else if (kind === 'scarab') { noiseBurst(.14, 5200, 2.6, .05 * vol); tone(880, .12, .018 * vol, 'square', 0, 700); }
   else if (kind === 'shadow') { thump(42, 1.2, .28 * vol); noiseBurst(.75, 140, 1, .11 * vol, 'lowpass'); }
 }
 function ambTick(dt) {
@@ -3145,11 +3146,26 @@ function makeSand() {
   g.userData.leg1 = leg(-1); g.userData.leg2 = leg(1);
   return g;
 }
+// A swarm of small scarabs: weak, fast, and they come in numbers.
+function makeScarab() {
+  const g = new THREE.Group();
+  const shell = new THREE.MeshStandardMaterial({ color: 0x2f3a2a, roughness: .42, metalness: .6, emissive: 0x0a1206, emissiveIntensity: .7 });
+  const glow = new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb347, emissiveIntensity: 2.4 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(.26, 12, 9), shell); body.scale.set(1, .68, 1.34); body.position.y = .3; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), shell); head.position.set(0, .3, .3); g.add(head);
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.034, 6, 5), glow); e.position.set(sx * .06, .35, .38); g.add(e); }
+  for (const [sx, sz] of [[-1, -.15], [1, -.15], [-1, .02], [1, .02], [-1, .19], [1, .19]]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.022, .016, .3, 5), shell);
+    leg.position.set(sx * .23, .17, sz); leg.rotation.z = sx * .75; g.add(leg);
+  }
+  return g;
+}
 function spawnEnemy(kind, x, z) {
-  const a = kind === 'anubis', sd = kind === 'sand'; const g = a ? makeAnubis() : (sd ? makeSand() : makePriest()); g.position.set(x, 0, z); scene.add(g);
-  const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true })); bar.renderOrder = 9; bar.position.y = a ? 2.7 : 2.5; bar.visible = false; g.add(bar);
+  const a = kind === 'anubis', sd = kind === 'sand', sc = kind === 'scarab';
+  const g = a ? makeAnubis() : (sd ? makeSand() : (sc ? makeScarab() : makePriest())); g.position.set(x, 0, z); scene.add(g);
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, .09), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true })); bar.renderOrder = 9; bar.position.y = a ? 2.7 : sc ? .85 : 2.5; bar.visible = false; g.add(bar);
   if (kind === 'priest') loadMummyModel(g, bar);
-  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : sd ? 3 : 4, max: a ? 5 : sd ? 3 : 4, dmg: a ? 28 : sd ? 14 : 16, speed: a ? 1.5 : sd ? 3.0 : 2.6, aggro: a ? 9 : sd ? 17 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, orbit: Math.random() * 6.28, reward: a ? 200 : sd ? 280 : 350, name: a ? 'حارس أنوبيس' : sd ? 'خادم الرمل' : 'مومياء الكاهن الأسود', R: a ? .6 : sd ? .42 : .45 };
+  const e = { kind, g, bar, x, z, hx: x, hz: z, hp: a ? 5 : sd ? 3 : sc ? 1 : 4, max: a ? 5 : sd ? 3 : sc ? 1 : 4, dmg: a ? 28 : sd ? 14 : sc ? 6 : 16, speed: a ? 1.5 : sd ? 3.0 : sc ? 3.5 : 2.6, aggro: a ? 9 : sd ? 17 : sc ? 16 : 13, cd: 0, dead: false, flash: 0, t: Math.random() * 6, orbit: Math.random() * 6.28, reward: a ? 200 : sd ? 280 : sc ? 40 : 350, name: a ? 'حارس أنوبيس' : sd ? 'خادم الرمل' : sc ? 'جعران أسود' : 'مومياء الكاهن الأسود', R: a ? .6 : sd ? .42 : sc ? .22 : .45 };
   enemies.push(e); voice(kind, .9); return e;
 }
 // The village is the one chapter with no threat at all, so the moment the third
@@ -3163,7 +3179,7 @@ function buildVillageEnemies() {
   sub('حاجة اتحركت في الضلمة ورا البيوت... <b>اجري</b>!', 6000);
   noiseBurst(.8, 110, 1, .38, 'lowpass'); sfxHeartbeat();
 }
-function buildEnemies() { if (enemies.length) return; spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); spawnEnemy('sand', 182, 2.5); spawnEnemy('priest', 199, -4); }
+function buildEnemies() { if (enemies.length) return; spawnEnemy('scarab', 155, 2); spawnEnemy('scarab', 157, -2.6); spawnEnemy('scarab', 159.5, .8); spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); spawnEnemy('sand', 182, 2.5); spawnEnemy('priest', 199, -4); }
 function hitEnemy(e, d) {
   e.hp -= d; e.flash = .2; noiseBurst(.15, 700, 1, .15);
   hitStop = .055; shakeT = .2;
