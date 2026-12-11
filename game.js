@@ -487,7 +487,10 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
     placeModel('assets/props/olive-tree.glb', { size: h, along: 'y', x, y: 0, z, ry: r, name: 'olive' + Math.round(x) + '_' + Math.round(z) });
   });
   // the leaf cards are single sided, so the canopy vanished when seen from behind
-  const leafFix = gltf => { gltf.scene.traverse(o => { if (o.isMesh && o.material) { o.material.side = THREE.DoubleSide; o.material.needsUpdate = true; } }); };
+  const leafFix = gltf => { gltf.scene.traverse(o => { if (!o.isMesh || !o.material) return; const m = o.material; m.side = THREE.DoubleSide;
+    // leaves went black whenever the sun was behind them, so give the canopy a little of its own light
+    if (m.color) { m.emissive = m.color.clone().multiplyScalar(.42); m.emissiveIntensity = 1; }
+    m.needsUpdate = true; }); };
   getGLTF('assets/props/umbrella-acacia.glb').then(leafFix).catch(() => {});
   getGLTF('assets/props/olive-tree.glb').then(leafFix).catch(() => {});
   // old car near the entrance
