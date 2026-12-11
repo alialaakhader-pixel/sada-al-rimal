@@ -42,7 +42,29 @@ let skyMat;
   const g = new THREE.SphereGeometry(500, 24, 16);
   const m = skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { n: { value: 0 } },
     vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform float n;varying vec3 p;void main(){float h=normalize(p).y;vec3 a=vec3(.95,.55,.28),b=vec3(.35,.22,.38),c=vec3(.08,.07,.17);vec3 col=mix(a,b,smoothstep(0.,.25,h));col=mix(col,c,smoothstep(.2,.8,h));col=mix(col,vec3(.02,.03,.08)+vec3(.04,.05,.1)*smoothstep(0.,.5,1.-h),n);gl_FragColor=vec4(col,1.);}' });
+    fragmentShader: `uniform float n;varying vec3 p;
+float h3(vec3 q){q=fract(q*0.3183099+vec3(0.11,0.17,0.13));q*=17.0;return fract(q.x*q.y*q.z*(q.x+q.y+q.z));}
+void main(){
+  vec3 d=normalize(p); float h=d.y;
+  vec3 a=vec3(.95,.55,.28),b=vec3(.35,.22,.38),c=vec3(.08,.07,.17);
+  vec3 col=mix(a,b,smoothstep(0.,.25,h)); col=mix(col,c,smoothstep(.2,.8,h));
+  col=mix(col,vec3(.02,.03,.08)+vec3(.04,.05,.1)*smoothstep(0.,.5,1.-h),n);
+  if(n>0.01){
+    vec3 g=floor(d*130.0), f=fract(d*130.0);
+    float sh=h3(g);
+    vec3 sc=vec3(h3(g+1.3),h3(g+2.7),h3(g+4.1));
+    float sd=length(f-sc);
+    float star=smoothstep(0.34,0.03,sd)*step(0.70,sh)*smoothstep(0.02,0.28,h);
+    float big=smoothstep(0.42,0.03,sd)*step(0.93,sh)*smoothstep(0.02,0.28,h);
+    col+=vec3(0.82,0.88,1.0)*(star*0.85+big*0.9)*n;
+    vec3 md=normalize(vec3(-0.42,0.52,-0.74));
+    float mdot=max(dot(d,md),0.0);
+    float disc=smoothstep(0.99905,0.99945,mdot);
+    float halo=pow(mdot,900.0)*0.30+pow(mdot,60.0)*0.06;
+    col+=vec3(1.0,0.95,0.84)*(disc*1.35+halo)*n;
+  }
+  gl_FragColor=vec4(col,1.);
+}` });
   scene.add(new THREE.Mesh(g, m));
 }
 const sun = new THREE.DirectionalLight(0xffb070, 2.2);
