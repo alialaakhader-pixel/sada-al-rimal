@@ -3322,9 +3322,9 @@ function openDealer() {
   show();
 }
 function buildDealer() {
-  const g = new THREE.Group(), robe = new THREE.MeshStandardMaterial({ color: 0x5a2d6a, roughness: .9 }), skin = new THREE.MeshStandardMaterial({ color: 0xb98a63, roughness: .8 });
-  const cloth = new THREE.MeshStandardMaterial({ color: 0x6b3a7c, roughness: .95 });
-  const trim = new THREE.MeshStandardMaterial({ color: 0x8f4f2a, roughness: .9 });
+  const g = new THREE.Group(), robe = new THREE.MeshStandardMaterial({ color: 0x3c2a34, roughness: .95 }), skin = new THREE.MeshStandardMaterial({ color: 0xb98a63, roughness: .8 });
+  const cloth = new THREE.MeshStandardMaterial({ color: 0x352a38, roughness: .98 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x7a4a22, roughness: .92 });
   const body = new THREE.Mesh(new THREE.CylinderGeometry(.24, .44, 1.42, 12), robe); body.position.y = .71;
   const sash = new THREE.Mesh(new THREE.CylinderGeometry(.265, .275, .12, 12), trim); sash.position.y = .98;
   const shoulders = new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 10), cloth); shoulders.scale.set(1.18, .55, .78); shoulders.position.y = 1.36;
