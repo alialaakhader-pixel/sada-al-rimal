@@ -480,10 +480,10 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
   // palms
   const trunkM = new THREE.MeshStandardMaterial({ color: 0x6a4b2a, roughness: 1 }), leafM = new THREE.MeshStandardMaterial({ color: 0x3e5a2a, roughness: .9, side: THREE.DoubleSide });
   // real desert trees instead of flat green planes
-  [[-26, 17, 5.2, .5], [27, 15, 4.9, 2.1], [-24, -13, 5.4, 1.2], [26, -11, 5.0, 3.4]].forEach(([x, z, h, r]) => {
+  [[16, -13, 5.0, .5], [-18, -12, 5.2, 2.1], [26, 15, 4.9, 3.4]].forEach(([x, z, h, r]) => {
     placeModel('assets/props/umbrella-acacia.glb', { size: h, along: 'y', x, y: 0, z, ry: r, name: 'acacia' + Math.round(x) + '_' + Math.round(z) });
   });
-  [[-17, 9, 4.2, .9], [17, -7, 3.9, 2.6], [-12, -11, 4.1, 1.7]].forEach(([x, z, h, r]) => {
+  [[13.6, 11.2, 4.2, .9], [-13.8, 11.6, 4.0, 2.6], [14.2, -9.4, 3.9, 1.7], [-14.5, -9.8, 4.1, .4]].forEach(([x, z, h, r]) => {
     placeModel('assets/props/olive-tree.glb', { size: h, along: 'y', x, y: 0, z, ry: r, name: 'olive' + Math.round(x) + '_' + Math.round(z) });
   });
   // the leaf cards are single sided, so the canopy vanished when seen from behind
@@ -1703,11 +1703,21 @@ function buildVillage() {
   // well
   // The village well: the tevy well GLB comes out degenerate under meshopt, so the
   // built well stays until a usable model replaces it. It is never missing.
-  const wellPh = new THREE.Group();
-  const wellCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, .9, 16), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 1 })); wellCyl.position.set(60, .45, 31); wellCyl.castShadow = !isTouch; wellPh.add(wellCyl);
-  const wellHole = new THREE.Mesh(new THREE.CircleGeometry(.85, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })); wellHole.rotation.x = -Math.PI / 2; wellHole.position.set(60, .91, 31); wellPh.add(wellHole);
-  { const lad = new THREE.Group(); for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(.7, .07, .07), woodDark); r.position.set(0, .2 + i * .22, 0); lad.add(r); } lad.position.set(60, .95, 31); wellPh.add(lad); }
-  scene.add(wellPh);
+  const wellPh = new THREE.Group(); wellPh.position.set(60, 0, 31);
+  { const stoneMat = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: 1.4, color: 0xa89678, roughness: 1 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.14, 1.26, 1.05, 22), stoneMat); shaft.position.y = .52; shaft.castShadow = !isTouch; wellPh.add(shaft);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.12, .1, 8, 22), stoneMat); rim.rotation.x = Math.PI / 2; rim.position.y = 1.04; rim.castShadow = !isTouch; wellPh.add(rim);
+    const holeM = new THREE.Mesh(new THREE.CircleGeometry(.98, 20), new THREE.MeshBasicMaterial({ color: 0x05070a })); holeM.rotation.x = -Math.PI / 2; holeM.position.y = 1.0; wellPh.add(holeM);
+    // stone courses so the ring does not read as a plain drum
+    for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.TorusGeometry(1.16 - i * .015, .045, 6, 22), stoneMat); c.rotation.x = Math.PI / 2; c.position.y = .18 + i * .24; wellPh.add(c); }
+    // timber frame, cross beam, rope and bucket
+    const postMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .85, color: 0x8a6a45 });
+    for (const sx of [-1.02, 1.02]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.085, .1, 2.3, 10), postMat); post.position.set(sx, 1.15, 0); post.castShadow = !isTouch; wellPh.add(post); }
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(.075, .075, 2.34, 10), postMat); beam.rotation.z = Math.PI / 2; beam.position.y = 2.26; beam.castShadow = !isTouch; wellPh.add(beam);
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, 1.0, 6), new THREE.MeshStandardMaterial({ color: 0x6b5a3c, roughness: 1 })); rope.position.set(0, 1.75, 0); wellPh.add(rope);
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(.17, .13, .24, 12, 1, true), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .9, side: THREE.DoubleSide })); bucket.position.set(0, 1.16, 0); bucket.castShadow = !isTouch; wellPh.add(bucket);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(.1, .012, 5, 12), new THREE.MeshStandardMaterial({ color: 0x4a4238, metalness: .6, roughness: .5 })); handle.position.set(0, 1.31, 0); wellPh.add(handle);
+    scene.add(wellPh); }
   walls.push({ minX: 58.8, maxX: 61.2, minZ: 29.8, maxZ: 32.2, id: 'well', lvl: 0 });
   thing(60, 33, 'انزل البير', () => { if (S.lant < 3) { sub('البير ضلمة وجواه صوت بعيد. لازم القرية تنور الأول.', 3500); sfxWrong(); return; } enterCatacombs(); }, null, () => S.ch === 2);
   // lanterns E, S, W
