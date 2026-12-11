@@ -1697,15 +1697,13 @@ function buildVillage() {
   placeModel('assets/props/weathered-doric-column.glb', { size: 3.1, along: 'y', x: 69.6, y: 0, z: 26.4, ry: .5, name: 'vCol2' });
   ruin(46, 20, 6, 5, 'adobe-house'); ruin(74, 20, 6, 5, 'village-house'); ruin(46, 42, 7, 5, 'adobe-house'); ruin(72, 44, 8, 6, 'adobe-house');
   // well
-  // The real well model replaces a plain cylinder, but a fallback stays in the
-  // world until the model is actually on screen, so the well is never missing.
+  // The village well: the tevy well GLB comes out degenerate under meshopt, so the
+  // built well stays until a usable model replaces it. It is never missing.
   const wellPh = new THREE.Group();
   const wellCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, .9, 16), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 1 })); wellCyl.position.set(60, .45, 31); wellCyl.castShadow = !isTouch; wellPh.add(wellCyl);
   const wellHole = new THREE.Mesh(new THREE.CircleGeometry(.85, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })); wellHole.rotation.x = -Math.PI / 2; wellHole.position.set(60, .91, 31); wellPh.add(wellHole);
   { const lad = new THREE.Group(); for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(.7, .07, .07), woodDark); r.position.set(0, .2 + i * .22, 0); lad.add(r); } lad.position.set(60, .95, 31); wellPh.add(lad); }
   scene.add(wellPh);
-  placeModel('assets/props/village-well.glb', { size: 2.3, along: 'y', x: 60, y: 0, z: 31, ry: .35, name: 'vWell' });
-  getGLTF('assets/props/village-well.glb').then(() => { wellPh.visible = false; }).catch(() => {});
   walls.push({ minX: 58.8, maxX: 61.2, minZ: 29.8, maxZ: 32.2, id: 'well', lvl: 0 });
   thing(60, 33, 'انزل البير', () => { if (S.lant < 3) { sub('البير ضلمة وجواه صوت بعيد. لازم القرية تنور الأول.', 3500); sfxWrong(); return; } enterCatacombs(); }, null, () => S.ch === 2);
   // lanterns E, S, W
