@@ -2470,9 +2470,7 @@ function buildCatacombs() {
   placeModel('assets/pillars/scene.glb', { size: 3.1, along: 'y', x: 203, y: 0, z: -3.2, ry: 0, solid: .8, name: 'catPil1' });
   placeModel('assets/pillars/scene.glb', { size: 3.1, along: 'y', x: 203, y: 0, z: 3.2, ry: 0, solid: .8, name: 'catPil2' });
   // sarcophagus
-  { const sm = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xb9a684, roughness: .9 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 1.3), sm); base.position.set(204, .5, -1.4); base.castShadow = !isTouch; scene.add(base);
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(2.7, .22, 1.4), sm); lid.position.set(204, 1.11, -1.4); lid.rotation.z = .04; scene.add(lid);
+  { placeModel('assets/props/carved-limestone-sarcophagus.glb', { size: 2.55, x: 204, y: 0, z: -1.4, ry: 0, name: 'catSarc' });
     walls.push({ minX: 202.7, maxX: 205.3, minZ: -2.1, maxZ: -.7, id: 'sarc', lvl: 0 });
     placeModel('assets/scarab/scene.glb', { size: .5, x: 204, y: 1.22, z: -1.4, name: 'catScarab' }); }
   thing(204, -2.9, 'خد الجعران الدهب من التابوت', stealArtifact, null, () => S.ch === 3 && !S.artifact && !S.sold);
