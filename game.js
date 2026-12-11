@@ -978,7 +978,7 @@ dom.addEventListener('pointerdown', e => {
 });
 addEventListener('pointermove', e => {
   if (e.pointerId === joy.id) { let dx = (e.clientX - joy.ox) / 55, dy = (e.clientY - joy.oy) / 55; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } const dz = .08; joy.x = Math.abs(dx) < dz ? 0 : dx; joy.y = Math.abs(dy) < dz ? 0 : dy; $('knob').style.transform = `translate(${dx * 35}px,${dy * 35}px)`; return; }
-  const t = lookTouch[e.pointerId]; if (!t) return; const k = isTouch ? .0075 : .005;
+  const t = lookTouch[e.pointerId]; if (!t) return; const k = isTouch ? .0098 : .005;
   look.yaw -= (e.clientX - t.x) * k; look.pitch = Math.max(-.12, Math.min(1.28, look.pitch + (e.clientY - t.y) * k * .7)); t.x = e.clientX; t.y = e.clientY;
 });
 const upH = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; const j = $('joy'); j.style.left = '24px'; j.style.top = 'auto'; j.style.bottom = '30px'; j.style.opacity = .5; } delete lookTouch[e.pointerId]; };
@@ -1043,6 +1043,14 @@ function behindPoint(dist, side) {
 }
 function atBehind(dist, side, fn) { const p = behindPoint(dist, side); at(p.x, p.z, fn); }
 const outNode = () => sfxOut || master;
+
+// ---------- haptics: the phone answers back ----------
+// A hit you only hear is easy to miss on a phone in a dark room; the buzz is what
+// makes it land. It is one switch away in the pause menu.
+function vibe(ms) {
+  if (S.vibe === false) return;
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { }
+}
 function thump(freq = 60, len = .4, vol = .8) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.setValueAtTime(freq, actx.currentTime); o.frequency.exponentialRampToValueAtTime(freq / 3, actx.currentTime + len); g.gain.setValueAtTime(vol, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + len); o.connect(g); g.connect(outNode()); o.start(); o.stop(actx.currentTime + len); }
 function creak() { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(90, actx.currentTime); o.frequency.linearRampToValueAtTime(140, actx.currentTime + .8); f.type = 'bandpass'; f.frequency.value = 300; g.gain.setValueAtTime(.0, actx.currentTime); g.gain.linearRampToValueAtTime(.2, actx.currentTime + .1); g.gain.linearRampToValueAtTime(0, actx.currentTime + .9); o.connect(f); f.connect(g); g.connect(outNode()); o.start(); o.stop(actx.currentTime + 1); }
 function beep(f = 660) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.12, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .15); o.connect(g); g.connect(outNode()); o.start(); o.stop(actx.currentTime + .16); }
@@ -1145,7 +1153,7 @@ function scareApparition() {
   const x = player.position.x + v.x * 5.5, z = player.position.z + v.z * 5.5;
   apparition.position.set(x, 0, z);
   apparition.rotation.y = Math.atan2(player.position.x - x, player.position.z - z);
-  apparition.visible = true; apparT = 1.5;
+  apparition.visible = true; apparT = 1.5; vibe([40, 60, 40]);
   apparition.userData.m.opacity = 0; apparition.userData.eyes.forEach(e => e.material.opacity = 0);
   voice('shadow', .8);
 }
@@ -1243,7 +1251,7 @@ function storyTick(dt) {
   // the catacombs: the stone door slams shut the moment you step into the burial chamber
   if (S.ch === 3 && !storySlam && player.position.x > 196.5) {
     storySlam = true;
-    at(196.5, player.position.z, () => { thump(36, 1.3, .9); noiseBurst(.7, 170, 1, .12, 'lowpass'); });
+    at(196.5, player.position.z, () => { thump(36, 1.3, .9); noiseBurst(.7, 170, 1, .12, 'lowpass'); }); vibe(130);
     shakeT = Math.max(shakeT, .5);
     sub('الباب الحجري وراك اتقفل... بصوت رنّ في القاعة كلها.', 4200);
     setTimeout(() => at(196.5, player.position.z, () => creak()), 900);
@@ -1270,7 +1278,7 @@ function scareTick(dt) {
 }
 
 // ---------- story state ----------
-const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, advTalked: false, plates: [false, false, false, false], plateIdx: 0, catdone: false, pitCleared: false, sphinxSeen: false, mirrorSolved: false, pyramidDone: false, endings: {} };
+const S = { vibe: true, photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, advTalked: false, plates: [false, false, false, false], plateIdx: 0, catdone: false, pitCleared: false, sphinxSeen: false, mirrorSolved: false, pyramidDone: false, endings: {} };
 let lightsOn = true, flickerMul = 1;
 // Which way to walk for the current objective. Without this the player is left
 // staring at a dark desert with a text line and no idea which direction to take.
@@ -3150,7 +3158,7 @@ function doJump() {
   if (acts.JumpStart) playAct('JumpStart', .06);
 }
 function hurt(n) {
-  if (hurtT > 0 || S.hp <= 0) return; hurtT = 1.2; S.hp -= n; sfxHurt();
+  if (hurtT > 0 || S.hp <= 0) return; hurtT = 1.2; S.hp -= n; sfxHurt(); vibe(n >= 15 ? [45, 35, 70] : 55);
   const hu = $('hurt'); hu.style.opacity = 1; setTimeout(() => hu.style.opacity = 0, 250);
   if (S.hp <= 0) die();
 }
@@ -3158,7 +3166,7 @@ function die() {
   const f = $('fade'); f.style.opacity = 1; uiOpen = true;
   setTimeout(() => {
     const x = player.position.x; const sp = S.ch === 7 ? [244, 0] : S.ch === 8 ? [344, 0] : S.ch === 4 ? [106, 0] : (x >= 184 ? [186, 0] : x >= 172 ? [173.5, 0] : x >= 160 ? [161.5, 0] : [148.5, 0]);
-    S.hp = 100; hurtT = 2; resetEnemies(); jy = jv = lastJy = 0; level = 0; player.position.set(sp[0], 0, sp[1]); snapCam = true; if (S.ch === 7 && nightShadow) { nightShadow.position.set(240.5, 0, 0); } if (S.ch === 8) unsealTemple();
+    S.hp = 100; hurtT = 2; resetEnemies(); vibe([90, 60, 140]); jy = jv = lastJy = 0; level = 0; player.position.set(sp[0], 0, sp[1]); snapCam = true; if (S.ch === 7 && nightShadow) { nightShadow.position.set(240.5, 0, 0); } if (S.ch === 8) unsealTemple();
     uiOpen = false; f.style.opacity = 0; sub('وقعت... رجعت لآخر نقطة أمان.', 3500);
   }, 1300);
 }
@@ -3203,7 +3211,7 @@ function attack() {
   if (a) { actionBusy = true; a.reset().setLoop(THREE.LoopOnce, 1).fadeIn(.07).play(); a.clampWhenFinished = true; a.timeScale = 1.12; if (curAct && curAct !== a) curAct.fadeOut(.09); curAct = a; setTimeout(() => { actionBusy = false; if (curAct === a) playAct('Idle', .12); }, 720); }
   noiseBurst(.12, 2200, 1, .12); tone(420, .1, .06, 'sawtooth', 0, 200);
   const d = WEAPONS[S.weapon].dmg;
-  { const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y); for (const e of enemies) { if (e.dead) continue; const ex = e.x - player.position.x, ez = e.z - player.position.z, dist = Math.hypot(ex, ez); if (dist < 2.8 && (ex * fx + ez * fz) / (dist || 1) > .1) hitEnemy(e, d); } }
+  { const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y); for (const e of enemies) { if (e.dead) continue; const ex = e.x - player.position.x, ez = e.z - player.position.z, dist = Math.hypot(ex, ez); if (dist < 2.8 && (ex * fx + ez * fz) / (dist || 1) > .1) { hitEnemy(e, d); vibe(18); } } }
   for (const u of urns) { if (u.hit) continue; if (Math.hypot(u.x - player.position.x, u.z - player.position.z) < 1.9 && (level === 0)) { u.hit = true; u.g.visible = false; u.col.open = true; const c = 10 * d; S.money += c; noiseBurst(.3, 1500, 1, .2); sfxPickup(); sub('الفخارة اتكسرت. لقيت ' + c + ' جنيه.', 2200); hudRPG(); break; } }
 }
 function useWhip() {
@@ -3380,11 +3388,13 @@ function jumpToChapter(ch) {
 function renderPause() {
   panel('<h3>وقفة</h3>اللعبة واقفة. مش هتحصل حاجة لحد ما ترجع.<br><br>' +
     'الصوت: <b>' + (S.muted ? 'مقفول' : 'مفتوح') + '</b><br>' +
-    'جودة الرسم: <b>' + (S.lowQuality ? 'خفيفة (أسرع على الموبايل)' : 'عالية') + '</b>',
+    'جودة الرسم: <b>' + (S.lowQuality ? 'خفيفة (أسرع على الموبايل)' : 'عالية') + '</b><br>' +
+    'الاهتزاز: <b>' + (S.vibe === false ? 'مقفول' : 'مفتوح') + '</b>',
     [
       ['كمّل', () => { paused = false; closePanel(); }],
       [S.muted ? 'افتح الصوت' : 'اقفل الصوت', () => { setMuted(!S.muted); renderPause(); }],
       [S.lowQuality ? 'جودة عالية' : 'جودة خفيفة', () => { setQuality(!S.lowQuality); renderPause(); }],
+      [S.vibe === false ? 'افتح الاهتزاز' : 'اقفل الاهتزاز', () => { S.vibe = S.vibe === false; renderPause(); }],
       ['الحكاية', renderStory],
       ['الأزرار', renderControls],
       ['الفصول', renderChapters],
@@ -4018,4 +4028,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { objective, dangerLevel, fearLevel: () => +fearV.toFixed(2), panOf: (x, z) => { const r = panDist(x, z); return { pan: +r.pan.toFixed(2), d: +r.d.toFixed(1) }; }, buildCrow, get crow() { return crow; }, spawnGuardian, guardians, guardianSeen, whisperName, hbLevel: () => hbLevel, scareApparition, scareTick, saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { objective, dangerLevel, fearLevel: () => +fearV.toFixed(2), vibe: (ms) => vibe(ms), vibeOn: () => S.vibe !== false, panOf: (x, z) => { const r = panDist(x, z); return { pan: +r.pan.toFixed(2), d: +r.d.toFixed(1) }; }, buildCrow, get crow() { return crow; }, spawnGuardian, guardians, guardianSeen, whisperName, hbLevel: () => hbLevel, scareApparition, scareTick, saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
