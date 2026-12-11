@@ -3179,13 +3179,15 @@ function buildVillageEnemies() {
   sub('حاجة اتحركت في الضلمة ورا البيوت... <b>اجري</b>!', 6000);
   noiseBurst(.8, 110, 1, .38, 'lowpass'); sfxHeartbeat();
 }
+function buildStarEnemies() { if (enemies.length) return; spawnEnemy('scarab', 112, 26); spawnEnemy('scarab', 118, 33); spawnEnemy('sand', 128, 24.5); }
 function buildEnemies() { if (enemies.length) return; spawnEnemy('scarab', 155, 2); spawnEnemy('scarab', 157, -2.6); spawnEnemy('scarab', 159.5, .8); spawnEnemy('anubis', 172, -5.5); spawnEnemy('anubis', 190, 4.5); spawnEnemy('sand', 182, 2.5); spawnEnemy('priest', 199, -4); }
+let kills = 0;
 function hitEnemy(e, d) {
   e.hp -= d; e.flash = .2; noiseBurst(.15, 700, 1, .15);
   hitStop = .055; shakeT = .2;
   puff(e.x, 1.15, e.z, 10, e.kind === 'sand' ? 0xd8b878 : 0xb9a184); const dx = e.x - player.position.x, dz = e.z - player.position.z, l = Math.hypot(dx, dz) || 1; e.x += dx / l * .7; e.z += dz / l * .7;
   e.bar.visible = true; e.bar.scale.x = Math.max(.01, e.hp / e.max);
-  if (e.hp <= 0) { e.dead = true; e.deadT = 1.2; if (e.kind === 'shadow') { onShadowDown(); return; } S.money += e.reward; hudRPG(); sfxPickup(); sub(e.name + ' وقع! +' + e.reward + ' جنيه', 3500); }
+  if (e.hp <= 0) { e.dead = true; e.deadT = 1.2; kills++; if (e.kind === 'shadow') { onShadowDown(); return; } S.money += e.reward; hudRPG(); sfxPickup(); sub(e.name + ' وقع! +' + e.reward + ' جنيه', 3500); }
 }
 function enemyTick(dt) {
   if (S.ch === 3) { if (!catBuilt) return; buildEnemies(); }
@@ -3193,6 +3195,7 @@ function enemyTick(dt) {
   else if (S.ch === 6) { if (!sunBuilt) return; buildSunEnemies(); }
   else if (S.ch === 8) { if (!templeBuilt) return; }
   else if (S.ch === 2) { if (S.lant < 3) return; buildVillageEnemies(); }
+  else if (S.ch === 5) { if (!starBuilt) return; buildStarEnemies(); }
   else return;
   if (S.artifact && !priestSpawned) { priestSpawned = true; const p = spawnEnemy('priest', 199, 0); sub('الكاهن الأسود ظهر في الضلمة... «حط الجعران مكانه».', 6000); noiseBurst(.6, 150, 1, .3, 'lowpass'); }
   for (const e of enemies) {
@@ -3349,7 +3352,13 @@ function endingPanel(kind) {
       '<h3>النهاية الثالثة: النار</h3>كريم ولّع المشعل ورماه على المذبح. المعبد كله ولع، والظل داب في الدخان وهو بيضحك. كريم خرج من غير فلوس ومن غير جعران، بس أول مرة من أسبوعين نام من غير ما يسمع خطوات وراه.']
   };
   const pick = texts[kind][hasScarab ? 1 : 0];
-  panel(pick, [['العب من الأول', () => { clearSave(); location.reload(); }], ['اقفل', closePanel]]);
+  const owned = Object.keys(S.weapons || {}).filter(k => S.weapons[k] && k !== S.weapon).map(k => WEAPONS[k].name).join('، ');
+  const arNum = n => n === 0 ? 'ولا واحد' : n === 1 ? 'واحد' : n === 2 ? 'اتنين' : n <= 10 ? ['تلاتة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'تمانية', 'تسعة', 'عشرة'][n - 3] : String(n);
+  const killed = kills === 1 ? 'واحد وقع قدامك' : arNum(kills) + ' وقعوا قدامك';
+  const recap = '<div style="margin-top:10px;font-size:14px;color:#c8b78d">اللي سيبته وراك: <b>' + killed + '</b>، ' +
+    '<b>' + money + '</b> جنيه في جيبك، وسلاحك <b>' + (WEAPONS[S.weapon] ? WEAPONS[S.weapon].name : 'الخنجر') + '</b>' +
+    (owned ? ' (وفي الخزانة كمان: ' + owned + ')' : '') + '.</div>';
+  panel(pick + recap, [['العب من الأول', () => { clearSave(); location.reload(); }], ['اقفل', closePanel]]);
   sfxWin();
 }
 function showFinale() {
