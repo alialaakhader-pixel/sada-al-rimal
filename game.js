@@ -1694,10 +1694,29 @@ $('go').textContent = 'ابدأ اللعب'; window.__ready = true;
     $('go').after(fresh);
   }
 }
+// ---- intro cards: the premise a first-time player never got told ----
+const INTRO_KEY = 'sada_intro_v1';
+const INTRO_CARDS = [
+  ['بعد ما أبوك اختفى', 'القرية كلها بقت ساكتة. مفيش حد بيتكلم، ومفيش حد بيرد على التليفون. الناس بتقول إنه ساب البيت ومشي، بس إنت عارف إنه عمره ما يمشي من غير ما يقولك.'],
+  ['وصلت البيت بعد المغرب', 'الباب مفتوح، والنور اللي جوه مش نور بيت مهجور. في حاجة مستنياك جوه، وفي حاجة تانية مشيت وراك طول الطريق.'],
+  ['قبل ما تبدأ', 'اللعبة بتحفظ لوحدها، ولو متّ بترجع لآخر نقطة أمان. على الموبايل: العصا للحركة، اسحب الشاشة تبص حواليك، «تفاعل» تفتح وتاخد، «ضرب» تقاتل، و«كشاف» ينوّر الضلمة. ولو حسيت إن في حد وراك، متبصش.']
+];
+let introIdx = 0;
+function drawIntro() {
+  const c = INTRO_CARDS[introIdx], last = introIdx === INTRO_CARDS.length - 1;
+  $('ibox').innerHTML = '<h3>' + c[0] + '</h3><div>' + c[1] + '</div>' +
+    '<div class="dots">' + INTRO_CARDS.map((_, i) => i === introIdx ? '●' : '○').join(' ') + '</div>' +
+    '<div><button id="inext">' + (last ? 'ابدأ' : 'كمّل') + '</button><button class="ghost" id="iskip">عدّي المقدمة</button></div>';
+  $('inext').onclick = () => { sfxUI(); if (last) endIntro(); else { introIdx++; drawIntro(); } };
+  $('iskip').onclick = () => { sfxUI(); endIntro(); };
+}
+function showIntro() { introIdx = 0; $('intro').classList.add('on'); drawIntro(); }
+function endIntro() { $('intro').classList.remove('on'); try { localStorage.setItem(INTRO_KEY, '1'); } catch (e) { } }
 $('go').onclick = () => {
   initAudio(); $('start').style.display = 'none'; started = true;
   const doResume = $('go').dataset.resume === '1';
-  if (doResume) { delete $('go').dataset.resume; resuming = true; setTimeout(resumeGame, 1200); } try { if (!window.__noWorld) { loadWorld(); } loadModels(); } catch (e) { console.warn(e); }
+  if (doResume) { delete $('go').dataset.resume; resuming = true; setTimeout(resumeGame, 1200); }
+  else { let seen = '1'; try { seen = localStorage.getItem(INTRO_KEY); } catch (e) { } if (!seen) showIntro(); } try { if (!window.__noWorld) { loadWorld(); } loadModels(); } catch (e) { console.warn(e); }
   sub('بعد المغرب. العربية وقفت قدام بيت أبوك، والريح بتصفّر...', 6000);
   if (isTouch) { try { const p = (document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : null); (p && p.then ? p : Promise.resolve()).then(() => (screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : null)).catch(() => {}); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 };

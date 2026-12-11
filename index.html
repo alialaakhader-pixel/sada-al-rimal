@@ -49,9 +49,17 @@ canvas{display:block;position:fixed;inset:0}
 #start #go:active{transform:scale(.97)}
 #hint{position:absolute;left:0;right:0;bottom:1%;text-align:center;font-size:clamp(9px,1.2vw,14px);color:#e8d3a8;text-shadow:0 0 4px #000,0 0 8px #000;direction:rtl}
 #hint a{color:#f3c35e}
+#intro{position:fixed;inset:0;z-index:40;background:radial-gradient(#1a1207,#070504);display:none;align-items:center;justify-content:center;padding:24px;direction:rtl}
+#intro.on{display:flex}
+#ibox{max-width:640px;text-align:center;color:#e8d3a8;font-size:clamp(14px,2.3vw,21px);line-height:1.9}
+#ibox h3{color:#e8b85c;font-size:clamp(18px,3vw,26px);margin:0 0 14px}
+#ibox .dots{color:#7d6a45;letter-spacing:8px;margin-top:16px;font-size:12px}
+#ibox button{background:#c9a25a;color:#1a110b;border:0;border-radius:10px;padding:10px 26px;font-size:clamp(14px,2vw,18px);margin:18px 6px 0;font-family:inherit}
+#ibox button.ghost{background:#0000;border:1px solid #e8b85c66;color:#e8b85c}
 </style>
 </head>
 <body>
+<div id="intro"><div id="ibox"></div></div>
 <div id="start">
   <div id="art">
     <button id="go">جاري التحميل...</button>
