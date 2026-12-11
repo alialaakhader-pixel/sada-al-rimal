@@ -1736,6 +1736,13 @@ function buildVillage() {
     const postMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .85, color: 0x8a6a45 });
     for (const sx of [-1.02, 1.02]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.085, .1, 2.3, 10), postMat); post.position.set(sx, 1.15, 0); post.castShadow = !isTouch; wellPh.add(post); }
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(.075, .075, 2.34, 10), postMat); beam.rotation.z = Math.PI / 2; beam.position.y = 2.26; beam.castShadow = !isTouch; wellPh.add(beam);
+    // a small pitched timber roof over the well so it reads as a built well, not a bare frame
+    for (const sgn of [-1, 1]) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(2.7, .06, .78), postMat);
+      plank.position.set(0, 2.62, sgn * .34); plank.rotation.x = sgn * .42; plank.castShadow = !isTouch; wellPh.add(plank);
+    }
+    const ridge = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.78, 8), postMat); ridge.rotation.z = Math.PI / 2; ridge.position.set(0, 2.83, 0); ridge.castShadow = !isTouch; wellPh.add(ridge);
+    for (const sx of [-1.05, 1.05]) { const rafter = new THREE.Mesh(new THREE.BoxGeometry(.07, .07, 1.55), postMat); rafter.position.set(sx, 2.62, 0); rafter.castShadow = !isTouch; wellPh.add(rafter); }
     const rope = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, 1.0, 6), new THREE.MeshStandardMaterial({ color: 0x6b5a3c, roughness: 1 })); rope.position.set(0, 1.75, 0); wellPh.add(rope);
     const bucket = new THREE.Mesh(new THREE.CylinderGeometry(.17, .13, .24, 12, 1, true), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .9, side: THREE.DoubleSide })); bucket.position.set(0, 1.16, 0); bucket.castShadow = !isTouch; wellPh.add(bucket);
     const handle = new THREE.Mesh(new THREE.TorusGeometry(.1, .012, 5, 12), new THREE.MeshStandardMaterial({ color: 0x4a4238, metalness: .6, roughness: .5 })); handle.position.set(0, 1.31, 0); wellPh.add(handle);
