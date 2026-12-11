@@ -1757,8 +1757,13 @@ function buildVillage() {
   { const g = new THREE.Group(); const bm = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1 }); const body = new THREE.Mesh(new THREE.CylinderGeometry(.18, .5, 2.6, 8), bm); body.position.y = 1.3; const head = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), bm); head.position.y = 2.75; g.add(body, head);
     [-.1, .1].forEach(x => { const e = new THREE.Mesh(new THREE.SphereGeometry(.04, 6, 6), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff1111, emissiveIntensity: 2 })); e.position.set(x, 2.8, .24); e.userData.eye = true; g.add(e); });
     g.position.set(60, 0, 56); g.rotation.y = Math.PI; scene.add(g); shadowFig = g; }
-  // props: broken carts and lamp posts
-  for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.4, .8, 1), woodDark); c.position.set(40 + Math.random() * 40, .4, 14 + Math.random() * 40); c.rotation.y = Math.random() * 3; c.castShadow = !isTouch; if (Math.hypot(c.position.x - 60, c.position.z - 31) > 8) scene.add(c); }
+  // props: real crates and barrels stacked where the village would keep them
+  [[42, 18, .5, 1], [50, 20, 1.4, .8], [56, 29, 2.3, 1.05], [63, 19, .2, .9], [69, 39, 1.1, 1], [45, 38, 2.7, .85], [76, 27, .8, 1], [59, 41, 1.7, .95]].forEach(([x, z, r, k]) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = r; scene.add(g);
+    const barrel = k < .95;
+    if (barrel) propModel('wooden-barrel', g, .72, .72); else propModel('wooden-crate', g, .95 * k, .95 * k);
+    walls.push({ minX: x - .34, maxX: x + .34, minZ: z - .34, maxZ: z + .34, id: 'vprop', lvl: 0 });
+  });
 }
 function talkGuard() {
   const lines = ['<b>الحارس:</b> «كنت مستنيك يا كريم. أبوك سابلك أمانة.»', '<b>الحارس:</b> «الباب اللي تحت الهضبة بيتفتح بالنور. بس اللي بيتبعك مش بشري... الظل شافك.»', '<b>الحارس:</b> «ما تثقش في أي حد، حتى فيا. روح للهضبة، وأنا هفضل أراقب.»'];
