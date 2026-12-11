@@ -479,7 +479,13 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
   [[.7, 8.9], [3.3, 8.9]].forEach(([x, z]) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 2.7, 8), doorFrameMat); p.position.set(x, 1.35, z); p.castShadow = !isTouch; scene.add(p); });
   // palms
   const trunkM = new THREE.MeshStandardMaterial({ color: 0x6a4b2a, roughness: 1 }), leafM = new THREE.MeshStandardMaterial({ color: 0x3e5a2a, roughness: .9, side: THREE.DoubleSide });
-  [[-13, 11], [14, 11.5], [-16, -3], [19, 3]].forEach(([x, z], i) => { const g = new THREE.Group(); const h = 5 + i * .6; const t = new THREE.Mesh(new THREE.CylinderGeometry(.16, .26, h, 8), trunkM); t.position.y = h / 2; t.rotation.z = .05 * (i - 1.5); g.add(t); for (let k = 0; k < 8; k++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(.7, 3), leafM); l.position.set(Math.cos(k * .785) * 1.2, h, Math.sin(k * .785) * 1.2); l.rotation.set(-.9, -k * .785 + Math.PI / 2, 0); g.add(l); } g.position.set(x, 0, z); g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g); });
+  // real desert trees instead of flat green planes
+  [[-26, 17, 5.2, .5], [27, 15, 4.9, 2.1], [-24, -13, 5.4, 1.2], [26, -11, 5.0, 3.4]].forEach(([x, z, h, r]) => {
+    placeModel('assets/props/umbrella-acacia.glb', { size: h, along: 'y', x, y: 0, z, ry: r, name: 'acacia' + Math.round(x) + '_' + Math.round(z) });
+  });
+  [[-17, 9, 4.2, .9], [17, -7, 3.9, 2.6], [-12, -11, 4.1, 1.7]].forEach(([x, z, h, r]) => {
+    placeModel('assets/props/olive-tree.glb', { size: h, along: 'y', x, y: 0, z, ry: r, name: 'olive' + Math.round(x) + '_' + Math.round(z) });
+  });
   // old car near the entrance
   const car = new THREE.Group();
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0x6b6354, metalness: .35, roughness: .62 });
@@ -1691,10 +1697,8 @@ function buildVillage() {
   placeModel('assets/props/weathered-doric-column.glb', { size: 3.1, along: 'y', x: 69.6, y: 0, z: 26.4, ry: .5, name: 'vCol2' });
   ruin(46, 20, 6, 5, 'adobe-house'); ruin(74, 20, 6, 5, 'village-house'); ruin(46, 42, 7, 5, 'adobe-house'); ruin(72, 44, 8, 6, 'adobe-house');
   // well
-  const well = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, .9, 16), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 1 })); well.position.set(60, .45, 31); well.castShadow = !isTouch; scene.add(well);
-  const hole = new THREE.Mesh(new THREE.CircleGeometry(.85, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })); hole.rotation.x = -Math.PI / 2; hole.position.set(60, .91, 31); scene.add(hole);
+  placeModel('assets/props/village-well.glb', { size: 2.3, along: 'y', x: 60, y: 0, z: 31, ry: .35, name: 'vWell' });
   walls.push({ minX: 58.8, maxX: 61.2, minZ: 29.8, maxZ: 32.2, id: 'well', lvl: 0 });
-  { const lad = new THREE.Group(); for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(.7, .07, .07), woodDark); r.position.set(0, .2 + i * .22, 0); lad.add(r); } lad.position.set(60, .95, 31); scene.add(lad); }
   thing(60, 33, 'انزل البير', () => { if (S.lant < 3) { sub('البير ضلمة وجواه صوت بعيد. لازم القرية تنور الأول.', 3500); sfxWrong(); return; } enterCatacombs(); }, null, () => S.ch === 2);
   // lanterns E, S, W
   [['الشرق', 66, 31], ['الجنوب', 60, 37], ['الغرب', 54, 31]].forEach(([nm, x, z], i) => {
@@ -1791,6 +1795,10 @@ function buildVillage() {
   { const g = new THREE.Group(); const bm = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1 }); const body = new THREE.Mesh(new THREE.CylinderGeometry(.18, .5, 2.6, 8), bm); body.position.y = 1.3; const head = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), bm); head.position.y = 2.75; g.add(body, head);
     [-.1, .1].forEach(x => { const e = new THREE.Mesh(new THREE.SphereGeometry(.04, 6, 6), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff1111, emissiveIntensity: 2 })); e.position.set(x, 2.8, .24); e.userData.eye = true; g.add(e); });
     g.position.set(60, 0, 56); g.rotation.y = Math.PI; scene.add(g); shadowFig = g; }
+  // dry brush so the sand is not bare
+  [[43, 25, 1.1], [56, 22, .9], [67, 36, 1.2], [50, 44, 1.0], [79, 34, .95], [38, 33, 1.05]].forEach(([x, z, k], i) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = i * 1.7; scene.add(g); propModel('dead-thornbush', g, k, k);
+  });
   // props: real crates and barrels stacked where the village would keep them
   [[42, 18, .5, 1], [50, 20, 1.4, .8], [56, 29, 2.3, 1.05], [63, 19, .2, .9], [69, 39, 1.1, 1], [45, 38, 2.7, .85], [76, 27, .8, 1], [59, 41, 1.7, .95]].forEach(([x, z, r, k]) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = r; scene.add(g);
