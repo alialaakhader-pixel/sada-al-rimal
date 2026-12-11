@@ -1663,7 +1663,9 @@ function buildVillage() {
   thing(60, 33, 'انزل البير', () => { if (S.lant < 3) { sub('البير ضلمة وجواه صوت بعيد. لازم القرية تنور الأول.', 3500); sfxWrong(); return; } enterCatacombs(); }, null, () => S.ch === 2);
   // lanterns E, S, W
   [['الشرق', 66, 31], ['الجنوب', 60, 37], ['الغرب', 54, 31]].forEach(([nm, x, z], i) => {
-    const g = new THREE.Group(); const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, 1.6, 8), doorFrameMat); post.position.y = .8; const bulb = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 10), new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xffaa44, emissiveIntensity: 0 })); bulb.position.y = 1.7; g.add(post, bulb); g.position.set(x, 0, z); g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g);
+    placeModel('assets/props/tall-hexagonal-stone-lantern.glb', { size: 2.0, along: 'y', x, y: 0, z, name: 'vLantern' + i });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.15, 12, 10), new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xffaa44, emissiveIntensity: 0 }));
+    bulb.position.set(x, 1.62, z); scene.add(bulb);
     const l = new THREE.PointLight(0xffaa55, 0, 14, 1.6); l.position.set(x, 1.8, z); scene.add(l); lanterns.push({ bulb, l }); villageLights.push(l);
     thing(x, z, 'نوّر فانوس ' + nm, () => {
       if (S.lant === i) { S.lant++; bulb.material.emissiveIntensity = 3; l.intensity = 14; sfxPickup(); noiseBurst(.3, 800, 1, .1); if (S.lant === 3) { S.guardOpen = true; sub('كل الفوانيس منورة. سمعت صوت قفل بيتفتح ناحية مبنى الحارس.', 6000); thump(60, .5, .8); } else sub('الفانوس نور.', 2500); }
@@ -1686,11 +1688,8 @@ function buildVillage() {
   }
   // Route marker: after the catacombs the road east leads up to the plateau, so
   // the story never dead-ends in the village with chapters 5-8 unreachable.
-  { const stM = new THREE.Mesh(new THREE.BoxGeometry(.66, 2.15, .44), new THREE.MeshStandardMaterial({ color: 0xa2926f, roughness: .95 }));
-    stM.position.set(77, 1.07, 30); stM.rotation.y = -.22; stM.castShadow = !isTouch; stM.receiveShadow = !isTouch; scene.add(stM);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshStandardMaterial({ color: 0xc9a35e, metalness: .45, roughness: .48, emissive: 0x3a2a0c }));
-    tip.rotation.z = -Math.PI / 2; tip.position.set(77.62, 1.55, 30); scene.add(tip);
-    const sl = new THREE.PointLight(0xffc078, 4.2, 9, 1.8); sl.position.set(77.9, 1.6, 30); scene.add(sl); villageLights.push(sl);
+  { placeModel('assets/props/short-stone-lantern-on-rock.glb', { size: 1.7, along: 'y', x: 77, y: 0, z: 30, ry: -.22, name: 'routeLantern' });
+    const sl = new THREE.PointLight(0xffc078, 4.2, 9, 1.8); sl.position.set(77, 1.55, 30); scene.add(sl); villageLights.push(sl);
     walls.push({ minX: 76.62, maxX: 77.38, minZ: 29.75, maxZ: 30.25, id: 'stele', lvl: 0 });
     thing(77, 31.4, 'خد طريق الهضبة', () => { startChapter5(); }, null, () => S.ch === 2 && S.catdone, 0);
   }
@@ -2407,7 +2406,8 @@ function buildCatacombs() {
   // plate chamber
   torch(186, -3.5); torch(186, 3.5); torch(192, -3.5); torch(192, 3.5);
   // stele with the order
-  { const st = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.8, 1.2), catStone()); st.position.set(185, .9, 3.5); st.castShadow = !isTouch; scene.add(st); walls.push({ minX: 184.8, maxX: 185.2, minZ: 2.9, maxZ: 4.1, id: 'stele', lvl: 0 }); }
+  { placeModel('assets/props/carved-clay-tablet.glb', { size: 1.35, x: 185, y: 0, z: 3.5, ry: -Math.PI / 2, name: 'catTablet' });
+    walls.push({ minX: 184.8, maxX: 185.2, minZ: 2.9, maxZ: 4.1, id: 'stele', lvl: 0 }); }
   thing(185, 2.6, 'اقرأ اللوحة الحجرية', () => { sfxPickup(); panel('<h3>اللوحة الحجرية</h3>«بيت الوزن لا يسمع أسماء الأرقام. ابدأ بالجعران الذي يحمل الحياة، ثم العين التي تحرس الطريق، وبعدها ريشة ماعت، واختم بقرص الشمس. إذا أخطأت، ستغضب الأرض.»', [['تمام', closePanel]]); }, null, () => S.ch === 3);
   pressurePlate(188, -3, 0); pressurePlate(190, 3, 1); pressurePlate(189, -1, 2); pressurePlate(191.5, 1, 3);
   // Mechanical alignment puzzle replaces the old memorize-and-whip sequence.
@@ -2467,6 +2467,8 @@ function buildCatacombs() {
   { const sl = new THREE.PointLight(0xffbb66, 9, 14, 1.8); sl.position.set(204, 2.8, -1.2); scene.add(sl); }
   placeModel('assets/cat/scene.glb', { size: 2.3, along: 'y', x: 199.5, y: 0, z: -2.6, ry: Math.PI / 2, solid: .6, name: 'catC3' });
   placeModel('assets/cat/scene.glb', { size: 2.3, along: 'y', x: 199.5, y: 0, z: 2.6, ry: -Math.PI / 2, solid: .6, name: 'catC4' });
+  placeModel('assets/props/stone-serpent-head.glb', { size: 1.15, x: 197.4, y: 0, z: -3.35, ry: .5, name: 'catSerp1' });
+  placeModel('assets/props/stone-serpent-head.glb', { size: 1.15, x: 197.4, y: 0, z: 3.35, ry: -0.5, name: 'catSerp2' });
   placeModel('assets/pillars/scene.glb', { size: 3.1, along: 'y', x: 203, y: 0, z: -3.2, ry: 0, solid: .8, name: 'catPil1' });
   placeModel('assets/pillars/scene.glb', { size: 3.1, along: 'y', x: 203, y: 0, z: 3.2, ry: 0, solid: .8, name: 'catPil2' });
   // sarcophagus
