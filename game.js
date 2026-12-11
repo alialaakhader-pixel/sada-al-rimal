@@ -481,8 +481,23 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
   const trunkM = new THREE.MeshStandardMaterial({ color: 0x6a4b2a, roughness: 1 }), leafM = new THREE.MeshStandardMaterial({ color: 0x3e5a2a, roughness: .9, side: THREE.DoubleSide });
   [[-13, 11], [14, 11.5], [-16, -3], [19, 3]].forEach(([x, z], i) => { const g = new THREE.Group(); const h = 5 + i * .6; const t = new THREE.Mesh(new THREE.CylinderGeometry(.16, .26, h, 8), trunkM); t.position.y = h / 2; t.rotation.z = .05 * (i - 1.5); g.add(t); for (let k = 0; k < 8; k++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(.7, 3), leafM); l.position.set(Math.cos(k * .785) * 1.2, h, Math.sin(k * .785) * 1.2); l.rotation.set(-.9, -k * .785 + Math.PI / 2, 0); g.add(l); } g.position.set(x, 0, z); g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g); });
   // old car near the entrance
-  const car = new THREE.Group(); const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, .7, 4.2), new THREE.MeshStandardMaterial({ color: 0x3a3f46, metalness: .6, roughness: .45 })); body.position.y = .65; const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, .6, 2.1), new THREE.MeshStandardMaterial({ color: 0x1d2228, metalness: .5, roughness: .25 })); cab.position.set(0, 1.25, -.2); car.add(body, cab);
-  [[-.95, 1.3], [.95, 1.3], [-.95, -1.3], [.95, -1.3]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .25, 14), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .9 })); w.rotation.z = Math.PI / 2; w.position.set(x, .36, z); car.add(w); });
+  const car = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3a3f46, metalness: .6, roughness: .45 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0d1418, metalness: .5, roughness: .12, transparent: true, opacity: .8 });
+  const tyreMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .95 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0x8d949a, metalness: .85, roughness: .3 });
+  { const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, .6, 4.2), bodyMat); body.position.y = .62; car.add(body);
+    // a squashed sphere for the cabin: a second box is what made it read as cardboard
+    const roof = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), bodyMat); roof.scale.set(.86, .46, 1.2); roof.position.set(0, 1.06, -.25); car.add(roof);
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), glassMat); glass.scale.set(.8, .34, 1.12); glass.position.set(0, 1.1, -.25); car.add(glass);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.78, .18, 1.15), bodyMat); hood.position.set(0, .96, 1.5); car.add(hood);
+    const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.78, .16, .9), bodyMat); trunk.position.set(0, .95, -1.65); car.add(trunk);
+    for (const z of [1.98, -1.98]) { const bmp = new THREE.Mesh(new THREE.BoxGeometry(1.86, .16, .2), chromeMat); bmp.position.set(0, .48, z); car.add(bmp); }
+    for (const x of [-.62, .62]) { const hl = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), new THREE.MeshStandardMaterial({ color: 0x3a3427, emissive: 0xffe0a0, emissiveIntensity: .5 })); hl.position.set(x, .72, 2.08); car.add(hl); }
+    for (const [x, z] of [[-.95, 1.35], [.95, 1.35], [-.95, -1.35], [.95, -1.35]]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .26, 16), tyreMat); w.rotation.z = Math.PI / 2; w.position.set(x, .36, z); car.add(w);
+      const fender = new THREE.Mesh(new THREE.TorusGeometry(.4, .1, 8, 16), bodyMat); fender.rotation.y = Math.PI / 2; fender.position.set(x, .38, z); car.add(fender);
+    } }
   car.position.set(-6.5, 0, 13); car.rotation.y = .35; car.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(car); walls.push({ minX: -8, maxX: -5, minZ: 11, maxZ: 15, id: 'car' });
 }
 // auto doors (pivot-hinged leaves)
@@ -1654,6 +1669,12 @@ function shadowTick(dt) {
 }
 function buildVillage() {
   if (villageBuilt) return; villageBuilt = true;
+  placeModel('assets/props/red-sandstone-arch.glb', { size: 4.4, along: 'y', x: 39.6, y: 0, z: 26, ry: Math.PI / 2, name: 'vArch' });
+  walls.push({ minX: 38.2, maxX: 41.0, minZ: 21.6, maxZ: 23.5, id: 'archL', lvl: 0 });
+  walls.push({ minX: 38.2, maxX: 41.0, minZ: 28.5, maxZ: 30.4, id: 'archR', lvl: 0 });
+  placeModel('assets/props/fallen-doric-column.glb', { size: 2.6, x: 44.5, y: 0, z: 33.4, ry: .9, name: 'vCol1' });
+  placeModel('assets/props/unfinished-column-drum.glb', { size: 1.15, x: 52.4, y: 0, z: 35.8, ry: .4, name: 'vDrum1' });
+  placeModel('assets/props/weathered-doric-column.glb', { size: 3.1, along: 'y', x: 69.6, y: 0, z: 26.4, ry: .5, name: 'vCol2' });
   ruin(46, 20, 6, 5, 'adobe-house'); ruin(74, 20, 6, 5, 'village-house'); ruin(46, 42, 7, 5, 'adobe-house'); ruin(72, 44, 8, 6, 'adobe-house');
   // well
   const well = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, .9, 16), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 1 })); well.position.set(60, .45, 31); well.castShadow = !isTouch; scene.add(well);
