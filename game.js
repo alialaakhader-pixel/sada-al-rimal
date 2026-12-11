@@ -57,11 +57,11 @@ void main(){
     float star=smoothstep(0.34,0.03,sd)*step(0.70,sh)*smoothstep(0.02,0.28,h);
     float big=smoothstep(0.42,0.03,sd)*step(0.93,sh)*smoothstep(0.02,0.28,h);
     col+=vec3(0.82,0.88,1.0)*(star*0.85+big*0.9)*n;
-    vec3 md=normalize(vec3(-0.42,0.52,-0.74));
+    vec3 md=normalize(vec3(-0.46,0.40,-0.76));
     float mdot=max(dot(d,md),0.0);
-    float disc=smoothstep(0.99905,0.99945,mdot);
-    float halo=pow(mdot,900.0)*0.30+pow(mdot,60.0)*0.06;
-    col+=vec3(1.0,0.95,0.84)*(disc*1.35+halo)*n;
+    float disc=smoothstep(0.99925,0.99955,mdot);
+    float halo=pow(mdot,1400.0)*0.22+pow(mdot,90.0)*0.045;
+    col+=vec3(1.0,0.95,0.84)*(disc*1.15+halo)*n;
   }
   gl_FragColor=vec4(col,1.);
 }` });
