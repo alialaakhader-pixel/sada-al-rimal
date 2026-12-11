@@ -1035,7 +1035,7 @@ function sfxWin() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, .08, 'tr
 function sfxHeartbeat() { thumpAt(0); thumpAt(.28); }
 
 // ---------- story state ----------
-const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, advTalked: false, plates: [false, false, false, false], plateIdx: 0, catdone: false, pitCleared: false, sphinxSeen: false, mirrorSolved: false, pyramidDone: false };
+const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, advTalked: false, plates: [false, false, false, false], plateIdx: 0, catdone: false, pitCleared: false, sphinxSeen: false, mirrorSolved: false, pyramidDone: false, endings: {} };
 let lightsOn = true, flickerMul = 1;
 function objective() {
   let t;
@@ -1636,7 +1636,7 @@ objective(); requestAnimationFrame(frame);
 // the weapon and the story flags, and offer to continue from the title screen.
 const SAVE_KEY = 'sada_save_v2';
 const SAVE_FLAGS = ['done', 'ch2done', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved',
-  'pyramidDone', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'artifact', 'sold', 'talked', 'ending', 'shadowDown', 'muted', 'lowQuality'];
+  'pyramidDone', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'artifact', 'sold', 'talked', 'ending', 'shadowDown', 'muted', 'lowQuality', 'endings'];
 const STORY_CH = { 1: 1, 4: 2, 2: 3, 3: 4, 5: 5, 6: 6, 7: 7, 8: 8 };
 let resuming = false, jumping = false;
 function saveGame() {
@@ -3433,15 +3433,31 @@ function endingPanel(kind) {
   const pick = texts[kind][hasScarab ? 1 : 0];
   const owned = Object.keys(S.weapons || {}).filter(k => S.weapons[k] && k !== S.weapon).map(k => WEAPONS[k].name).join('، ');
   const arNum = n => n === 0 ? 'ولا واحد' : n === 1 ? 'واحد' : n === 2 ? 'اتنين' : n <= 10 ? ['تلاتة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'تمانية', 'تسعة', 'عشرة'][n - 3] : String(n);
-  const killed = kills === 1 ? 'واحد وقع قدامك' : arNum(kills) + ' وقعوا قدامك';
+  const killed = kills === 0 ? 'ولا واحد وقع قدامك' : kills === 1 ? 'واحد وقع قدامك' : arNum(kills) + ' وقعوا قدامك';
   const recap = '<div style="margin-top:10px;font-size:14px;color:#c8b78d">اللي سيبته وراك: <b>' + killed + '</b>، ' +
     '<b>' + money + '</b> جنيه في جيبك، وسلاحك <b>' + (WEAPONS[S.weapon] ? WEAPONS[S.weapon].name : 'الخنجر') + '</b>' +
     (owned ? ' (وفي الخزانة كمان: ' + owned + ')' : '') + '.</div>';
-  panel(pick + recap, [['العب من الأول', () => { clearSave(); location.reload(); }], ['اقفل', closePanel]]);
+  S.endings = S.endings || {}; S.endings[kind] = 1;
+  const seen = Object.keys(S.endings).length;
+  const seenTxt = seen === 1 ? 'شوفت <b>نهاية واحدة</b> من تلاتة. فيه تاني.'
+    : seen === 2 ? 'شوفت <b>اتنين</b> من التلاتة. فاضل واحدة.'
+    : 'شوفت <b>التلاتة كلهم</b>. مفيش حاجة تانية في اللعبة.';
+  const seenLine = '<div style="margin-top:6px;font-size:13px;color:#9c8f70">' + seenTxt + '</div>';
+  const btns = [];
+  if (seen < 3) btns.push(['جرّب نهاية تانية', () => {
+    S.ending = null; S.artifact = !!endingArtifact0; closePanel();
+    player.position.set(386.5, 0, 0); snapCam = true; objective();
+    sub('الظل لسه على ركبة واحدة. اختار تاني، بس المرة دي فكر الأول.', 4200);
+  }]);
+  btns.push(['العب من الأول', () => { clearSave(); location.reload(); }]);
+  btns.push(['اقفل', closePanel]);
+  panel(pick + recap + seenLine, btns);
   sfxWin();
 }
+let endingArtifact0 = false;
 function showFinale() {
   const money = S.money || 0;
+  endingArtifact0 = !!S.artifact;
   const h = '<h3>الظل</h3>«وصلت. أنا اللي كنت ماشي وراك من أول يوم، وأنا اللي حافظ على اللي في إيدك ده.»<br><br>' +
     'معاك <b>' + money + '</b> جنيه' + (S.artifact ? ' والجعران اللي لقيته في الهرم' : '، من غير الجعران') + '.<br><br>قرر إنت عايز تكون مين.';
   panel(h, [
