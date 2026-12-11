@@ -1133,8 +1133,35 @@ function playMessage() {
 function startBlackout() {
   recLed.material.color.set(0x550000); S.blackout = true; objective();
   let n = 0; const iv = setInterval(() => { flickerMul = Math.random() < .5 ? 0 : .6; n++; if (n > 12) { clearInterval(iv); lightsOn = false; flickerMul = 1; thump(50, .6, 1); } }, 110);
-  setTimeout(() => { sub('...<b>(صوت خطوات في الطابق العلوي)</b>', 5000); thump(80, .25, .9); setTimeout(() => thump(70, .25, .9), 600); setTimeout(() => thump(65, .3, 1), 1200); }, 2500);
+  setTimeout(() => { sub('...<b>(صوت خطوات في الطابق العلوي)</b>', 5000); thump(80, .25, .9); setTimeout(() => thump(70, .25, .9), 600); setTimeout(() => thump(65, .3, 1), 1200); setTimeout(houseScare, 900); }, 2500);
   setTimeout(() => { sub('شغل الكشاف (F أو زر «كشاف»). الصوت جاي ناحية المطبخ.', 5000); sfxHeartbeat(); }, 8000);
+}
+// A figure at the end of the hall, seen once, right after the tape stops.
+let houseFigure = null, houseFigureT = 0;
+function houseScare() {
+  if (houseFigure || !started) return;
+  const g = new THREE.Group();
+  const dark = new THREE.MeshStandardMaterial({ color: 0x141110, roughness: .96, emissive: 0x160d07, emissiveIntensity: .5 });
+  const eyeM = new THREE.MeshStandardMaterial({ color: 0xff3b18, emissive: 0xff210c, emissiveIntensity: 2.8 });
+  const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; g.add(m); return m; };
+  add(new THREE.CylinderGeometry(.22, .46, 1.56, 12), dark, .78);
+  add(new THREE.SphereGeometry(.3, 12, 9), dark, 1.53).scale.set(1, .62, .85);
+  add(new THREE.SphereGeometry(.155, 12, 9), dark, 1.79).scale.set(1, 1.12, .95);
+  for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(.05, .042, .74, 6), dark, 1.1).position.x = sx * .3;
+  for (const sx of [-1, 1]) add(new THREE.SphereGeometry(.028, 6, 5), eyeM, 1.81).position.set(sx * .055, 1.81, .125);
+  const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y);
+  g.position.set(player.position.x + fx * 4.4, player.position.y, player.position.z + fz * 4.4);
+  g.rotation.y = Math.atan2(player.position.x - g.position.x, player.position.z - g.position.z);
+  scene.add(g); houseFigure = g; houseFigureT = 2.4;
+  thump(45, .7, 1.1); sfxHeartbeat();
+}
+function houseScareTick(dt) {
+  if (!houseFigure) return;
+  houseFigureT -= dt;
+  if (houseFigureT <= 0) {
+    puff(houseFigure.position.x, 1.1, houseFigure.position.z, 14, 0x1a1410);
+    scene.remove(houseFigure); houseFigure = null; thump(60, .35, .8);
+  }
 }
 // keypad
 const doorThing = { x: 8.9, z: -5.4 };
@@ -1585,7 +1612,7 @@ function frame(now) {
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); puffTick(dt); ambTick(rdt);
+  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); puffTick(dt); houseScareTick(dt); ambTick(rdt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -3395,4 +3422,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { saveGame, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { saveGame, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
