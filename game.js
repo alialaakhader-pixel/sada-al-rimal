@@ -1187,9 +1187,21 @@ function crowTick(dt) {
     if (g.position.y > 24) { clearInterval(fly); g.visible = false; }
   }, 40);
 }
+let storySlam = false;
+function storyTick(dt) {
+  if (!started || paused) return;
+  // the catacombs: the stone door slams shut the moment you step into the burial chamber
+  if (S.ch === 3 && !storySlam && player.position.x > 196.5) {
+    storySlam = true;
+    thump(36, 1.3, .9); noiseBurst(.7, 170, 1, .12, 'lowpass');
+    shakeT = Math.max(shakeT, .5);
+    sub('الباب الحجري وراك اتقفل... بصوت رنّ في القاعة كلها.', 4200);
+    setTimeout(() => creak(), 900);
+  }
+}
 function scareTick(dt) {
   apparitionTick(dt);
-  catKnockTick(dt); crowTick(dt);
+  catKnockTick(dt); crowTick(dt); storyTick(dt);
   if (flashOn && !paused && started) {
     flk = Math.max(0, flk - dt);
     if (flk <= 0 && Math.random() < (.45 + hbLevel * 5) * dt) { flk = .3 + Math.random() * .5; noiseBurst(.07, 2600, 3, .025); }
@@ -2984,6 +2996,7 @@ function buildSunTemple() {
         sunSolved = true; S.sunSolved = true; objective(); sfxWin();
         if (sunLamp) sunLamp.intensity = isTouch ? 4.6 : 7.4;
         sub('الشعلات الأربعة ولعوا بالترتيب. باب المعبد اتفتح.', 4000);
+        setTimeout(() => { whisperName(); sub('...المعبد كله سكت. مفيش ولا صوت غير نفسك.', 4200); }, 1600);
       } else sub('الشعلة ' + (i + 1) + ' ولعت (' + sunIdx + '/4).', 1800);
     }, null, () => S.ch === 6 && !sunSolved, 0);
   });
@@ -3219,6 +3232,8 @@ function buildDealer() {
 function stealArtifact() {
   S.artifact = true; if (models.catScarab) models.catScarab.visible = false; catAlarm = true; objective(); sfxWrong(); sfxStoneDoor(); thump(60, .5, .8);
   sub('خدت الجعران الدهب! الفخاخ اتنشطت وبقت أسرع. اهرب!', 6000);
+  setTimeout(() => { creak(); thump(34, 1.4, .8); shakeT = Math.max(shakeT, .4); }, 1200);
+  setTimeout(() => { scareApparition(); sub('التابوت... اتقفل لوحده. وفي حاجة واقفة جنبه.', 4200); }, 2600);
 }
 
 
