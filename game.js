@@ -2538,7 +2538,9 @@ function startPyramidChapter() {
     player.position.set(106,0,0);player.rotation.y=Math.PI/2;look.yaw=yaw=Math.PI/2;look.pitch=pitch=.12;snapCam=true;
     scene.fog.color.set(0x100c08);scene.fog.density=.045;skyMat.uniforms.n.value=1;
     sun.intensity=.025;hemi.intensity=.12;hemi.color.set(0x8b6745);scene.environmentIntensity=.035;renderer.toneMappingExposure=.92;
-    if(!flashOn)toggleFlash();objective();f.style.opacity=0;
+    if(!flashOn)toggleFlash();
+    spawnHeal(117.5, 6.2); spawnHeal(133.2, -5.6); spawnFood(126.6, 5.8);
+    objective();f.style.opacity=0;
     sub('الفصل الثاني: داخل الهرم. باب حجري أغلق خلف كريم... والغبار بيتحرك من غير هوا.',6500);
   },1200);
 }
@@ -2823,7 +2825,7 @@ function startChapter6() {
     scene.fog.color.set(0x2a2233); scene.fog.density = .012; skyMat.uniforms.n.value = 1;
     sun.intensity = .55; hemi.intensity = .6; hemi.color.set(0x9b93c0);
     scene.environmentIntensity = .18; renderer.toneMappingExposure = 1.08;
-    spawnFood(129, 62);
+    spawnFood(129, 62); spawnHeal(110.5, 61); spawnHeal(135.5, 61); spawnFood(120, 69);
     objective(); f.style.opacity = 0;
     sub('الفصل السادس: معبد الشمس. ساحة مفتوحة وأربع شعلات حوالين المذبح. في حاجة بتتحرك بين العمد.', 7500);
   }, 1200);
