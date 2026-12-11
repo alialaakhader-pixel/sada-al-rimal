@@ -1243,7 +1243,7 @@ const wallMeshes = walls.filter(w => w.mesh && !w.mesh.userData.noCam).map(w => 
 let near = null, sitting = false;
 function interact() { if (!started || uiOpen) return; initAudio(); if (near) { sfxInteract(); const a = acts.Interact || acts.PickUp; if (a) { actionBusy = true; a.reset().setLoop(THREE.LoopOnce).fadeIn(.1).play(); if (curAct && curAct !== a) curAct.fadeOut(.1); curAct = a; setTimeout(() => { actionBusy = false; }, 900); } near.fn(); } }
 const bedMarker=new THREE.Group();bedMarker.position.set(-8.45,0,6.35);scene.add(bedMarker);
-thing(-8.45,6.35,'نام على السرير واستعد',()=>{if(S.energy>=96&&S.hp>=96){sub('كريم مش محتاج ينام دلوقتي.',2200);return;}panel('<h3>الراحة</h3>هتنام على السرير وتستعيد طاقتك وصحتك؟',[['نام',()=>{S.energy=100;S.hp=Math.min(100,S.hp+45);S.hunger=Math.max(0,S.hunger-14);hudRPG();closePanel();sub('كريم صحي بعد ليلة نوم. طاقته رجعت.',3500);sfxWin();}],['إلغاء',closePanel]]);},bedMarker,()=>S.ch!==3,0);
+thing(-8.45,6.35,'نام على السرير واستعد',()=>{if(S.energy>=96&&S.hp>=96){sub('كريم مش محتاج ينام دلوقتي.',2200);return;}panel('<h3>الراحة</h3>هتنام على السرير وتستعيد طاقتك وصحتك؟',[['نام',()=>{S.energy=100;S.hp=Math.min(100,S.hp+45);S.hunger=Math.min(100,Math.max(S.hunger,72));hudRPG();closePanel();sub('كريم صحي بعد ليلة نوم. طاقته رجعت.',3500);sfxWin();}],['إلغاء',closePanel]]);},bedMarker,()=>S.ch!==3,0);
 
 // Hand-built dining chairs: solid timber legs, upholstered seat and shaped back.
 const chairs=[];
@@ -1548,7 +1548,7 @@ function frame(now) {
   if (paused) { clock.getDelta(); renderer.render(scene, camera); return; }
   const rdt = Math.min(clock.getDelta(), .05); if (slowT > 0) { slowT -= rdt; slowMul = .28 + .72 * (1 - Math.max(0, slowT) / .6); } else slowMul = 1; const dt = rdt * slowMul * (hitStop > 0 ? .12 : 1); if (hitStop > 0) hitStop -= rdt; if (atkCD > 0) atkCD -= rdt; if (attackAnimT > 0) attackAnimT = Math.max(0, attackAnimT - rdt); if (landT > 0) landT -= rdt; if (whipCooldown > 0) whipCooldown -= rdt; if (whipTimer > 0) { whipTimer -= rdt; if (whipTool) { const p = 1 - Math.max(0,whipTimer)/.42; whipTool.rotation.z = -.18 - Math.sin(p*Math.PI)*1.55; whipTool.rotation.x = -.25 + Math.sin(p*Math.PI)*.5; whipTool.userData.whipPhase=p; } } else if (whipTool) { whipTool.rotation.z += (-.18-whipTool.rotation.z)*Math.min(1,rdt*12); whipTool.rotation.x += (-.25-whipTool.rotation.x)*Math.min(1,rdt*12); } if(whipTool && whipTool.userData.links){const phase=whipTimer>0?whipTool.userData.whipPhase:0;whipTool.userData.links.forEach((link,i)=>{const u=(i+1)/15,delay=u*.34,wave=Math.sin((phase-delay)*Math.PI*2)*Math.max(0,1-u)*.48;link.position.x=wave+Math.sin(clock.elapsedTime*5-u*4)*.018*u;link.position.y=-.18-u*1.12;link.position.z=.02+Math.sin(phase*Math.PI*2-u*4)*.10*u;const nextX=Math.sin((phase-((i+2)/15)*.34)*Math.PI*2)*Math.max(0,1-(i+2)/15)*.48;const dir=new THREE.Vector3(nextX-wave,-.075,.01).normalize();link.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);});} hudRPG(); const t = clock.elapsedTime;
   if (started && !uiOpen) {
-    S.hunger=Math.max(0,S.hunger-rdt*.035); if(S.hunger<=0) S.hp=Math.max(1,S.hp-rdt*.7); if(!runHeld && S.energy<100) S.energy=Math.min(100,S.energy+rdt*.9);
+    S.hunger=Math.max(0,S.hunger-rdt*(S.ch<=2?.035:.012)); if(S.hunger<=0) S.hp=Math.max(1,S.hp-rdt*.7); if(!runHeld && S.energy<100) S.energy=Math.min(100,S.energy+rdt*.9);
     let fx = 0, fz = 0;
     if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1; if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
     fx += joy.x; fz += joy.y; const L = Math.hypot(fx, fz); if (L > 1) { fx /= L; fz /= L; }
@@ -1612,7 +1612,7 @@ function frame(now) {
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); templeTick(dt); puffTick(dt); houseScareTick(dt); healTick(dt); ambTick(rdt);
+  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); templeTick(dt); puffTick(dt); houseScareTick(dt); healTick(dt); foodTick(dt); ambTick(rdt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -2136,7 +2136,7 @@ function enterCatacombs() {
     villageLights.forEach(l => l.visible = false); buildCatacombs(); level = 0; player.position.set(148.5, 0, 0); player.rotation.y = Math.PI / 2; look.yaw = yaw = Math.PI / 2; snapCam = true;
     scene.fog.color.set(0x0b0906); scene.fog.density = .055; skyMat.uniforms.n.value = 1; sun.intensity = .04; hemi.intensity = .10; hemi.color.set(0x6a5a44); scene.environmentIntensity = .04; renderer.toneMappingExposure = 1.05;
     if (!flashOn) toggleFlash();
-    spawnHeal(153, 0);
+    spawnHeal(153, 0); spawnFood(157, 4);
     objective(); f.style.opacity = 0; sub('تحت البير. سلم حجر، هوا ساقع، وريحة تراب قديم...', 7000);
   }, 1300);
 }
@@ -2603,7 +2603,7 @@ function startChapter5() {
     sun.intensity = .07; hemi.intensity = .34; hemi.color.set(0x9a96b8);
     scene.environmentIntensity = .07; renderer.toneMappingExposure = 1.06;
     if (!flashOn) toggleFlash();
-    spawnHeal(111, 30);
+    spawnHeal(111, 30); spawnFood(121, 26);
     objective(); f.style.opacity = 0;
     sub('الفصل الخامس: قاعة النجوم. سقفها خريطة سما، وتلات أقراص نحاس مستنية الترتيب الصح.', 7000);
   }, 1200);
@@ -2746,6 +2746,7 @@ function startChapter6() {
     scene.fog.color.set(0x2a2233); scene.fog.density = .012; skyMat.uniforms.n.value = 1;
     sun.intensity = .55; hemi.intensity = .6; hemi.color.set(0x9b93c0);
     scene.environmentIntensity = .18; renderer.toneMappingExposure = 1.08;
+    spawnFood(129, 62);
     objective(); f.style.opacity = 0;
     sub('الفصل السادس: معبد الشمس. ساحة مفتوحة وأربع شعلات حوالين المذبح. في حاجة بتتحرك بين العمد.', 7500);
   }, 1200);
@@ -3236,6 +3237,39 @@ function spawnHeal(x, z) {
   const g = makeHeal(); g.position.set(x, 0, z); scene.add(g);
   heals.push({ g, x, z, taken: false });
 }
+// ---- dates: the only food past the house, so the hunger bar is not a slow death ----
+const foods = [];
+function makeFood() {
+  const g = new THREE.Group();
+  const clay = new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: .9 });
+  const date = new THREE.MeshStandardMaterial({ color: 0x4a2a12, roughness: .7, emissive: 0x2a1405, emissiveIntensity: .6 });
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.26, .17, .13, 14), clay); bowl.position.y = .07; g.add(bowl);
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2, r = i === 6 ? 0 : .11;
+    const d = new THREE.Mesh(new THREE.SphereGeometry(.055, 8, 6), date);
+    d.scale.set(1, 1.25, 1); d.position.set(Math.cos(a) * r, .17, Math.sin(a) * r); g.add(d);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.36, .018, 6, 20), new THREE.MeshStandardMaterial({ color: 0xe8a24a, emissive: 0x8a4a10, emissiveIntensity: 1.1, roughness: .35 }));
+  ring.rotation.x = Math.PI / 2; ring.position.y = .03; g.add(ring);
+  g.userData.ring = ring;
+  return g;
+}
+function spawnFood(x, z) {
+  const g = makeFood(); g.position.set(x, 0, z); scene.add(g);
+  foods.push({ g, x, z, taken: false });
+}
+function foodTick(dt) {
+  for (const f of foods) {
+    if (f.taken) continue;
+    f.g.rotation.y += dt * .9;
+    const r = f.g.userData.ring.material; r.emissiveIntensity = .9 + Math.sin(clock.elapsedTime * 2.6 + 1) * .4;
+    if (S.hunger < 92 && Math.hypot(player.position.x - f.x, player.position.z - f.z) < 1.35) {
+      f.taken = true; scene.remove(f.g);
+      S.hunger = Math.min(100, S.hunger + 38); hudRPG(); sfxPickup();
+      sub('كريم لقي تمر في طبق. أكل، وجوعه رجع تاني.', 2800);
+    }
+  }
+}
 function healTick(dt) {
   for (const h of heals) {
     if (h.taken) continue;
@@ -3371,7 +3405,7 @@ function startChapter7() {
     sun.intensity = .10; hemi.intensity = .22; hemi.color.set(0x4a5a86);
     scene.environmentIntensity = .12; renderer.toneMappingExposure = 1.1;
     if (nightShadow) { nightShadow.position.set(240.5, 0, 0); nightShadow.visible = true; }
-    spawnHeal(252, 3);
+    spawnHeal(252, 3); spawnFood(263, -4);
     objective(); f.style.opacity = 0;
     sub('الفصل السابع: الصحرا بالليل. مفيش نجوم، ومفيش ريح، وفي حاجة بتمشي وراك على الرمل.', 7000);
   }, 1300);
@@ -3557,10 +3591,10 @@ function startChapter8() {
     scene.environmentIntensity = .12; renderer.toneMappingExposure = 1.05;
     if (nightShadow) nightShadow.visible = false;
     unsealTemple();
-    spawnHeal(352, 5.5); spawnHeal(370, -5.5);
+    spawnHeal(352, 5.5); spawnHeal(370, -5.5); spawnFood(360, 6);
     objective(); f.style.opacity = 0;
     sub('الفصل الثامن: المعبد المدفون. الظل واقف على المذبح ومستنيك.', 6500);
   }, 1300);
 }
 
-window.__game = { saveGame, heals, spawnHeal, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
