@@ -1009,12 +1009,46 @@ function _initAudio() {
   const n = actx.createBufferSource(); n.buffer = b; n.loop = true; const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = .6; const wg = actx.createGain(); wg.gain.value = .05; n.connect(bp); bp.connect(wg); wg.connect(master); n.start();
   const lfo = actx.createOscillator(); lfo.frequency.value = .12; const lg = actx.createGain(); lg.gain.value = .04; lfo.connect(lg); lg.connect(wg.gain); lfo.start();
 }
-function thump(freq = 60, len = .4, vol = .8) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.setValueAtTime(freq, actx.currentTime); o.frequency.exponentialRampToValueAtTime(freq / 3, actx.currentTime + len); g.gain.setValueAtTime(vol, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + len); o.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + len); }
-function creak() { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(90, actx.currentTime); o.frequency.linearRampToValueAtTime(140, actx.currentTime + .8); f.type = 'bandpass'; f.frequency.value = 300; g.gain.setValueAtTime(.0, actx.currentTime); g.gain.linearRampToValueAtTime(.2, actx.currentTime + .1); g.gain.linearRampToValueAtTime(0, actx.currentTime + .9); o.connect(f); f.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + 1); }
-function beep(f = 660) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.12, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .15); o.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + .16); }
+
+// ---------- positional audio ----------
+// Every knock, whisper and step used to play dead centre, which makes a room feel
+// like a stereo file instead of a place. These route a one-shot sound through a
+// panner and a distance gain so it comes from where the thing actually stands.
+let sfxOut = null;
+const _pFwd = new THREE.Vector3(), _pRight = new THREE.Vector3(), _pUp = new THREE.Vector3(0, 1, 0);
+function _camAxes() {
+  camera.getWorldDirection(_pFwd); _pFwd.y = 0;
+  if (_pFwd.lengthSq() < 1e-6) _pFwd.set(0, 0, -1);
+  _pFwd.normalize(); _pRight.crossVectors(_pFwd, _pUp).normalize();
+}
+function panDist(x, z) {
+  _camAxes();
+  const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz);
+  const side = d > .05 ? (dx * _pRight.x + dz * _pRight.z) / d : 0;
+  return { pan: Math.max(-1, Math.min(1, side)), d };
+}
+function outAt(x, z) {
+  if (!actx || !master) return master;
+  const r = panDist(x, z), g = actx.createGain();
+  g.gain.value = Math.max(.1, 1 / (1 + Math.max(0, r.d - 1.6) * .3));
+  if (actx.createStereoPanner) { const pn = actx.createStereoPanner(); pn.pan.value = r.pan * .85; g.connect(pn); pn.connect(master); }
+  else g.connect(master);
+  return g;
+}
+function at(x, z, fn) { const prev = sfxOut; sfxOut = outAt(x, z); try { fn(); } catch (e) { } finally { sfxOut = prev; } }
+function behindPoint(dist, side) {
+  _camAxes();
+  const s = side || 0;
+  return { x: player.position.x - _pFwd.x * dist + _pRight.x * s, z: player.position.z - _pFwd.z * dist + _pRight.z * s };
+}
+function atBehind(dist, side, fn) { const p = behindPoint(dist, side); at(p.x, p.z, fn); }
+const outNode = () => sfxOut || master;
+function thump(freq = 60, len = .4, vol = .8) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.setValueAtTime(freq, actx.currentTime); o.frequency.exponentialRampToValueAtTime(freq / 3, actx.currentTime + len); g.gain.setValueAtTime(vol, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + len); o.connect(g); g.connect(outNode()); o.start(); o.stop(actx.currentTime + len); }
+function creak() { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(90, actx.currentTime); o.frequency.linearRampToValueAtTime(140, actx.currentTime + .8); f.type = 'bandpass'; f.frequency.value = 300; g.gain.setValueAtTime(.0, actx.currentTime); g.gain.linearRampToValueAtTime(.2, actx.currentTime + .1); g.gain.linearRampToValueAtTime(0, actx.currentTime + .9); o.connect(f); f.connect(g); g.connect(outNode()); o.start(); o.stop(actx.currentTime + 1); }
+function beep(f = 660) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.12, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .15); o.connect(g); g.connect(outNode()); o.start(); o.stop(actx.currentTime + .16); }
 let stepT = 0;
-function noiseBurst(dur, f, q, vol, type = 'bandpass', delay = 0) { if (!actx) return; const n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); const src = actx.createBufferSource(); src.buffer = buf; const fl = actx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = actx.createGain(); g.gain.value = vol; src.connect(fl); fl.connect(g); g.connect(master); src.start(actx.currentTime + delay); }
-function tone(f, dur, vol = .1, type = 'sine', delay = 0, f2) { if (!actx) return; const t0 = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + dur); o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + .02); }
+function noiseBurst(dur, f, q, vol, type = 'bandpass', delay = 0) { if (!actx) return; const n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); const src = actx.createBufferSource(); src.buffer = buf; const fl = actx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = actx.createGain(); g.gain.value = vol; src.connect(fl); fl.connect(g); g.connect(outNode()); src.start(actx.currentTime + delay); }
+function tone(f, dur, vol = .1, type = 'sine', delay = 0, f2) { if (!actx) return; const t0 = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + dur); o.connect(g); g.connect(outNode()); o.start(t0); o.stop(t0 + dur + .02); }
 const indoors = () => { const p = player.position; return (p.x > -10 && p.x < 10 && p.z > -8 && p.z < 8) || (p.x > 10 && p.x < 15 && p.z > -8 && p.z < -2); };
 function step(run) { if (!actx) return; const wood = indoors(); const v = (run ? .22 : .13) * (.8 + Math.random() * .4); if (wood) { noiseBurst(.09, 180 + Math.random() * 60, 1.2, v * 3, 'lowpass'); tone(85 + Math.random() * 15, .07, v * .8, 'triangle'); } else noiseBurst(run ? .16 : .2, 1400 + Math.random() * 500, .5, v * 1.6, 'bandpass'); }
 function sfxPickup() { tone(784, .12, .1, 'triangle'); tone(1175, .25, .1, 'triangle', .09); noiseBurst(.08, 3000, 1, .05); }
@@ -1026,7 +1060,7 @@ function sfxDrawer() { noiseBurst(.35, 500, 1.5, .15, 'lowpass'); tone(110, .3, 
 function thumpAt(d) { tone(70, .2, .25, 'sine', d, 40); }
 function sfxDoorOpen() { // wood door: latch click, long creak, soft thud
   tone(1800, .03, .08, 'square'); noiseBurst(.04, 3200, 4, .1);
-  if (!actx) return; const t0 = actx.currentTime + .08, o = actx.createOscillator(), o2 = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter(); o.type = 'sawtooth'; o2.type = 'square'; o.frequency.setValueAtTime(95, t0); o.frequency.linearRampToValueAtTime(190, t0 + 1.4); o2.frequency.setValueAtTime(96.5, t0); o2.frequency.linearRampToValueAtTime(205, t0 + 1.4); f.type = 'bandpass'; f.frequency.setValueAtTime(420, t0); f.frequency.linearRampToValueAtTime(900, t0 + 1.4); f.Q.value = 6; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.16, t0 + .25); g.gain.linearRampToValueAtTime(.1, t0 + 1.0); g.gain.linearRampToValueAtTime(0, t0 + 1.5); o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(t0); o2.start(t0); o.stop(t0 + 1.6); o2.stop(t0 + 1.6);
+  if (!actx) return; const t0 = actx.currentTime + .08, o = actx.createOscillator(), o2 = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter(); o.type = 'sawtooth'; o2.type = 'square'; o.frequency.setValueAtTime(95, t0); o.frequency.linearRampToValueAtTime(190, t0 + 1.4); o2.frequency.setValueAtTime(96.5, t0); o2.frequency.linearRampToValueAtTime(205, t0 + 1.4); f.type = 'bandpass'; f.frequency.setValueAtTime(420, t0); f.frequency.linearRampToValueAtTime(900, t0 + 1.4); f.Q.value = 6; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.16, t0 + .25); g.gain.linearRampToValueAtTime(.1, t0 + 1.0); g.gain.linearRampToValueAtTime(0, t0 + 1.5); o.connect(f); o2.connect(f); f.connect(g); g.connect(outNode()); o.start(t0); o2.start(t0); o.stop(t0 + 1.6); o2.stop(t0 + 1.6);
   thumpAt(1.5); noiseBurst(.4, 300, 1, .12, 'lowpass', 1.5);
 }
 function sfxStoneDoor() { noiseBurst(1.6, 220, .8, .22, 'lowpass'); tone(55, 1.6, .2, 'sawtooth', 0, 40); thumpAt(1.6); }
@@ -1075,6 +1109,21 @@ function hbTick(dt) {
   if (hbT <= 0) { hbT = 60 / (54 + hbLevel * 74); hbBeat(.25 + hbLevel * .75); }
 }
 
+
+// ---------- fear vignette: the screen closes in as the danger does ----------
+// dangerLevel() already knows how close the thing is; this turns it into a red
+// edge that tightens and pulses with the heartbeat instead of a static border.
+let fearEl = null, fearV = 0, fearPh = 0;
+function fearTick(dt) {
+  if (!fearEl) fearEl = $('fear');
+  if (!fearEl) return;
+  if (!started || paused) { fearEl.style.opacity = '0'; return; }
+  const t = Math.max(dangerLevel(), hbLevel * .9);
+  fearV += (t - fearV) * Math.min(1, dt * 2);
+  fearPh += dt;
+  const pulse = .5 + .5 * Math.sin(fearPh * (2.4 + fearV * 4.2));
+  fearEl.style.opacity = Math.min(.88, fearV * .78 + fearV * .22 * pulse).toFixed(3);
+}
 // ---------- horror beats: things that happen, not things that stand there ----------
 let scareT = 24, apparition = null, apparT = 0;
 function buildApparition() {
@@ -1136,7 +1185,7 @@ function guardianTick(dt) {
     const seen = guardianSeen(g);
     if (!seen) {
       it.cd -= dt;
-      if (it.cd <= 0) { it.cd = 3.6; noiseBurst(.55, 190, 1.5, .045, 'lowpass'); }
+      if (it.cd <= 0) { it.cd = 3.6; at(g.position.x, g.position.z, () => noiseBurst(.55, 190, 1.5, .045, 'lowpass')); }
       if (d > 1.45) {
         const k = Math.min(1, .7 * dt / d);
         g.position.x += (player.position.x - g.position.x) * k;
@@ -1144,7 +1193,7 @@ function guardianTick(dt) {
       }
     }
     g.rotation.y = Math.atan2(player.position.x - g.position.x, player.position.z - g.position.z);
-    if (!seen && d < 1.5 && it.hurtCD <= 0) { it.hurtCD = 2; hurt(20); thump(46, .7, .6); sub('التمثال اتحرك وقرب منك!', 2600); }
+    if (!seen && d < 1.5 && it.hurtCD <= 0) { it.hurtCD = 2; hurt(20); at(g.position.x, g.position.z, () => thump(46, .7, .6)); sub('التمثال اتحرك وقرب منك!', 2600); }
   }
 }
 function whisperName() {
@@ -1154,7 +1203,8 @@ function whisperName() {
     u.lang = 'ar-EG'; u.pitch = .1; u.rate = .45; u.volume = .55;
     speechSynthesis.speak(u);
   } catch (e) { }
-  noiseBurst(.7, 1500, 2.4, .045, 'bandpass');
+  const s = Math.random() < .5 ? -1 : 1, bp = behindPoint(2.4, 1.9 * s);
+  at(bp.x, bp.z, () => noiseBurst(.7, 1500, 2.4, .045, 'bandpass'));
 }
 let flk = 0, flashK = 1;
 let catKnockT = 7, crow = null, crowDone = false;
@@ -1165,7 +1215,7 @@ function catKnockTick(dt) {
   const d = Math.hypot(player.position.x - 204, player.position.z + 1.4);
   catKnockT = 5 + Math.random() * 5;
   if (d > 8) return;
-  for (let i = 0; i < 3; i++) setTimeout(() => { noiseBurst(.15, 210, 1.5, .085, 'lowpass'); tone(92, .16, .08, 'sine', 0, 58); }, i * 270);
+  for (let i = 0; i < 3; i++) setTimeout(() => at(204, -1.4, () => { noiseBurst(.15, 210, 1.5, .085, 'lowpass'); tone(92, .16, .08, 'sine', 0, 58); }), i * 270);
   sub('...في حاجة بتخبط من جوه التابوت.', 2800);
 }
 function buildCrow() {
@@ -1179,7 +1229,7 @@ function crowTick(dt) {
   crow.t += dt;
   if (Math.hypot(player.position.x - crow.g.position.x, player.position.z - crow.g.position.z) > 8) return;
   crowDone = true;
-  for (let i = 0; i < 3; i++) setTimeout(() => { tone(880, .3, .07, 'sawtooth', 0, 430); noiseBurst(.25, 1900, 2, .05); }, i * 420);
+  for (let i = 0; i < 3; i++) setTimeout(() => at(crow.g.position.x, crow.g.position.z, () => { tone(880, .3, .07, 'sawtooth', 0, 430); noiseBurst(.25, 1900, 2, .05); }), i * 420);
   sub('الغراب طار... وده معناه إن في حد شافك.', 3200);
   const g = crow.g;
   const fly = setInterval(() => {
@@ -1193,10 +1243,10 @@ function storyTick(dt) {
   // the catacombs: the stone door slams shut the moment you step into the burial chamber
   if (S.ch === 3 && !storySlam && player.position.x > 196.5) {
     storySlam = true;
-    thump(36, 1.3, .9); noiseBurst(.7, 170, 1, .12, 'lowpass');
+    at(196.5, player.position.z, () => { thump(36, 1.3, .9); noiseBurst(.7, 170, 1, .12, 'lowpass'); });
     shakeT = Math.max(shakeT, .5);
     sub('الباب الحجري وراك اتقفل... بصوت رنّ في القاعة كلها.', 4200);
-    setTimeout(() => creak(), 900);
+    setTimeout(() => at(196.5, player.position.z, () => creak()), 900);
   }
 }
 function scareTick(dt) {
@@ -1214,8 +1264,8 @@ function scareTick(dt) {
   const r = Math.random();
   if (r < .26) scareApparition();
   else if (r < .45) { whisperName(); sub('في حد بينادي عليك باسمك...', 3200); }
-  else if (r < .62) { thump(38, .9, .5); noiseBurst(.5, 160, 1, .08, 'lowpass'); sub('حاجة قفلت باب وراك.', 3000); }
-  else if (r < .82) { for (let i = 0; i < 4; i++) noiseBurst(.12, 1100 + i * 220, 3, .05, 'bandpass', i * .42); sub('خطوات وراك... بتقرب.', 3000); }
+  else if (r < .62) { atBehind(1.6, 1.2, () => { thump(38, .9, .5); noiseBurst(.5, 160, 1, .08, 'lowpass'); }); sub('حاجة قفلت باب وراك.', 3000); }
+  else if (r < .82) { for (let i = 0; i < 4; i++) { const dd = 5.4 - i * 1.1, sd = (i % 2 ? .9 : -.9); setTimeout(() => atBehind(dd, sd, () => noiseBurst(.12, 1100 + i * 220, 3, .05, 'bandpass')), i * 420); } sub('خطوات وراك... بتقرب.', 3000); }
   else { flickerMul = .25; setTimeout(() => { flickerMul = 1; }, 430); noiseBurst(.3, 900, 2, .05); sub('النور بيتقطع...', 2600); }
 }
 
@@ -1909,7 +1959,7 @@ function frame(now) {
   crawlOverlay(dt);
   legOverlay(dt);
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
-  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); templeTick(dt); puffTick(dt); houseScareTick(dt); healTick(dt); foodTick(dt); ambTick(rdt); hbTick(rdt); scareTick(rdt); guardianTick(rdt);
+  shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); templeTick(dt); puffTick(dt); houseScareTick(dt); healTick(dt); foodTick(dt); ambTick(rdt); hbTick(rdt); scareTick(rdt); guardianTick(rdt); fearTick(rdt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
@@ -3829,7 +3879,7 @@ function templeTick(dt) {
     templeSealed = true;
     if (templeSlab) templeSlab.position.y = 3.6;
     walls.push({ minX: 344.75, maxX: 345.65, minZ: -12.2, maxZ: 12.2, id: 'temple-slab', lvl: 0 });
-    noiseBurst(.85, 85, 1, .45, 'lowpass'); thump(42, .9, .55); shakeT = .4;
+    at(345, player.position.z, () => { noiseBurst(.85, 85, 1, .45, 'lowpass'); thump(42, .9, .55); }); shakeT = .4;
     sub('حجر نزل من السقف وقفل الباب وراك. مفيش رجوع من هنا.', 4500);
   }
   if (templeBeats === 0 && px > 358) {
@@ -3968,4 +4018,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { objective, dangerLevel, buildCrow, get crow() { return crow; }, spawnGuardian, guardians, guardianSeen, whisperName, hbLevel: () => hbLevel, scareApparition, scareTick, saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { objective, dangerLevel, fearLevel: () => +fearV.toFixed(2), panOf: (x, z) => { const r = panDist(x, z); return { pan: +r.pan.toFixed(2), d: +r.d.toFixed(1) }; }, buildCrow, get crow() { return crow; }, spawnGuardian, guardians, guardianSeen, whisperName, hbLevel: () => hbLevel, scareApparition, scareTick, saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
