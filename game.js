@@ -1754,6 +1754,20 @@ function buildVillage() {
       objective();
     }, null, () => !(bulb.material.emissiveIntensity > 0 && S.lant > i));
   });
+  // Second and third stalls so the village reads as a market row, not one table.
+  { const st2 = new THREE.Group(); st2.position.set(69.2, 0, 33.4); st2.rotation.y = .85; scene.add(st2); propModel('pottery-stall', st2, 2.2, 1.5);
+    walls.push({ minX: 68.2, maxX: 70.2, minZ: 32.7, maxZ: 34.1, id: 'stall2', lvl: 0 });
+    for (const a of [[70.9, 34.6, .9], [67.6, 32.0, -.3]]) {
+      const j = new THREE.Group(); j.position.set(a[0], 0, a[1]); j.rotation.y = a[2]; scene.add(j); propModel('standing-amphora', j, .52, .52);
+    }
+    const b1 = new THREE.Group(); b1.position.set(70.4, 0, 31.9); scene.add(b1); propModel('wooden-barrel', b1, .62, .62);
+  }
+  { const st3 = new THREE.Group(); st3.position.set(56.4, 0, 32.2); st3.rotation.y = -1.1; scene.add(st3); propModel('pottery-stall', st3, 1.9, 1.35);
+    walls.push({ minX: 55.5, maxX: 57.3, minZ: 31.6, maxZ: 32.9, id: 'stall3', lvl: 0 });
+    const c1 = new THREE.Group(); c1.position.set(55.2, 0, 33.9); c1.rotation.y = .4; scene.add(c1); propModel('wooden-crate', c1, .6, .6);
+    const c2 = new THREE.Group(); c2.position.set(56.1, 0, 34.2); c2.rotation.y = -.25; scene.add(c2); propModel('wooden-crate', c2, .5, .5);
+    const b2 = new THREE.Group(); b2.position.set(54.6, 0, 31.4); scene.add(b2); propModel('wooden-barrel', b2, .58, .58);
+  }
   buildDealer();
   buildCrow();
   // Real CC0 market props instead of flat boxes: a pottery stall by the well,
