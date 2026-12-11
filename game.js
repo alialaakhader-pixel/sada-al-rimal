@@ -1037,6 +1037,68 @@ function sfxHeartbeat() { thumpAt(0); thumpAt(.28); }
 // ---------- story state ----------
 const S = { photo: false, key: false, drawer: false, heard: false, blackout: false, codeOk: false, note: false, book: false, map: false, done: false, ch: 1, d1: false, d2: false, lant: 0, guardOpen: false, talked: false, ch2done: false, advTalked: false, plates: [false, false, false, false], plateIdx: 0, catdone: false, pitCleared: false, sphinxSeen: false, mirrorSolved: false, pyramidDone: false, endings: {} };
 let lightsOn = true, flickerMul = 1;
+// Which way to walk for the current objective. Without this the player is left
+// staring at a dark desert with a text line and no idea which direction to take.
+function objTarget() {
+  if (S.ch === 8) return { x: 388, z: 0 };
+  if (S.ch === 7) return { x: 316, z: 0 };
+  if (S.ch === 6) {
+    if (!S.sunClue) return { x: 123, z: 51.2 };
+    if (!S.sunSolved) return { x: 123, z: 60 };
+    if (!S.sunDone) return { x: 123, z: 70.6 };
+    return null;
+  }
+  if (S.ch === 5) {
+    if (!S.starClue) return { x: 122, z: 21.2 };
+    if (!S.starSolved) return { x: 122, z: 22 };
+    if (!S.starDone) return { x: 141.6, z: 30 };
+    return { x: 140, z: 30 };
+  }
+  if (S.ch === 4) {
+    if (!S.pitCleared) return { x: 118, z: 0 };
+    if (!S.sphinxSeen) return { x: 127, z: 0 };
+    if (!S.mirrorSolved) return { x: 131, z: 0 };
+    if (!S.pyramidDone) return { x: 141.4, z: 0 };
+    return null;
+  }
+  if (S.ch === 3) {
+    if (S.artifact) return { x: 148.8, z: 0 };
+    if (!S.catdone) return { x: 204, z: -.2 };
+    return null;
+  }
+  if (S.ch === 2) {
+    if (S.catdone) return { x: 77, z: 30 };
+    if (S.artifact && !S.sold) return { x: 64, z: 34.6 };
+    if (!(S.d1 && S.d2)) {
+      const p = player.position, a = Math.hypot(p.x - 46, p.z - 19.2), b = Math.hypot(p.x - 74, p.z - 19.2);
+      return a < b ? { x: 46, z: 19.2 } : { x: 74, z: 19.2 };
+    }
+    if (S.lant < 3) { const L = [[66, 31], [60, 37], [54, 31]][Math.min(S.lant, 2)]; return { x: L[0], z: L[1] }; }
+    if (!S.talked) return { x: 72, z: 42 };
+    return null;
+  }
+  if (S.ch === 1) {
+    if (!S.photo) return { x: 2.4, z: 6.5 };
+    if (!S.key) return { x: -8.8, z: 6.6 };
+    if (!S.heard) return { x: -8.6, z: -6.2 };
+    if (!S.codeOk) return { x: 9.1, z: -5.4 };
+    if (!S.note) return { x: 13.5, z: -5 };
+    if (!S.book) return { x: -3.75, z: -6.9 };
+    if (!S.map) return { x: -3.75, z: -9.2 };
+  }
+  return null;
+}
+function compassWord(dx, dz) {
+  const a = Math.atan2(dz, dx) * 180 / Math.PI; // 0 = east, +90 = south
+  if (a >= -22.5 && a < 22.5) return 'الشرق';
+  if (a >= 22.5 && a < 67.5) return 'الجنوب الشرقي';
+  if (a >= 67.5 && a < 112.5) return 'الجنوب';
+  if (a >= 112.5 && a < 157.5) return 'الجنوب الغربي';
+  if (a >= 157.5 || a < -157.5) return 'الغرب';
+  if (a >= -157.5 && a < -112.5) return 'الشمال الغربي';
+  if (a >= -112.5 && a < -67.5) return 'الشمال';
+  return 'الشمال الشرقي';
+}
 function objective() {
   let t;
   if (S.ch === 8) {
@@ -1078,7 +1140,11 @@ function objective() {
   else if (!S.book) t = 'اطلع الدور اللي فوق (السلم في الصالة) ودور في <b>المكتبة</b> على الكتاب اللي مش في مكانه.';
   else if (!S.map) t = 'الرف اتفتح. ادخل الغرفة السرية وخد <b>خريطة أبوك</b>.';
   else t = 'تمام. الفصل الأول خلص.';
-  $('obj').innerHTML = '<span style="color:#e8b85c">المهمة</span><br>' + t;
+  let dirLine = '';
+  { const tg = objTarget();
+    if (tg) { const dx = tg.x - player.position.x, dz = tg.z - player.position.z, dist = Math.hypot(dx, dz);
+      dirLine = '<br><span style="color:#8fd0e8;font-size:13px">الاتجاه: ' + compassWord(dx, dz) + ' · ' + (dist < 12 ? 'قريب' : dist < 60 ? 'على بعد شوية' : 'بعيد') + '</span>'; } }
+  $('obj').innerHTML = '<span style="color:#e8b85c">المهمة</span><br>' + t + dirLine;
   const L = []; if (S.photo) L.push('📷 صورة العيلة'); if (S.key) L.push('🗝️ مفتاح قديم'); if (S.note) L.push('📜 ورقة ممزقة'); if (S.map) L.push('🗺️ خريطة الأب'); if (S.d1) L.push('📕 دفتر ١'); if (S.d2) L.push('📕 دفتر ٢');
   $('items').style.display = L.length ? 'block' : 'none'; $('items').innerHTML = L.join('<br>');
 }
