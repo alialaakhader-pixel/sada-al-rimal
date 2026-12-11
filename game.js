@@ -3323,10 +3323,21 @@ function openDealer() {
 }
 function buildDealer() {
   const g = new THREE.Group(), robe = new THREE.MeshStandardMaterial({ color: 0x5a2d6a, roughness: .9 }), skin = new THREE.MeshStandardMaterial({ color: 0xb98a63, roughness: .8 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(.22, .42, 1.5, 10), robe); body.position.y = .75;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), skin); head.position.y = 1.7;
-  const tb = new THREE.Mesh(new THREE.SphereGeometry(.27, 12, 8), new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 1 })); tb.scale.y = .6; tb.position.y = 1.9;
-  g.add(body, head, tb); g.position.set(64, 0, 37.2); g.rotation.y = Math.PI; g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g);
+  const cloth = new THREE.MeshStandardMaterial({ color: 0x6b3a7c, roughness: .95 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x8f4f2a, roughness: .9 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(.24, .44, 1.42, 12), robe); body.position.y = .71;
+  const sash = new THREE.Mesh(new THREE.CylinderGeometry(.265, .275, .12, 12), trim); sash.position.y = .98;
+  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 10), cloth); shoulders.scale.set(1.18, .55, .78); shoulders.position.y = 1.36;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.2, 14, 10), skin); head.position.set(0, 1.6, .03);
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(.27, 16, 12), cloth); hood.scale.set(1, 1.06, 1.02); hood.position.set(0, 1.62, -.02);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(.175, 14, 10), skin); face.position.set(0, 1.58, .1); face.scale.set(1, 1, .55);
+  const beard = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), new THREE.MeshStandardMaterial({ color: 0x3a2c22, roughness: 1 })); beard.scale.set(.85, 1.15, .6); beard.position.set(0, 1.45, .11);
+  const hoodBack = new THREE.Mesh(new THREE.ConeGeometry(.24, .34, 12, 1, true), cloth); hoodBack.position.set(0, 1.78, -.04);
+  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .42, 4, 8), robe); armL.position.set(-.3, 1.08, .04); armL.rotation.z = .22;
+  const armR = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .42, 4, 8), robe); armR.position.set(.3, 1.08, .04); armR.rotation.z = -.22;
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), skin); handL.position.set(-.36, .86, .06);
+  const handR = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), skin); handR.position.set(.36, .86, .06);
+  g.add(body, sash, shoulders, head, hood, face, beard, hoodBack, armL, armR, handL, handR); g.position.set(64, 0, 37.2); g.rotation.y = Math.PI; g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g);
   { const dl = new THREE.PointLight(0xffb066, 2.6, 7, 1.8); dl.position.set(64, 1.7, 36.4); scene.add(dl); villageLights.push(dl); }
   const table = new THREE.Mesh(new THREE.BoxGeometry(2.2, .8, .9), woodDark); table.position.set(64, .4, 35.8); scene.add(table);
   walls.push({ minX: 62.9, maxX: 65.1, minZ: 35.3, maxZ: 36.3, id: 'dealer', lvl: 0 });
