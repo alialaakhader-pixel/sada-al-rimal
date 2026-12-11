@@ -3361,9 +3361,21 @@ function buildDealer() {
   const handR = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), skin); handR.position.set(.36, .86, .06);
   g.add(body, sash, shoulders, head, hood, face, beard, hoodBack, armL, armR, handL, handR); g.position.set(64, 0, 37.2); g.rotation.y = Math.PI; g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g);
   { const dl = new THREE.PointLight(0xffb066, 2.6, 7, 1.8); dl.position.set(64, 1.7, 36.4); scene.add(dl); villageLights.push(dl); }
-  const table = new THREE.Mesh(new THREE.BoxGeometry(2.2, .8, .9), woodDark); table.position.set(64, .4, 35.8); scene.add(table);
+  // A proper market counter: wooden top on turned legs, a cloth across the front
+  // and a cloth awning on two poles, so the stall is not a plain dark box.
+  const counterWood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9a7048, roughness: .9 });
+  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, .09, .9), counterWood); tableTop.position.set(64, .78, 35.8); tableTop.castShadow = !isTouch; scene.add(tableTop);
+  const legWood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7a5636, roughness: .92 });
+  for (const lx of [63.08, 64.92]) for (const lz of [35.44, 36.16]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, .78, 8), legWood); leg.position.set(lx, .39, lz); leg.castShadow = !isTouch; scene.add(leg);
+  }
   walls.push({ minX: 62.9, maxX: 65.1, minZ: 35.3, maxZ: 36.3, id: 'dealer', lvl: 0 });
-  const cloth2 = new THREE.Mesh(new THREE.BoxGeometry(2.3, .04, 1.0), new THREE.MeshStandardMaterial({ color: 0x8a2a2a })); cloth2.position.set(64, .82, 35.8); scene.add(cloth2);
+  const cloth2 = new THREE.Mesh(new THREE.BoxGeometry(2.24, .52, .05), new THREE.MeshStandardMaterial({ color: 0x7d2a26, roughness: .96 })); cloth2.position.set(64, .53, 35.35); cloth2.castShadow = !isTouch; scene.add(cloth2);
+  const poleWood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6d4c30, roughness: .95 });
+  for (const px of [62.85, 65.15]) { const pl = new THREE.Mesh(new THREE.CylinderGeometry(.05, .065, 2.5, 8), poleWood); pl.position.set(px, 1.25, 35.95); pl.castShadow = !isTouch; scene.add(pl); }
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.72, .05, 1.55), new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: .97, side: THREE.DoubleSide }));
+  canopy.position.set(64, 2.42, 35.8); canopy.rotation.x = -.13; canopy.castShadow = !isTouch; scene.add(canopy);
+  for (let i = 0; i < 6; i++) { const fr = new THREE.Mesh(new THREE.BoxGeometry(.28, .17, .025), new THREE.MeshStandardMaterial({ color: 0x74442a, roughness: 1 })); fr.position.set(62.95 + i * .42, 2.25, 35.06); scene.add(fr); }
   // Display properly shaped miniature weapons on the dealer's table instead of flat cuboid placeholders.
   [[63.3,'sword'],[64,'axe'],[64.7,'khopesh']].forEach(([x,k])=>{
     const sample=new THREE.Group();
