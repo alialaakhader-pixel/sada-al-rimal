@@ -482,18 +482,32 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
   [[-13, 11], [14, 11.5], [-16, -3], [19, 3]].forEach(([x, z], i) => { const g = new THREE.Group(); const h = 5 + i * .6; const t = new THREE.Mesh(new THREE.CylinderGeometry(.16, .26, h, 8), trunkM); t.position.y = h / 2; t.rotation.z = .05 * (i - 1.5); g.add(t); for (let k = 0; k < 8; k++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(.7, 3), leafM); l.position.set(Math.cos(k * .785) * 1.2, h, Math.sin(k * .785) * 1.2); l.rotation.set(-.9, -k * .785 + Math.PI / 2, 0); g.add(l); } g.position.set(x, 0, z); g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g); });
   // old car near the entrance
   const car = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3a3f46, metalness: .6, roughness: .45 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0d1418, metalness: .5, roughness: .12, transparent: true, opacity: .8 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x6b6354, metalness: .35, roughness: .62 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x16202a, metalness: .9, roughness: .12 });
   const tyreMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .95 });
   const chromeMat = new THREE.MeshStandardMaterial({ color: 0x8d949a, metalness: .85, roughness: .3 });
   { const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, .6, 4.2), bodyMat); body.position.y = .62; car.add(body);
-    // a squashed sphere for the cabin: a second box is what made it read as cardboard
-    const roof = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), bodyMat); roof.scale.set(.86, .46, 1.2); roof.position.set(0, 1.06, -.25); car.add(roof);
-    const glass = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), glassMat); glass.scale.set(.8, .34, 1.12); glass.position.set(0, 1.1, -.25); car.add(glass);
+    // greenhouse built from a real side profile: raked windscreen, glass all round, body-coloured roof and pillars
+    const prof = new THREE.Shape();
+    prof.moveTo(1.18, .90); prof.lineTo(.44, 1.60); prof.lineTo(-.74, 1.60); prof.lineTo(-1.46, .90); prof.lineTo(1.18, .90);
+    const cab = new THREE.ExtrudeGeometry(prof, { depth: 1.54, bevelEnabled: false });
+    cab.rotateY(-Math.PI / 2); cab.translate(.77, 0, 0);
+    car.add(new THREE.Mesh(cab, glassMat));
+    const roofP = new THREE.Mesh(new THREE.BoxGeometry(1.5, .1, 1.24), bodyMat); roofP.position.set(0, 1.61, -.15); car.add(roofP);
+    for (const x of [-.75, .75]) {
+      const aP = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.02, .09), bodyMat); aP.position.set(x, 1.25, .81); aP.rotation.x = -Math.PI / 4; car.add(aP);
+      const cP = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.02, .09), bodyMat); cP.position.set(x, 1.25, -1.10); cP.rotation.x = Math.PI / 4; car.add(cP);
+      const bP = new THREE.Mesh(new THREE.BoxGeometry(.07, .8, .07), bodyMat); bP.position.set(x, 1.19, -.15); car.add(bP);
+      const mir = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .18), bodyMat); mir.position.set(x * 1.28, 1.02, .62); car.add(mir);
+    }
     const hood = new THREE.Mesh(new THREE.BoxGeometry(1.78, .18, 1.15), bodyMat); hood.position.set(0, .96, 1.5); car.add(hood);
     const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.78, .16, .9), bodyMat); trunk.position.set(0, .95, -1.65); car.add(trunk);
     for (const z of [1.98, -1.98]) { const bmp = new THREE.Mesh(new THREE.BoxGeometry(1.86, .16, .2), chromeMat); bmp.position.set(0, .48, z); car.add(bmp); }
     for (const x of [-.62, .62]) { const hl = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), new THREE.MeshStandardMaterial({ color: 0x3a3427, emissive: 0xffe0a0, emissiveIntensity: .5 })); hl.position.set(x, .72, 2.08); car.add(hl); }
+    const tailM = new THREE.MeshStandardMaterial({ color: 0x4a0c0c, emissive: 0xb01c1c, emissiveIntensity: .75, roughness: .4 });
+    for (const x of [-.68, .68]) { const tl = new THREE.Mesh(new THREE.BoxGeometry(.36, .13, .07), tailM); tl.position.set(x, .75, -2.11); car.add(tl); }
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(.44, .17, .04), new THREE.MeshStandardMaterial({ color: 0xd8d2bd, roughness: .8 })); plate.position.set(0, .52, -2.12); car.add(plate);
+    const exh = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .24, 8), chromeMat); exh.rotation.x = Math.PI / 2; exh.position.set(-.58, .3, -2.06); car.add(exh);
     for (const [x, z] of [[-.95, 1.35], [.95, 1.35], [-.95, -1.35], [.95, -1.35]]) {
       const w = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .26, 16), tyreMat); w.rotation.z = Math.PI / 2; w.position.set(x, .36, z); car.add(w);
       const fender = new THREE.Mesh(new THREE.TorusGeometry(.4, .1, 8, 16), bodyMat); fender.rotation.y = Math.PI / 2; fender.position.set(x, .38, z); car.add(fender);
