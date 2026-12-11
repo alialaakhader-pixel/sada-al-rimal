@@ -1636,7 +1636,7 @@ objective(); requestAnimationFrame(frame);
 // the weapon and the story flags, and offer to continue from the title screen.
 const SAVE_KEY = 'sada_save_v2';
 const SAVE_FLAGS = ['done', 'ch2done', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved',
-  'pyramidDone', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'artifact', 'sold', 'talked', 'ending', 'shadowDown', 'muted', 'lowQuality', 'endings'];
+  'pyramidDone', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'artifact', 'sold', 'talked', 'ending', 'shadowDown', 'muted', 'lowQuality', 'endings', 'charm'];
 const STORY_CH = { 1: 1, 4: 2, 2: 3, 3: 4, 5: 5, 6: 6, 7: 7, 8: 8 };
 let resuming = false, jumping = false;
 function saveGame() {
@@ -3462,10 +3462,53 @@ function buildBuriedTemple() {
   const aura = new THREE.PointLight(0x8a4ae0, 3.2, 11, 2); aura.position.y = 1.9; g.add(aura);
   for (const sx of [-.12, .12]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(.055, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffcc66, emissive: 0xffaa33, emissiveIntensity: 3 })); eye.position.set(sx, 3.05, .28); g.add(eye); }
   g.position.set(392, .7, 0); scene.add(g); templeShadow = g;
+  // a trader who is somehow already inside, sitting in the dark
+  {
+    const stall = new THREE.Group();
+    const rugM = new THREE.MeshStandardMaterial({ color: 0x5a2320, roughness: 1 });
+    const rug = new THREE.Mesh(new THREE.BoxGeometry(2.6, .04, 2.0), rugM); rug.position.set(0, .03, 0); stall.add(rug);
+    const cloak = new THREE.Mesh(new THREE.ConeGeometry(.55, 1.15, 12), new THREE.MeshStandardMaterial({ color: 0x2a2320, roughness: 1 }));
+    cloak.position.set(0, .58, -.35); stall.add(cloak);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.19, 12, 10), new THREE.MeshStandardMaterial({ color: 0x6b4a33, roughness: .95 }));
+    head.position.set(0, 1.24, -.35); stall.add(head);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 7), new THREE.MeshBasicMaterial({ color: 0xffb055 }));
+    lamp.position.set(.85, .3, .3); stall.add(lamp);
+    const lampL = new THREE.PointLight(0xffa850, 1.6, 7, 2); lampL.position.set(.85, .4, .3); stall.add(lampL);
+    stall.position.set(350, 0, -6.5); scene.add(stall);
+  }
+  thing(351.2, -6.5, 'كلّم التاجر الغريب', () => openTrader(), null, () => S.ch === 8, 0);
   // the slab that drops behind the player once he is deep enough in the hall
   templeSlab = new THREE.Mesh(new THREE.BoxGeometry(.9, 7.2, 24.2), pyrStoneMat);
   templeSlab.position.set(345.2, 14, 0); templeSlab.castShadow = !isTouch; scene.add(templeSlab);
   thing(388.5, 0, 'قابل الظل', () => showFinale(), null, () => S.ch === 8 && !S.ending && S.shadowDown, 0);
+}
+// money had nothing to buy after the village, so the last hall has a trader
+function openTrader() {
+  const money = S.money || 0;
+  const charm = !!S.charm;
+  const html = '<h3>التاجر الغريب</h3><div style="text-align:right;font-size:15px;line-height:1.8">' +
+    '«أنا ببيع للحي واللي مش حي. اللي في جيبك ده مش فلوس عندي، ده عمر.»<br><br>' +
+    'معاك: <b>' + money + '</b> جنيه.</div>';
+  const btns = [
+    ['جراب مية (' + 60 + ')', () => {
+      if (money < 60) { sfxWrong(); sub('مش معاك كفاية. قال لك: «روح هات عمر الأول.»', 3000); return; }
+      S.money -= 60; S.hp = 100; hudRPG(); sfxPickup(); openTrader();
+      sub('شربت من جراب التاجر. صحتك رجعت كاملة.', 3000);
+    }],
+    ['تمر (' + 40 + ')', () => {
+      if (money < 40) { sfxWrong(); sub('مش معاك كفاية.', 2500); return; }
+      S.money -= 40; S.hunger = Math.min(100, (S.hunger || 0) + 50); hudRPG(); sfxPickup(); openTrader();
+      sub('أكلت تمر التاجر. جوعك رجع.', 3000);
+    }],
+    [charm ? 'الطلسم (اشتريته)' : 'طلسم ضد الظل (150)', () => {
+      if (charm) { sub('الطلسم في جيبك خلاص.', 2200); return; }
+      if (money < 150) { sfxWrong(); sub('مش معاك كفاية. الطلسم غالي.', 3000); return; }
+      S.money -= 150; S.charm = true; hudRPG(); sfxWin(); openTrader();
+      sub('خدت الطلسم. ضربات الظل بقت أخف.', 3500);
+    }],
+    ['امشي', closePanel]
+  ];
+  panel(html, btns);
 }
 function unsealTemple() {
   templeSealed = false; templeBeats = 0;
@@ -3548,7 +3591,7 @@ function spawnShadowBoss() {
   if (!templeShadow || shadowFoe) return;
   const g = templeShadow;
   g.position.set(392, 0, 0);
-  const e = { kind: 'shadow', g, bar: null, x: 392, z: 0, hx: 392, hz: 0, hp: 12, max: 12, dmg: 18, speed: 1.5, aggro: 60, cd: 0, dead: false, flash: 0, t: 0, reward: 0, name: 'الظل', R: .8 };
+  const e = { kind: 'shadow', g, bar: null, x: 392, z: 0, hx: 392, hz: 0, hp: 12, max: 12, dmg: S.charm ? 13 : 18, speed: 1.5, aggro: 60, cd: 0, dead: false, flash: 0, t: 0, reward: 0, name: 'الظل', R: .8 };
   const bar = new THREE.Mesh(new THREE.PlaneGeometry(3.4, .26), new THREE.MeshBasicMaterial({ color: 0xd8321e, depthTest: false, transparent: true }));
   bar.renderOrder = 9; bar.visible = false; scene.add(bar); e.bar = bar;
   enemies.push(e); shadowFoe = e; shadowPhase2 = false;
@@ -3574,7 +3617,7 @@ function shadowBossTick(dt) {
   }
   if (e.bar) { e.bar.position.set(e.x, 3.6, e.z); e.bar.quaternion.copy(camera.quaternion); }
   if (!shadowPhase2 && e.hp <= 6) {
-    shadowPhase2 = true; e.speed = 1.95; e.dmg = 22;
+    shadowPhase2 = true; e.speed = 1.95; e.dmg = S.charm ? 17 : 22;
     noiseBurst(.7, 90, 1, .3, 'lowpass'); thump(40, 1.1, .55);
     sub('الظل اتجنّن. الرمل حواليه بقى بيتحرك.', 4000);
   }
@@ -3619,4 +3662,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
