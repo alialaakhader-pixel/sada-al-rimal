@@ -1062,13 +1062,14 @@ function objective() {
   } else if (S.ch === 3) {
     if (S.artifact) t = 'خدت الجعران! <b>اهرب</b> من السراديب (الفخاخ أسرع) واطلع من البير.';
     else if (!S.catdone) t = 'تحت الأرض. عدّي <b>الفخاخ</b>، وحل <b>بلاطات الوزن</b>، ووصل للتابوت.';
-    else t = 'الفصل الرابع خلص. (الفصل الخامس: الهضبة، قريبًا)';
+    else t = 'الفصل الرابع خلص. اطلع من <b>البير</b>، وبعدها خد <b>طريق الهضبة</b> ناحية الشرق.';
   } else if (S.ch === 2) {
-    if (S.artifact && !S.sold) t = 'بيع <b>الجعران الدهب</b> لتاجر الآثار جنب البير.';
+    if (S.catdone) t = 'الفصل الرابع خلص. خد <b>طريق الهضبة</b> ناحية الشرق (الفصل الخامس: قاعة النجوم).';
+    else if (S.artifact && !S.sold) t = 'بيع <b>الجعران الدهب</b> لتاجر الآثار جنب البير.';
     else if (!(S.d1 && S.d2)) t = 'القرية مهجورة. دور على <b>دفتري الحارس</b> جوه البيوت (' + ((S.d1 ? 1 : 0) + (S.d2 ? 1 : 0)) + '/2).';
     else if (S.lant < 3) t = 'نوّر <b>الفوانيس التلاتة</b> حوالين البير بالترتيب اللي في الدفاتر (' + S.lant + '/3).';
     else if (!S.talked) t = 'افتح باب <b>مبنى الحارس</b> وكلمه.';
-    else t = 'الفصل الثالث خلص. (الفصل الرابع: هضبة الجيزة، قريبًا)';
+    else t = 'الفصل الثالث خلص. انزل من <b>البير</b> (الفصل الرابع: السراديب).';
   } else if (!S.photo) t = 'استكشف البيت. دور على <b>صورة العيلة</b> في الصالة.';
   else if (!S.key) t = 'الصورة فيها سر. دور على <b>المفتاح القديم</b> في أوضتك.';
   else if (!S.heard) t = 'افتح درج المكتب في <b>أوضة أبوك</b> وشغل جهاز التسجيل.';
@@ -1349,6 +1350,16 @@ function buildVillage() {
     }, null, () => !(bulb.material.emissiveIntensity > 0 && S.lant > i));
   });
   buildDealer();
+  // Route marker: after the catacombs the road east leads up to the plateau, so
+  // the story never dead-ends in the village with chapters 5-8 unreachable.
+  { const stM = new THREE.Mesh(new THREE.BoxGeometry(.66, 2.15, .44), new THREE.MeshStandardMaterial({ color: 0xa2926f, roughness: .95 }));
+    stM.position.set(77, 1.07, 30); stM.rotation.y = -.22; stM.castShadow = !isTouch; stM.receiveShadow = !isTouch; scene.add(stM);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshStandardMaterial({ color: 0xc9a35e, metalness: .45, roughness: .48, emissive: 0x3a2a0c }));
+    tip.rotation.z = -Math.PI / 2; tip.position.set(77.62, 1.55, 30); scene.add(tip);
+    const sl = new THREE.PointLight(0xffc078, 4.2, 9, 1.8); sl.position.set(77.9, 1.6, 30); scene.add(sl); villageLights.push(sl);
+    walls.push({ minX: 76.62, maxX: 77.38, minZ: 29.75, maxZ: 30.25, id: 'stele', lvl: 0 });
+    thing(77, 31.4, 'خد طريق الهضبة', () => { startChapter5(); }, null, () => S.ch === 2 && S.catdone, 0);
+  }
   // village NPC: the realistic human (Tevy Casual Walker, CC0) walks the boy's
   // old path and carries the same dialogue.
   loader.load('assets/char/casual_walker_lod1.glb', gltf => {
@@ -2120,7 +2131,7 @@ function buildCatacombs() {
   thing(204, -.2, 'اقرأ نقش التابوت', () => {
     if (S.catdone) return; S.catdone = true; objective(); sfxWin();
     panel('<h3>نقش التابوت</h3>«اللي بيوصل هنا بيبقى شاف الظل. والظل مش بيمشي لوحده... الظل كان اسم أبوك قبل ما يتولد.»<br><br>وفي الناحية التانية محفور كلام أحدث، بإيد بشرية: <b>«كريم، أنا لسه عايش. اطلع من هنا قبل الفجر.»</b>', [['تمام', closePanel]]);
-    setTimeout(() => { panel('<h3>نهاية الفصل الرابع: تحت الرمال</h3>لسه فاضل 5 فصول. الفصل الخامس: <b>الهضبة</b> (قريبًا).', [['كمل استكشاف', closePanel]]); }, 1500);
+    setTimeout(() => { panel('<h3>نهاية الفصل الرابع: تحت الرمال</h3>لسه فاضل أربع فصول. اللي بعده: <b>هضبة الجيزة وقاعة النجوم</b>.', [['الفصل الخامس: الهضبة', startChapter5], ['كمل استكشاف', closePanel]]); }, 1500);
   }, null, () => S.ch === 3 && !S.catdone);
 }
 function exitCatacombs() {
@@ -3662,4 +3673,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { objective, saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
