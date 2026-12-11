@@ -1776,19 +1776,20 @@ function buildVillage() {
     for (let i = 0; i < 9; i++) { const st = new THREE.Mesh(stoneG, stoneM); const a = i / 9 * Math.PI * 2; st.position.set(Math.cos(a) * .66, .1, Math.sin(a) * .66); st.rotation.set(Math.random(), Math.random(), Math.random()); st.castShadow = !isTouch; cf.add(st); }
     const logM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6a4a2c, roughness: .95 });
     for (let i = 0; i < 4; i++) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.07, .085, .95, 8), logM); lg.rotation.set(Math.PI / 2, i * Math.PI / 4, 0); lg.position.set(Math.cos(i * Math.PI / 4) * .12, .13 + i * .04, Math.sin(i * Math.PI / 4) * .12); lg.castShadow = !isTouch; cf.add(lg); }
-    const flameM = new THREE.MeshStandardMaterial({ color: 0xff7a22, emissive: 0xff5a10, emissiveIntensity: 2.4, roughness: .6, transparent: true, opacity: .92 });
-    const flameM2 = new THREE.MeshStandardMaterial({ color: 0xffc24a, emissive: 0xffa030, emissiveIntensity: 2.8, roughness: .6, transparent: true, opacity: .95 });
+    const flameM = new THREE.MeshStandardMaterial({ color: 0xff7a22, emissive: 0xff5a10, emissiveIntensity: 3.4, roughness: .6, transparent: true, opacity: .93 });
+    const flameM2 = new THREE.MeshStandardMaterial({ color: 0xffc24a, emissive: 0xffa030, emissiveIntensity: 3.8, roughness: .6, transparent: true, opacity: .95 });
     const flames = [];
-    for (const [fx, fz, hh, m] of [[0, 0, .62, flameM], [.13, .09, .44, flameM2], [-.12, -.07, .5, flameM2], [.02, -.14, .34, flameM]]) {
-      const fl = new THREE.Mesh(new THREE.ConeGeometry(.15, hh, 7), m); fl.position.set(fx, hh * .5 + .1, fz); cf.add(fl); flames.push(fl);
+    for (const [fx, fz, hh, m] of [[0, 0, 1.02, flameM], [.15, .1, .78, flameM2], [-.14, -.08, .86, flameM2], [.03, -.16, .62, flameM], [-.05, .16, .5, flameM2]]) {
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(.17, hh, 7), m); fl.position.set(fx, hh * .5 + .12, fz); cf.add(fl); flames.push(fl);
     }
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: .22, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = .03; cf.add(glow);
     const ember = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff9a3c })); ember.position.y = .1; cf.add(ember);
-    const cfLight = new THREE.PointLight(0xff8a3a, 5.2, 10, 1.7); cfLight.position.set(60, .95, 35.4); scene.add(cfLight); villageLights.push(cfLight);
+    const cfLight = new THREE.PointLight(0xff8a3a, 9.5, 13, 1.7); cfLight.position.set(60, 1.15, 35.4); scene.add(cfLight); villageLights.push(cfLight);
     // a three legged pot stand over the fire
     const poleM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x5e4227, roughness: .95 });
-    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; const pl = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, 1.5, 6), poleM); pl.position.set(Math.cos(a) * .5, .75, Math.sin(a) * .5); pl.rotation.set(Math.sin(a) * .28, 0, -Math.cos(a) * .28); pl.castShadow = !isTouch; cf.add(pl); }
-    const pot = new THREE.Mesh(new THREE.SphereGeometry(.24, 14, 10, 0, Math.PI * 2, 0, Math.PI * .62), new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: .85, metalness: .35, side: THREE.DoubleSide })); pot.rotation.x = Math.PI; pot.position.y = 1.34; pot.castShadow = !isTouch; cf.add(pot);
-    campfire = { light: cfLight, base: 5.2, flames, ember };
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; const pl = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, 2.05, 6), poleM); pl.position.set(Math.cos(a) * .56, 1.02, Math.sin(a) * .56); pl.rotation.set(Math.sin(a) * .28, 0, -Math.cos(a) * .28); pl.castShadow = !isTouch; cf.add(pl); }
+    const pot = new THREE.Mesh(new THREE.SphereGeometry(.24, 14, 10, 0, Math.PI * 2, 0, Math.PI * .62), new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: .85, metalness: .35, side: THREE.DoubleSide })); pot.rotation.x = Math.PI; pot.position.y = 1.78; pot.castShadow = !isTouch; cf.add(pot);
+    campfire = { light: cfLight, base: 9.5, flames, ember };
     walls.push({ minX: 59.2, maxX: 60.8, minZ: 34.6, maxZ: 36.2, id: 'campfire', lvl: 0 });
   }
   buildDealer();
