@@ -133,7 +133,7 @@ function loadBig(name, url, place) {
 function loadWorld() {
   if (isTouch) return; // phones: skip the 50 MB backdrops (memory/load time)
   loadBig('desert', 'assets/desert/scene.gltf', (m, b, sz, c) => { const s = 900 / Math.max(sz.x, sz.z); m.scale.setScalar(s); m.position.set(-c.x * s + 0, -b.max.y * s * .0 - b.min.y * s - 3, -c.z * s - 80); });
-  loadBig('giza', 'assets/giza/scene.gltf', (m, b, sz, c) => { const s = 420 / Math.max(sz.x, sz.z); m.scale.setScalar(s); m.position.set(-c.x * s + 40, -b.min.y * s, -c.z * s - 520); });
+  loadBig('giza', 'assets/giza/scene-opt.glb', (m, b, sz, c) => { const s = 420 / Math.max(sz.x, sz.z); m.scale.setScalar(s); m.position.set(-c.x * s + 40, -b.min.y * s, -c.z * s - 520); });
 }
 
 
