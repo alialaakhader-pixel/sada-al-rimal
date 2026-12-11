@@ -1805,6 +1805,23 @@ function buildVillage() {
     campfire = { light: cfLight, base: 9.5, flames, ember, tex: flameTex };
     walls.push({ minX: 59.2, maxX: 60.8, minZ: 34.6, maxZ: 36.2, id: 'campfire', lvl: 0 });
   }
+  // A rope of small lanterns strung across the market on two poles.
+  { const poleM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6a4a2c, roughness: .95 });
+    for (const px of [62.2, 67.8]) {
+      const pl = new THREE.Mesh(new THREE.CylinderGeometry(.055, .07, 3.2, 8), poleM); pl.position.set(px, 1.6, 32.4); pl.castShadow = !isTouch; scene.add(pl);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(.08, 8, 6), poleM); cap.position.set(px, 3.22, 32.4); scene.add(cap);
+    }
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(62.2, 3.16, 32.4), new THREE.Vector3(65, 2.86, 32.4), new THREE.Vector3(67.8, 3.16, 32.4)]);
+    const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 26, .018, 6, false), new THREE.MeshStandardMaterial({ color: 0x4a3a26, roughness: 1 })); scene.add(rope);
+    const bulbM = new THREE.MeshStandardMaterial({ color: 0x554433, emissive: 0xffb060, emissiveIntensity: 2.6, roughness: .6 });
+    for (let i = 1; i <= 6; i++) {
+      const pt = curve.getPoint(i / 7);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(.085, 10, 8), bulbM); bulb.position.set(pt.x, pt.y - .16, pt.z); scene.add(bulb);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, .06, 8), poleM); cap.position.set(pt.x, pt.y - .07, pt.z); scene.add(cap);
+      const hang = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .1, 4), new THREE.MeshStandardMaterial({ color: 0x3a2e1e, roughness: 1 })); hang.position.set(pt.x, pt.y - .09, pt.z); scene.add(hang);
+    }
+    const strLight = new THREE.PointLight(0xffb060, 3.4, 10, 1.8); strLight.position.set(65, 2.7, 32.4); scene.add(strLight); villageLights.push(strLight);
+  }
   buildDealer();
   buildCrow();
   // Real CC0 market props instead of flat boxes: a pottery stall by the well,
