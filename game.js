@@ -1611,9 +1611,9 @@ const SAVE_KEY = 'sada_save_v2';
 const SAVE_FLAGS = ['done', 'ch2done', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved',
   'pyramidDone', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'artifact', 'sold', 'talked', 'ending', 'shadowDown', 'muted', 'lowQuality'];
 const STORY_CH = { 1: 1, 4: 2, 2: 3, 3: 4, 5: 5, 6: 6, 7: 7, 8: 8 };
-let resuming = false;
+let resuming = false, jumping = false;
 function saveGame() {
-  if (!started || resuming) return;
+  if (!started || resuming || jumping) return;
   // Nothing worth remembering until the first chapter is behind him.
   if (S.ch === 1 && !S.done && !S.ch2done) return;
   try {
@@ -2935,6 +2935,46 @@ function setQuality(low) {
   } catch (e) { }
   try { saveGame(); } catch (e) { }
 }
+// ---------- chapter select ----------
+// Same starters the resume path uses, so a jump lands in a chapter that was
+// built from scratch instead of a half-torn-down one.
+const CHAPTER_MENU = [
+  [1, 'الفصل ١: البيت'],
+  [4, 'الفصل ٢: هرم خوفو'],
+  [2, 'الفصل ٣: القرية الصامتة'],
+  [3, 'الفصل ٤: السراديب'],
+  [5, 'الفصل ٥: الهضبة'],
+  [6, 'الفصل ٦: معبد الشمس'],
+  [7, 'الفصل ٧: الصحرا بالليل'],
+  [8, 'الفصل ٨: المعبد المدفون']
+];
+const CH_PRIOR = {
+  4: ['done'],
+  2: ['done', 'ch2done', 'pyramidDone'],
+  3: ['done', 'ch2done', 'pyramidDone'],
+  5: ['done', 'ch2done', 'pyramidDone', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved'],
+  6: ['done', 'ch2done', 'pyramidDone', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved', 'starSolved', 'starDone'],
+  7: ['done', 'ch2done', 'pyramidDone', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved', 'starSolved', 'starDone', 'sunSolved', 'sunDone'],
+  8: ['done', 'ch2done', 'pyramidDone', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved', 'starSolved', 'starDone', 'sunSolved', 'sunDone']
+};
+function renderChapters() {
+  const btns = CHAPTER_MENU.map(([ch, label]) => [label, () => jumpToChapter(ch)]);
+  btns.push(['رجوع', renderPause]);
+  panel('<h3>الفصول</h3>اختار فصل وابدأ منه على طول. فلوسك وسلاحك هيفضلوا معاك.', btns);
+}
+function jumpToChapter(ch) {
+  jumping = true;
+  try {
+    if (ch === 1) { clearSave(); paused = false; closePanel(); location.reload(); return; }
+    const flags = {};
+    for (const k of SAVE_FLAGS) if (S[k] !== undefined) flags[k] = S[k];
+    for (const k of (CH_PRIOR[ch] || [])) flags[k] = true;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, ch, money: S.money, hp: Math.max(S.hp, 70),
+      hunger: S.hunger, energy: S.energy, weapon: S.weapon, weapons: S.weapons,
+      plates: S.plates, plateIdx: S.plateIdx, flags, ts: Date.now() }));
+  } catch (e) { }
+  paused = false; closePanel(); location.reload();
+}
 function renderPause() {
   panel('<h3>وقفة</h3>اللعبة واقفة. مش هتحصل حاجة لحد ما ترجع.<br><br>' +
     'الصوت: <b>' + (S.muted ? 'مقفول' : 'مفتوح') + '</b><br>' +
@@ -2943,6 +2983,7 @@ function renderPause() {
       ['كمّل', () => { paused = false; closePanel(); }],
       [S.muted ? 'افتح الصوت' : 'اقفل الصوت', () => { setMuted(!S.muted); renderPause(); }],
       [S.lowQuality ? 'جودة عالية' : 'جودة خفيفة', () => { setQuality(!S.lowQuality); renderPause(); }],
+      ['الفصول', renderChapters],
       ['حفظ وخروج من اللعبة', () => { try { saveGame(); } catch (e) { } paused = false; closePanel(); location.reload(); }]
     ]);
 }
@@ -3342,4 +3383,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { saveGame, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { saveGame, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
