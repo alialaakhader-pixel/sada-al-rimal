@@ -1216,7 +1216,7 @@ function objective() {
   } else if (S.ch === 2) {
     if (S.catdone) t = 'الفصل الرابع خلص. خد <b>طريق الهضبة</b> ناحية الشرق (الفصل الخامس: قاعة النجوم).';
     else if (S.artifact && !S.sold) t = 'بيع <b>الجعران الدهب</b> لتاجر الآثار جنب البير.';
-    else if (!(S.d1 && S.d2)) t = 'القرية مهجورة. دور على <b>دفتري الحارس</b> جوه البيوت (' + ((S.d1 ? 1 : 0) + (S.d2 ? 1 : 0)) + '/2).';
+    else if (!(S.d1 && S.d2)) t = 'القرية مهجورة. دور على <b>دفتري الحارس</b> حوالين بيوت القرية (' + ((S.d1 ? 1 : 0) + (S.d2 ? 1 : 0)) + '/2).';
     else if (S.lant < 3) t = 'نوّر <b>الفوانيس التلاتة</b> حوالين البير بالترتيب اللي في الدفاتر (' + S.lant + '/3).';
     else if (!S.talked) t = 'افتح باب <b>مبنى الحارس</b> وكلمه.';
     else t = 'الفصل الثالث خلص. انزل من <b>البير</b> (الفصل الرابع: السراديب).';
@@ -1458,9 +1458,22 @@ thing(7.35,-6.1,'افتح التلاجة',()=>{
 // ================= CHAPTER 2: the silent village =================
 const villageLights = []; let villageBuilt = false, shadowFig = null, guardNPC = null, guardDoor = null, adventurerNPC = null, advAct = null;
 const lanterns = [];
-function ruin(cx, cz, w, d) {
+function ruin(cx, cz, w, d, model) {
   const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
-  wall(x0, z0, x1, z0); wall(x0, z0, x0, z1); wall(x1, z0, x1, z1); wall(x0, z1, cx - .8, z1); wall(cx + .8, z1, x1, z1);
+  const boxes = [wall(x0, z0, x1, z0), wall(x0, z0, x0, z1), wall(x1, z0, x1, z1), wall(x0, z1, cx - .8, z1), wall(cx + .8, z1, x1, z1)];
+  if (model) {
+    // A real house model instead of box walls. The colliders stay (invisible),
+    // so the house still blocks the player exactly where the walls used to be.
+    for (const b of boxes) if (b && b.mesh) b.mesh.visible = false;
+    const hg = new THREE.Group(); hg.position.set(cx, 0, cz); scene.add(hg);
+    propModel(model, hg, w * .98, d * .98);
+    for (let i = 0; i < 5; i++) {
+      const rubble = new THREE.Mesh(new THREE.DodecahedronGeometry(.18 + Math.random() * .2, 0), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x88765c : 0xc1a77d, roughness: 1 }));
+      rubble.position.set(cx + (Math.random() - .5) * w, .16 + Math.random() * .12, cz + (Math.random() - .5) * d);
+      rubble.rotation.set(Math.random(), Math.random(), Math.random()); rubble.castShadow = !isTouch; scene.add(rubble);
+    }
+    return;
+  }
   // Partial roofs and deep stone reveals make each ruin read as a real house shell.
   const stone = new THREE.MeshStandardMaterial({color:0x88765c,roughness:1,bumpMap:wallTex,bumpScale:1.1});
   const pale = new THREE.MeshStandardMaterial({color:0xc1a77d,roughness:1});
@@ -1486,7 +1499,7 @@ function shadowTick(dt) {
 }
 function buildVillage() {
   if (villageBuilt) return; villageBuilt = true;
-  ruin(46, 20, 6, 5); ruin(74, 20, 6, 5); ruin(46, 42, 7, 5); ruin(72, 44, 8, 6);
+  ruin(46, 20, 6, 5, 'adobe-house'); ruin(74, 20, 6, 5, 'village-house'); ruin(46, 42, 7, 5, 'adobe-house'); ruin(72, 44, 8, 6);
   // well
   const well = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, .9, 16), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 1 })); well.position.set(60, .45, 31); well.castShadow = !isTouch; scene.add(well);
   const hole = new THREE.Mesh(new THREE.CircleGeometry(.85, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })); hole.rotation.x = -Math.PI / 2; hole.position.set(60, .91, 31); scene.add(hole);
@@ -1557,7 +1570,7 @@ function buildVillage() {
   things.push(advThing);
   // diaries
   const dm = new THREE.MeshStandardMaterial({ color: 0x5a1a14, emissive: 0x220806 });
-  [[46, 19.2, 'd1', 'الدفتر الأول', '«الحارس سابلنا ورقة قبل ما يختفي: النور لازم يمشي مع الشمس. يبدأ من الجهة اللي بتطلع منها...»'], [74, 19.2, 'd2', 'الدفتر التاني', '«...وبعدها الجنوب، وفي الآخر الجهة اللي بتغيب فيها. الحارس مش بيفتح لحد ما القرية تنور. والظل بيخاف من النور.»']].forEach(([x, z, k, ttl, txt]) => {
+  [[46, 23.4, 'd1', 'الدفتر الأول', '«الحارس سابلنا ورقة قبل ما يختفي: النور لازم يمشي مع الشمس. يبدأ من الجهة اللي بتطلع منها...»'], [74, 23.4, 'd2', 'الدفتر التاني', '«...وبعدها الجنوب، وفي الآخر الجهة اللي بتغيب فيها. الحارس مش بيفتح لحد ما القرية تنور. والظل بيخاف من النور.»']].forEach(([x, z, k, ttl, txt]) => {
     const crate = new THREE.Group(); crate.position.set(x, 0, z); scene.add(crate); propModel('wooden-crate', crate, .92, .92); walls.push({ minX: x - .42, maxX: x + .42, minZ: z - .42, maxZ: z + .42, id: 'crate', lvl: 0 });
     const book = new THREE.Mesh(new THREE.BoxGeometry(.3, .05, .22), dm); book.position.set(x, .63, z); scene.add(book);
     thing(x, z + .3, 'اقرأ ' + ttl, () => { S[k] = true; book.visible = false; objective(); sfxPickup(); panel('<h3>' + ttl + '</h3>' + txt, [['تمام', closePanel]]); }, null, () => !S[k]);
