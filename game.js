@@ -648,7 +648,7 @@ function potteryVessel(x,z,scale,variant=0){
 }
 potteryVessel(1.85,6.35,.76,0); potteryVessel(2.4,6.28,.64,1); potteryVessel(2.95,6.36,.60,2);
 const tableBowl=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.12,0],[.2,.04],[.25,.1],[.23,.14],[.2,.15]].map(p=>new THREE.Vector2(p[0],p[1])),16),new THREE.MeshStandardMaterial({color:0x98704b,roughness:.86}));
-tableBowl.position.set(1.95,.87,6.72);tableBowl.castShadow=!isTouch;scene.add(tableBowl);
+tableBowl.position.set(2.45,.95,6.52);tableBowl.scale.setScalar(.6);tableBowl.castShadow=!isTouch;scene.add(tableBowl);
 // Wall skirting and carved lintel details make the room read as a lived-in home.
 {
  const trimMat=new THREE.MeshStandardMaterial({color:0x6d5036,roughness:.92});
