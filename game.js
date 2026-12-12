@@ -49,14 +49,17 @@ void main(){
   vec3 a=vec3(.95,.55,.28),b=vec3(.35,.22,.38),c=vec3(.08,.07,.17);
   vec3 col=mix(a,b,smoothstep(0.,.25,h)); col=mix(col,c,smoothstep(.2,.8,h));
   col=mix(col,vec3(.02,.03,.08)+vec3(.04,.05,.1)*smoothstep(0.,.5,1.-h),n);
+  col+=vec3(.10,.13,.21)*exp(-abs(h)*13.0)*n;
+  col+=vec3(.17,.11,.07)*exp(-abs(h)*55.0)*n;
   if(n>0.01){
     vec3 g=floor(d*130.0), f=fract(d*130.0);
     float sh=h3(g);
     vec3 sc=vec3(h3(g+1.3),h3(g+2.7),h3(g+4.1));
     float sd=length(f-sc);
-    float star=smoothstep(0.34,0.03,sd)*step(0.70,sh)*smoothstep(0.02,0.28,h);
-    float big=smoothstep(0.42,0.03,sd)*step(0.93,sh)*smoothstep(0.02,0.28,h);
-    col+=vec3(0.82,0.88,1.0)*(star*0.85+big*0.9)*n;
+    float dens=0.45+0.55*h3(floor(d*7.0)+vec3(3.1,1.7,5.3));
+    float star=smoothstep(0.34,0.03,sd)*step(0.78-0.30*dens,sh)*smoothstep(0.02,0.28,h);
+    float big=smoothstep(0.42,0.03,sd)*step(0.95-0.04*dens,sh)*smoothstep(0.02,0.28,h);
+    col+=vec3(0.82,0.88,1.0)*(star*0.85+big*0.9)*n*dens;
     vec3 md=normalize(vec3(-0.46,0.40,-0.76));
     float mdot=max(dot(d,md),0.0);
     float disc=smoothstep(0.99925,0.99955,mdot);
@@ -74,6 +77,11 @@ Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, n
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xffc89a, 0x5a3a24, 1.0);
 scene.add(hemi);
+// Moonlight: a cool directional light from the same direction as the moon drawn
+// in the sky shader, so the sand has shape at night instead of flat colour.
+const moonLight = new THREE.DirectionalLight(0xa9c2ff, 0);
+moonLight.position.set(-138, 120, -228);
+scene.add(moonLight, moonLight.target);
 
 // ---------- procedural textures ----------
 function canvasTex(w, h, draw, rep = [1, 1]) {
@@ -113,8 +121,80 @@ const floorTex = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#6b4a30'; x.f
 const woodTex = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#4a2f1b'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.strokeStyle = `rgba(0,0,0,${Math.random() * .25})`; x.beginPath(); x.moveTo(0, Math.random() * h); x.lineTo(w, Math.random() * h); x.stroke(); } });
 
 // ---------- ground + desert ----------
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ map: sandTex, bumpMap: sandTex, bumpScale: 1.5, roughness: 1 }));
+// Two scales of sand: fine grain near the camera, broad dune bands further out.
+const sandFine = canvasTex(512, 512, (x, w, h) => {
+  x.fillStyle = '#c99a5f'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9000; i++) { const g = Math.random(); x.fillStyle = `rgba(${g < .5 ? '86,58,30' : '255,232,196'},${Math.random() * .16})`; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2.2, 1 + Math.random() * 2.2); }
+  for (let i = 0; i < 220; i++) { x.strokeStyle = `rgba(${Math.random() < .5 ? '120,80,40' : '244,220,184'},${.03 + Math.random() * .05})`; x.lineWidth = .5 + Math.random() * .8; const y = Math.random() * h, len = 20 + Math.random() * 90, x0 = Math.random() * w; x.beginPath(); x.moveTo(x0, y); x.quadraticCurveTo(x0 + len * .5, y + (Math.random() - .5) * 8, x0 + len, y); x.stroke(); }
+}, [400, 400]);
+const duneTex = canvasTex(1024, 1024, (x, w, h) => {
+  x.fillStyle = 'rgba(0,0,0,0)'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) {
+    const y = (i / 26) * h + Math.random() * 26, amp = 20 + Math.random() * 60, wd = 60 + Math.random() * 220;
+    const grad = x.createLinearGradient(0, y - amp, 0, y + amp);
+    grad.addColorStop(0, 'rgba(255,240,214,.55)'); grad.addColorStop(.5, 'rgba(255,240,214,0)'); grad.addColorStop(1, 'rgba(58,36,16,.42)');
+    x.fillStyle = grad; x.beginPath(); x.moveTo(0, y);
+    for (let px = 0; px <= w; px += 16) x.lineTo(px, y + Math.sin(px / wd * Math.PI * 2 + i) * amp * .5);
+    x.lineTo(w, y + amp); x.lineTo(0, y + amp); x.closePath(); x.fill();
+  }
+}, [7, 7]);
+const groundGeo = new THREE.PlaneGeometry(1200, 1200, 110, 110);
+{ const pa = groundGeo.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    const gx = pa.getX(i), gz = pa.getY(i);
+    const dc = Math.hypot(gx - 62, gz - 32);            // keep the village square flat
+    const flat = Math.min(1, Math.max(0, (dc - 32) / 30));
+    const und = Math.sin(gx * .055 + 1.3) * Math.cos(gz * .048 - .7) * .55 + Math.sin(gx * .019 - .4) * Math.cos(gz * .023 + 1.1) * 1.15 + Math.sin((gx + gz) * .008) * 1.1;
+    pa.setZ(i, und * flat);
+  }
+  groundGeo.computeVertexNormals(); }
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: sandFine, bumpMap: sandFine, bumpScale: 2.1, roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+{ const ov = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ map: duneTex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }));
+  ov.rotation.x = -Math.PI / 2; ov.position.y = .02; ov.renderOrder = .5; scene.add(ov); }
+// stones and dry scrub so the ground is not a bare coloured plane
+{ const sg = new THREE.DodecahedronGeometry(.26, 0), sm = new THREE.MeshStandardMaterial({ color: 0x9c9180, roughness: 1, flatShading: true });
+  const im = new THREE.InstancedMesh(sg, sm, 140); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler();
+  for (let i = 0; i < 140; i++) {
+    const x = 26 + Math.random() * 70, z = 10 + Math.random() * 44;
+    const sc = .28 + Math.random() * .75; P.set(x, sc * .22, z); E.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); Q.setFromEuler(E); S.set(sc, sc * (.6 + Math.random() * .5), sc);
+    M.compose(P, Q, S); im.setMatrixAt(i, M);
+  }
+  im.instanceMatrix.needsUpdate = true; im.castShadow = false; scene.add(im);
+  const bg = new THREE.IcosahedronGeometry(.5, 1), bm = new THREE.MeshStandardMaterial({ color: 0x2f3a24, roughness: 1 });
+  const bm2 = new THREE.MeshStandardMaterial({ color: 0x4a4432, roughness: 1 });
+  for (const mm of [bm, bm2]) {
+    const bi = new THREE.InstancedMesh(bg, mm, 26);
+    for (let i = 0; i < 26; i++) {
+      const x = 26 + Math.random() * 72, z = 10 + Math.random() * 46, sc = .30 + Math.random() * .42;
+      P.set(x, sc * .30, z); E.set(0, Math.random() * 3, 0); Q.setFromEuler(E); S.set(sc * 1.25, sc * .7, sc * 1.25);
+      M.compose(P, Q, S); bi.setMatrixAt(i, M);
+    }
+    bi.instanceMatrix.needsUpdate = true; scene.add(bi);
+  }
+}
+// ---------- distant horizon: ridges, palms and haze so the desert does not end at a line ----------
+{ const ridgeM = new THREE.MeshBasicMaterial({ color: 0x22304c, fog: true });
+  const ridgeM2 = new THREE.MeshBasicMaterial({ color: 0x18233a, fog: true });
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * Math.PI * 2 + Math.random() * .12, dist = 150 + Math.random() * 130;
+    const w = 80 + Math.random() * 150, hh = 7 + Math.random() * 15;
+    const m = new THREE.Mesh(new THREE.ConeGeometry(w * .5, hh, 5, 1), i % 3 ? ridgeM : ridgeM2);
+    m.position.set(Math.cos(a) * dist, hh * .32, Math.sin(a) * dist);
+    m.rotation.y = Math.random() * 3; m.scale.z = .45 + Math.random() * .5; scene.add(m);
+  }
+  const palmT = new THREE.MeshBasicMaterial({ color: 0x121a24, fog: true });
+  for (let i = 0; i < 16; i++) {
+    const a = Math.random() * Math.PI * 2, dist = 105 + Math.random() * 75;
+    const g = new THREE.Group(); g.position.set(Math.cos(a) * dist, 0, Math.sin(a) * dist); g.rotation.y = Math.random() * 3;
+    const ph = 13 + Math.random() * 6; const tr = new THREE.Mesh(new THREE.CylinderGeometry(.26, .55, ph, 5), palmT); tr.position.y = ph / 2; g.add(tr);
+    for (let k = 0; k < 6; k++) { const fr = new THREE.Mesh(new THREE.ConeGeometry(1.0, 4.6, 4), palmT); const an = k / 6 * Math.PI * 2; fr.position.set(Math.cos(an) * 1.9, ph + .2, Math.sin(an) * 1.9); fr.rotation.set(Math.cos(an) * 1.15, 0, -Math.sin(an) * 1.15); g.add(fr); }
+    scene.add(g);
+  }
+  const hazeTex = canvasTex(8, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(40,60,105,0)'); gr.addColorStop(.62, 'rgba(58,78,120,.30)'); gr.addColorStop(1, 'rgba(92,104,132,.62)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+  const haze = new THREE.Mesh(new THREE.CylinderGeometry(300, 300, 46, 40, 1, true), new THREE.MeshBasicMaterial({ map: hazeTex, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }));
+  haze.position.y = 22; haze.renderOrder = -2; scene.add(haze);
+}
 // dunes
 for (let i = 0; i < 26; i++) {
   const r = 30 + Math.random() * 60;
@@ -2258,11 +2338,11 @@ function buildVillage() {
   loader.load('assets/props/obelisk.glb', gltf => {
     const m = gltf.scene;
     m.traverse(o => { if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
-      if (o.material) { o.material.metalness = .08; o.material.roughness = .92; o.material.metalnessMap = null; o.material.envMapIntensity = .4; o.material.needsUpdate = true; } });
+      if (o.material) { o.material.metalness = .08; o.material.roughness = .92; o.material.metalnessMap = null; o.material.envMapIntensity = .4; o.material.emissive = new THREE.Color(0x241a12); o.material.emissiveIntensity = .85; o.material.needsUpdate = true; } });
     const g = new THREE.Group(); g.add(m); g.position.set(66, .34, 24); g.rotation.y = .42; scene.add(g);
     groundChild(g, m, 9);
     const ol = new THREE.PointLight(0xffbb66, 7, 17, 1.8); ol.position.set(0, 1.1, 0); g.add(ol);
-    const otop = new THREE.PointLight(0xffd08a, 5.5, 13, 1.9); otop.position.set(0, 7.2, 0); g.add(otop);
+    const otop = new THREE.PointLight(0xffd08a, 9, 18, 1.8); otop.position.set(0, 6.0, 3.2); g.add(otop);
     walls.push({ minX: 64.85, maxX: 67.15, minZ: 22.85, maxZ: 25.15, id: 'obelisk', lvl: 0 });
   }, undefined, e => console.warn('obelisk failed', e));
   // Stepped stone base under the obelisk and a moonlit pool around it, so the
@@ -2276,7 +2356,7 @@ function buildVillage() {
     // two warm uplights outside the shaft so the stone reads at night instead of
     // standing there as a black silhouette
     for (const [ux, uz] of [[63.9, 25.9], [68.1, 25.9]]) {
-      const ul = new THREE.PointLight(0xffb066, 9, 14, 1.8); ul.position.set(ux, .75, uz); scene.add(ul); villageLights.push(ul);
+      const ul = new THREE.PointLight(0xffb066, 14, 16, 1.7); ul.position.set(ux, .75, uz); scene.add(ul); villageLights.push(ul);
       const bt = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffcf90 })); bt.position.set(ux, .22, uz); scene.add(bt);
     }
   }
@@ -2301,11 +2381,6 @@ function buildVillage() {
     glowPool(x, z, 2.4, 0xffaa55, .26);
     walls.push({ minX: x - .34, maxX: x + .34, minZ: z - .34, maxZ: z + .34, id: 'pathlantern', lvl: 0 });
   });
-  // Moon: a soft disc low in the eastern sky over the obelisk.
-  { const mt = canvasTex(128, 128, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,252,240,1)'); gr.addColorStop(.55, 'rgba(240,244,255,.9)'); gr.addColorStop(.62, 'rgba(200,215,255,.28)'); gr.addColorStop(1, 'rgba(160,190,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
-    const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, transparent: true, opacity: .95, depthWrite: false, depthTest: false, fog: false }));
-    moon.position.set(230, 96, 44); moon.scale.set(46, 46, 1); moon.renderOrder = -1; scene.add(moon);
-  }
   // The matron: the owner's CC-BY horror figure standing at the edge of the
   // market, so walking east past her brings the obelisk into view.
   { loader.load('assets/props/matron.glb', gltf => {
@@ -2379,7 +2454,7 @@ function startVillageChapter() {
   closePanel(); S.ch = 2; enemies.length = 0; villageEnemyDone = false; const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
     lights.forEach(o => { o.l.visible = false; }); if (window.__nicheLight) window.__nicheLight.visible = false; buildVillage(); level = 0; player.position.set(36, 0, 26); player.rotation.y = Math.PI / 2; look.yaw = yaw = -Math.PI / 2; snapCam = true;
-    scene.fog.color.set(0x0a1020); scene.fog.density = .018; skyMat.uniforms.n.value = 1; sun.intensity = .12; sun.color.set(0x7788cc); hemi.intensity = .16; hemi.color.set(0x3a4a7a); scene.environmentIntensity = .08; renderer.toneMappingExposure = .85;
+    scene.fog.color.set(0x101a2e); scene.fog.density = .0085; ground.material.color.setHex(0xb0aec2); skyMat.uniforms.n.value = 1; sun.intensity = .10; sun.color.set(0x7788cc); hemi.intensity = .20; hemi.color.set(0x3a4a7a); moonLight.intensity = .62; scene.environmentIntensity = .08; renderer.toneMappingExposure = .9;
     if (!flashOn) toggleFlash(); objective(); f.style.opacity = 0; sub('الفصل التاني: القرية الصامتة. الليل نزل، والقرية ساكتة... شغل الكشاف.', 7000);
   }, 1400);
 }
