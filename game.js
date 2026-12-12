@@ -484,7 +484,7 @@ const floor2 = new THREE.Mesh(new THREE.PlaneGeometry(5, 6), new THREE.MeshStand
 floor2.rotation.x = -Math.PI / 2; floor2.position.set(12.5, .01, -5); scene.add(floor2);
 const roofMat = new THREE.MeshStandardMaterial({ color: 0x7a6a56, roughness: 1, side: THREE.BackSide });
 const slabMat = new THREE.MeshStandardMaterial({ map: floorTex, bumpMap: floorTex, bumpScale: 1.5, roughness: .6, side: THREE.DoubleSide });
-[[-1.65, 0, 17.1, 16.4], [9.85, 0, .7, 16.4], [8.2, -3.6, 2.6, 9.2], [8.2, 8.05, 2.6, .3]].forEach(([x, z, w, d]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .2, d), slabMat); m.position.set(x, WALL_H + .1, z); m.receiveShadow = true; scene.add(m); });
+[[-1.65, 0, 17.1, 16.4], [9.85, 0, .7, 16.4], [8.2, -3.6, 2.6, 9.2], [8.2, 8.05, 2.6, .3], [12.5, -5, 5.2, 6.3]].forEach(([x, z, w, d]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .2, d), slabMat); m.position.set(x, WALL_H + .1, z); m.receiveShadow = true; scene.add(m); });
 const roof = new THREE.Mesh(new THREE.BoxGeometry(20.4, .3, 16.4), roofMat); roof.position.set(0, WALL_H + FH + .15, 0); scene.add(roof);
 const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof2.position.set(12.5, WALL_H + .15, -5); scene.add(roof2);
 
@@ -885,10 +885,12 @@ function woodCrate(x, z, s, ry = 0) {
   const pl2 = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x76522a, roughness: .92 });
   const iron = new THREE.MeshStandardMaterial({ color: 0x4a4640, metalness: .65, roughness: .55 });
   const h = s, t = .045;
+  const dark = new THREE.Mesh(new THREE.BoxGeometry(s - .06, s - .06, s - .06), new THREE.MeshStandardMaterial({ color: 0x1e1610, roughness: 1 }));
+  dark.position.y = s / 2; g.add(dark);
   for (let i = 0; i < 3; i++) {
     const y = s / 6 + i * s / 3, m = i % 2 ? pl2 : pl;
     for (const [px, pz, w, d] of [[0, s / 2, s, t], [0, -s / 2, s, t], [s / 2, 0, t, s], [-s / 2, 0, t, s]]) {
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(w, s / 3 - .025, d), m);
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(w, s / 3 - .06, d), m);
       plank.position.set(px, y, pz); plank.castShadow = plank.receiveShadow = !isTouch; g.add(plank);
     }
   }
@@ -2351,7 +2353,7 @@ function crawlOverlay(dt) {
   bump('thigh_r', s * .10 * (moving ? 1 : .05)); bump('calf_r', Math.max(0, -s) * .13 * (moving ? 1 : .05));
 }
 function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = !flashOn; sfxFlash(flashOn); $('fl').style.background = flashOn ? '#e8b85caa' : ''; }
-const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(); let intro = 0;
+const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(), camTmp = new THREE.Vector3(); let intro = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   now = now || performance.now(); if (capMs && now - lastRender < capMs - 2) return; lastRender = now; qTick(now);
@@ -2437,9 +2439,13 @@ function frame(now) {
   // True third-person follow camera: keep the whole 1.8m avatar visible.
   let dist = isTouch ? 5.0 : 5.6;
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch) * .38 + .045, Math.cos(yaw) * Math.cos(pitch)).normalize();
-  camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.9, hits[0].distance - .35);
+  camRay.set(head, dir); camRay.far = dist + .4; const hits = camRay.intersectObjects(wallMeshes, false); if (hits.length) dist = Math.max(.55, hits[0].distance - .35);
   const want = head.clone().addScaledVector(dir, dist); want.y = Math.max(.35, want.y); { const inH = (want.x > -10.5 && want.x < 10.5 && want.z > -8.5 && want.z < 8.5) || (want.x > 9.5 && want.x < 15.5 && want.z > -8.5 && want.z < -1.5); if (inH) want.y = Math.min(want.y, (player.position.y > 1.6 ? FH : 0) + 2.75); }
-  camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false; camera.position.copy(camPos);
+  camPos.lerp(want, snapCam ? 1 : 1 - Math.pow(.00002, dt)); snapCam = false;
+  // The smoothed camera can lag behind a wall in tight rooms, so clamp the final
+  // position too: no camera point may sit behind the first wall from the head.
+  { const d2 = camPos.distanceTo(head); if (d2 > .06) { camTmp.copy(camPos).sub(head).multiplyScalar(1 / d2); camRay.set(head, camTmp); camRay.far = d2 + .25; const h2 = camRay.intersectObjects(wallMeshes, false); if (h2.length && h2[0].distance < d2) camPos.copy(head).addScaledVector(camTmp, Math.max(.5, h2[0].distance - .3)); } }
+  camera.position.copy(camPos);
   if (shakeT > 0) { shakeT -= rdt; const sk = Math.max(0, shakeT) / .2; camera.position.x += Math.sin(t * 88) * .1 * sk; camera.position.y += Math.sin(t * 67) * .08 * sk; }
   camera.lookAt(head.x, head.y - (isProne ? .05 : .18), head.z);
   // flashlight direction follows facing
