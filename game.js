@@ -862,9 +862,74 @@ tableProp(2.4, 6.5, 1.75, .92, .82, wood);
   (window.__camProps = window.__camProps || []).push(base);
   walls.push({ minX: .2, maxX: 5.8, minZ: -7.76, maxZ: -6.94, id: 'counter', lvl: 0 });
 }
-prop(6.7, -3, 1.7, .9, 1.1, wood);
+{
+  // kitchen prep table with a lower shelf and a working top
+  const tM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6d4d2c, roughness: .88 });
+  const g = new THREE.Group(); g.position.set(6.7, 0, -3); scene.add(g);
+  const top3 = new THREE.Mesh(new THREE.BoxGeometry(1.7, .09, 1.05), tM); top3.position.y = .88; top3.castShadow = top3.receiveShadow = !isTouch; g.add(top3);
+  for (const a2 of [-1, 1]) for (const b2 of [-1, 1]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(.09, .84, .09), tM); lg.position.set(a2 * .76, .42, b2 * .44); lg.castShadow = !isTouch; g.add(lg); }
+  const shelf2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, .05, .95), tM); shelf2.position.y = .26; shelf2.receiveShadow = !isTouch; g.add(shelf2);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(.5, .035, .34), new THREE.MeshStandardMaterial({ color: 0xb08a56, roughness: .9 })); board.position.set(-.3, .94, .05); board.rotation.y = .2; g.add(board);
+  const bowl2 = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.1, .01], [.17, .05], [.19, .1], [.17, .12]].map(q => new THREE.Vector2(q[0], q[1])), 14), new THREE.MeshStandardMaterial({ color: 0x98704b, roughness: .85 })); bowl2.position.set(.34, .93, -.1); g.add(bowl2);
+  for (const [dx, dz, hh] of [[.62, .3, .26], [-.66, -.3, .2]]) { const jar = new THREE.Mesh(new THREE.CylinderGeometry(.09, .085, hh, 12), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: .7 })); jar.position.set(dx, .93 + hh / 2, dz); jar.castShadow = !isTouch; g.add(jar); }
+  const potB = new THREE.Mesh(new THREE.CylinderGeometry(.17, .15, .2, 14), new THREE.MeshStandardMaterial({ color: 0x3f3f42, metalness: .6, roughness: .45 })); potB.position.set(.1, .37, .2); g.add(potB);
+  const onion = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), new THREE.MeshStandardMaterial({ color: 0xa8925a, roughness: .95 })); onion.position.set(-.4, .4, -.2); onion.scale.y = .8; g.add(onion);
+  (window.__camProps = window.__camProps || []).push(top3);
+  walls.push({ minX: 5.85, maxX: 7.55, minZ: -3.53, maxZ: -2.47, id: 'preptable', lvl: 0 });
+}
 // storeroom crates
-prop(13.8, -7, 1.3, 1.3, 1.3, wood); prop(14.2, -3, 1.0, 1.0, 1.0, wood); prop(11.4, -7.2, 1.1, .8, 1.1, wood);
+// Slatted timber crates with iron bands, plus a barrel and sacks, instead of solid boxes.
+function woodCrate(x, z, s, ry = 0) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+  const pl = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6236, roughness: .92 });
+  const pl2 = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x76522a, roughness: .92 });
+  const iron = new THREE.MeshStandardMaterial({ color: 0x4a4640, metalness: .65, roughness: .55 });
+  const h = s, t = .045;
+  for (let i = 0; i < 3; i++) {
+    const y = s / 6 + i * s / 3, m = i % 2 ? pl2 : pl;
+    for (const [px, pz, w, d] of [[0, s / 2, s, t], [0, -s / 2, s, t], [s / 2, 0, t, s], [-s / 2, 0, t, s]]) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(w, s / 3 - .025, d), m);
+      plank.position.set(px, y, pz); plank.castShadow = plank.receiveShadow = !isTouch; g.add(plank);
+    }
+  }
+  for (const a2 of [-1, 1]) for (const b2 of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(.06, h, .06), pl2);
+    post.position.set(a2 * (s / 2 - .03), h / 2, b2 * (s / 2 - .03)); post.castShadow = !isTouch; g.add(post);
+  }
+  for (let i = 0; i < 3; i++) {
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(s - .04, .04, s / 3 - .03), i % 2 ? pl2 : pl);
+    lid.position.set(0, h + .02, -s / 3 + i * s / 3); lid.castShadow = !isTouch; g.add(lid);
+  }
+  for (const y of [s * .3, s * .72]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(s + .02, .045, s + .02), iron);
+    band.position.y = y; g.add(band);
+  }
+  const label = new THREE.Mesh(new THREE.BoxGeometry(s * .42, s * .26, .012), new THREE.MeshStandardMaterial({ color: 0xc9b58a, roughness: 1 }));
+  label.position.set(0, h * .52, s / 2 + .008); g.add(label);
+  (window.__camProps = window.__camProps || []).push(g);
+  walls.push({ minX: x - s / 2, maxX: x + s / 2, minZ: z - s / 2, maxZ: z + s / 2, id: 'crate', lvl: 0 });
+  return g;
+}
+woodCrate(13.8, -7, 1.3, .12); woodCrate(14.2, -3, 1.0, -.3); woodCrate(11.4, -7.2, 1.1, .5);
+{
+  // barrel with iron hoops
+  const g = new THREE.Group(); g.position.set(12.1, 0, -3.1); scene.add(g);
+  const pts = []; for (let i = 0; i <= 10; i++) { const y = i / 10; pts.push(new THREE.Vector2(.36 + Math.sin(y * Math.PI) * .1, y * 1.0)); }
+  const bar = new THREE.Mesh(new THREE.LatheGeometry(pts, 16), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7a5326, roughness: .9 }));
+  bar.castShadow = !isTouch; g.add(bar);
+  for (const y of [.16, .5, .84]) { const hp = new THREE.Mesh(new THREE.TorusGeometry(.36 + Math.sin((y) * Math.PI) * .1, .022, 6, 18), new THREE.MeshStandardMaterial({ color: 0x4a4640, metalness: .65, roughness: .55 })); hp.rotation.x = Math.PI / 2; hp.position.y = y; g.add(hp); }
+  const top2 = new THREE.Mesh(new THREE.CircleGeometry(.34, 16), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6b4a24, roughness: .9 })); top2.rotation.x = -Math.PI / 2; top2.position.y = 1.0; g.add(top2);
+  (window.__camProps = window.__camProps || []).push(bar);
+  walls.push({ minX: 11.68, maxX: 12.52, minZ: -3.52, maxZ: -2.68, id: 'barrel', lvl: 0 });
+}
+{
+  // stacked grain sacks
+  const sm = new THREE.MeshStandardMaterial({ color: 0xb59a6a, roughness: 1 });
+  [[11.6, -4.6, .38], [12.2, -4.9, .34], [11.9, -4.5, .3]].forEach(([x, z, sc], i) => {
+    const sack = new THREE.Mesh(new THREE.SphereGeometry(.36, 12, 10), sm);
+    sack.scale.set(1, .62, .8); sack.position.set(x, .22 + i * .34, z); sack.castShadow = !isTouch; scene.add(sack);
+  });
+}
 
 // interior lights
 const lights = [];
