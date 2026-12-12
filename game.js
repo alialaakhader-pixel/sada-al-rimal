@@ -170,22 +170,34 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
 { const sg = new THREE.DodecahedronGeometry(.26, 0), sm = new THREE.MeshStandardMaterial({ color: 0x9c9180, roughness: 1, flatShading: true });
   const im = new THREE.InstancedMesh(sg, sm, 140); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler();
   for (let i = 0; i < 140; i++) {
-    const x = 26 + Math.random() * 70, z = 10 + Math.random() * 44;
+    // Cluster the stones in a few groups: an even scatter reads as noise, groups
+    // give the eye something to land on.
+    const CL = [[34, 18], [44, 45], [58, 15], [71, 41], [80, 25], [50, 31]];
+    const c = CL[i % CL.length];
+    const x = c[0] + (Math.random() - .5) * 7.5, z = c[1] + (Math.random() - .5) * 7.5;
     const sc = .28 + Math.random() * .75; P.set(x, sc * .22, z); E.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); Q.setFromEuler(E); S.set(sc, sc * (.6 + Math.random() * .5), sc);
     M.compose(P, Q, S); im.setMatrixAt(i, M);
   }
   im.instanceMatrix.needsUpdate = true; im.castShadow = false; scene.add(im);
-  const bg = new THREE.IcosahedronGeometry(.5, 1), bm = new THREE.MeshStandardMaterial({ color: 0x2f3a24, roughness: 1 });
-  const bm2 = new THREE.MeshStandardMaterial({ color: 0x4a4432, roughness: 1 });
-  for (const mm of [bm, bm2]) {
-    const bi = new THREE.InstancedMesh(bg, mm, 26);
-    for (let i = 0; i < 26; i++) {
-      const x = 26 + Math.random() * 72, z = 10 + Math.random() * 46, sc = .30 + Math.random() * .42;
-      P.set(x, sc * .30, z); E.set(0, Math.random() * 3, 0); Q.setFromEuler(E); S.set(sc * 1.25, sc * .7, sc * 1.25);
-      M.compose(P, Q, S); bi.setMatrixAt(i, M);
+  // Dry desert scrub: a clump of thin straw-coloured spikes, not a solid blob.
+  // Small, sparse and dry, so it reads as scrub instead of a rock painted green.
+  { const twig = new THREE.ConeGeometry(.045, .60, 4, 1);
+    const twigM = new THREE.MeshStandardMaterial({ color: 0x6d5c3e, roughness: 1 });
+    const CLU = [[36, 22], [47, 40], [61, 18], [74, 38], [55, 33], [82, 28]];
+    const n = CLU.length, per = 7;
+    const bi = new THREE.InstancedMesh(twig, twigM, n * per);
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const cx = CLU[i][0] + (Math.random() - .5) * 4, cz = CLU[i][1] + (Math.random() - .5) * 4, sc = .8 + Math.random() * .5;
+      for (let j = 0; j < per; j++) {
+        const a = Math.random() * Math.PI * 2, r = Math.random() * .26;
+        P.set(cx + Math.cos(a) * r, .30 * sc, cz + Math.sin(a) * r);
+        E.set((Math.random() - .5) * .55, Math.random() * 3, (Math.random() - .5) * .55);
+        Q.setFromEuler(E); S.set(sc, sc * (.65 + Math.random() * .8), sc);
+        M.compose(P, Q, S); bi.setMatrixAt(k++, M);
+      }
     }
-    bi.instanceMatrix.needsUpdate = true; scene.add(bi);
-  }
+    bi.instanceMatrix.needsUpdate = true; bi.castShadow = true; scene.add(bi); }
 }
 // ---------- distant horizon: ridges, palms and haze so the desert does not end at a line ----------
 { const ridgeM = new THREE.MeshBasicMaterial({ color: 0x22304c, fog: true });
@@ -2504,7 +2516,7 @@ function startVillageChapter() {
   closePanel(); S.ch = 2; enemies.length = 0; villageEnemyDone = false; const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
     lights.forEach(o => { o.l.visible = false; }); if (window.__nicheLight) window.__nicheLight.visible = false; buildVillage(); level = 0; player.position.set(36, 0, 26); player.rotation.y = Math.PI / 2; look.yaw = yaw = -Math.PI / 2; snapCam = true;
-    scene.fog.color.set(0x101a2e); scene.fog.density = .0085; ground.material.color.setHex(0xb0aec2); skyMat.uniforms.n.value = 1; sun.intensity = .10; sun.color.set(0x7788cc); hemi.intensity = .20; hemi.color.set(0x3a4a7a); moonLight.intensity = 1.5; scene.environmentIntensity = .08; renderer.toneMappingExposure = .9;
+    scene.fog.color.set(0x101a2e); scene.fog.density = .0085; ground.material.color.setHex(0x8c8ba0); skyMat.uniforms.n.value = 1; sun.intensity = .10; sun.color.set(0x7788cc); hemi.intensity = .20; hemi.color.set(0x3a4a7a); moonLight.intensity = 1.5; scene.environmentIntensity = .08; renderer.toneMappingExposure = .9;
     if (!flashOn) toggleFlash(); objective(); f.style.opacity = 0; sub('الفصل التاني: القرية الصامتة. الليل نزل، والقرية ساكتة... شغل الكشاف.', 7000);
   }, 1400);
 }
