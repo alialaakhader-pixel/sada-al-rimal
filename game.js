@@ -154,7 +154,9 @@ const groundGeo = new THREE.PlaneGeometry(1200, 1200, 110, 110);
 { const pa = groundGeo.attributes.position;
   for (let i = 0; i < pa.count; i++) {
     const gx = pa.getX(i), gz = pa.getY(i);
-    const dc = Math.hypot(gx - 62, gz - 32);            // keep the village square flat
+    // The plane is rotated -PI/2 about X, so local +Y maps to world -Z. Use the
+    // world Z here or the flat village square lands at z = -32 instead of +32.
+    const dc = Math.hypot(gx - 62, (-gz) - 32);         // keep the village square flat
     const flat = Math.min(1, Math.max(0, (dc - 32) / 30));
     const und = Math.sin(gx * .055 + 1.3) * Math.cos(gz * .048 - .7) * .55 + Math.sin(gx * .019 - .4) * Math.cos(gz * .023 + 1.1) * 1.15 + Math.sin((gx + gz) * .008) * 1.1;
     pa.setZ(i, und * flat);
@@ -1254,6 +1256,7 @@ function configureHero(gltf, sourceName) {
   captureRest(m);
   heroBones = logicalBones(m);
   window.__heroBones = heroBones;
+  { const ft = []; m.traverse(o => { if (o.isBone && /foot|toe|ball|ankle/i.test(o.name || '')) ft.push(o); }); window.__heroFeet = ft.length ? ft : null; }
   heroFlex = flexAxes(heroBones);
   visualRoot.visible = true;
   visualRoot.add(m);
@@ -2608,9 +2611,19 @@ function crawlOverlay(dt) {
     return;
   }
   const k = Math.min(1, dt * 10);
+  // Settle the standing character onto the sand using the posed skeleton, not
+  // the bind-pose bounding box: a retargeted idle clip can drop the hips, which
+  // used to leave the legs rendering under the ground.
+  let gy = 0;
+  if (window.__heroFeet && window.__heroFeet.length) {
+    heroVisualRoot.updateMatrixWorld(true);
+    let mn = Infinity;
+    for (const b of window.__heroFeet) { b.getWorldPosition(_wv); if (_wv.y < mn) mn = _wv.y; }
+    if (isFinite(mn)) gy = Math.max(-.30, Math.min(.35, (player.position.y + .07) - mn));
+  }
   heroVisualRoot.position.x += (0 - heroVisualRoot.position.x) * k;
   heroVisualRoot.rotation.x += (0 - heroVisualRoot.rotation.x) * k;
-  heroVisualRoot.position.y += (0 - heroVisualRoot.position.y) * k;
+  heroVisualRoot.position.y += (gy - heroVisualRoot.position.y) * k;
   heroVisualRoot.position.z += (0 - heroVisualRoot.position.z) * k;
   if (!isProne || !heroBones || acts.Crawl) return;
   // Gentle alternating limb effort on top of the LieIdle pose when the rig
