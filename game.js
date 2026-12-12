@@ -423,21 +423,36 @@ function loadMummyModel(g, bar) {
 
 // ---- village: walking boy NPC + owner-provided obelisk ----
 const ADV_A = new THREE.Vector3(52, 0, 45), ADV_B = new THREE.Vector3(63.5, 0, 46.5);
-let advT = 0, advThing = null, advGLTF = null;
+// The boy walks a closed loop around the market instead of sliding back and
+// forth on one line, at a steady speed so his stride matches the ground.
+const ADV_PATH = [[50.2, 42.4], [56.8, 43.6], [63.4, 43.2], [68.2, 40.6], [68.4, 37.8], [63.6, 39.6], [57.2, 40.2], [50.6, 41.2]];
+const ADV_SPEED = 1.22;
+let advSeg = 0, advT = 0, advThing = null, advGLTF = null;
 function npcTick(dt) {
   if (!adventurerNPC) return;
   const g = adventurerNPC;
   const pd = Math.hypot(player.position.x - g.position.x, player.position.z - g.position.z);
   const pause = S.ch === 2 && pd < 3.2;
-  if (advAct) advAct.timeScale = pause ? .3 : 1;
-  if (!pause) advT += dt * .16;
-  const k = Math.sin(advT) * .5 + .5;
-  const nx = ADV_A.x + (ADV_B.x - ADV_A.x) * k, nz = ADV_A.z + (ADV_B.z - ADV_A.z) * k;
-  const vx = nx - g.position.x, vz = nz - g.position.z;
-  g.position.set(nx, 0, nz);
-  if (pause) g.rotation.y = Math.atan2(player.position.x - nx, player.position.z - nz);
-  else if (Math.hypot(vx, vz) > .0015) g.rotation.y = Math.atan2(vx, vz);
-  if (advThing) { advThing.x = nx; advThing.z = nz; }
+  if (pause) {
+    if (advAct) advAct.timeScale = .3;
+    const face = Math.atan2(player.position.x - g.position.x, player.position.z - g.position.z);
+    let df = face - g.rotation.y; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
+    g.rotation.y += df * Math.min(1, dt * 2.2);
+  } else {
+    const tgt = ADV_PATH[advSeg];
+    const dx = tgt[0] - g.position.x, dz = tgt[1] - g.position.z, d = Math.hypot(dx, dz);
+    if (d < .28) { advSeg = (advSeg + 1) % ADV_PATH.length; }
+    else {
+      const stp = Math.min(d, ADV_SPEED * dt);
+      g.position.x += dx / d * stp; g.position.z += dz / d * stp;
+      const want = Math.atan2(dx, dz);
+      let df = want - g.rotation.y; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
+      g.rotation.y += df * Math.min(1, dt * 3.4);
+      if (advAct) advAct.timeScale = Math.min(1.45, Math.max(.72, ADV_SPEED / 1.15));
+    }
+    g.position.y = 0;
+  }
+  if (advThing) { advThing.x = g.position.x; advThing.z = g.position.z; }
 }
 function talkAdventurer() {
   const lines = [
@@ -2244,11 +2259,71 @@ function buildVillage() {
     const m = gltf.scene;
     m.traverse(o => { if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
       if (o.material) { o.material.metalness = .08; o.material.roughness = .92; o.material.metalnessMap = null; o.material.envMapIntensity = .4; o.material.needsUpdate = true; } });
-    const g = new THREE.Group(); g.add(m); g.position.set(66, 0, 24); g.rotation.y = .42; scene.add(g);
+    const g = new THREE.Group(); g.add(m); g.position.set(66, .34, 24); g.rotation.y = .42; scene.add(g);
     groundChild(g, m, 9);
     const ol = new THREE.PointLight(0xffbb66, 7, 17, 1.8); ol.position.set(0, 1.1, 0); g.add(ol);
+    const otop = new THREE.PointLight(0xffd08a, 5.5, 13, 1.9); otop.position.set(0, 7.2, 0); g.add(otop);
     walls.push({ minX: 64.85, maxX: 67.15, minZ: 22.85, maxZ: 25.15, id: 'obelisk', lvl: 0 });
   }, undefined, e => console.warn('obelisk failed', e));
+  // Stepped stone base under the obelisk and a moonlit pool around it, so the
+  // landmark reads as built into the square instead of dropped on the sand.
+  { const stM = new THREE.MeshStandardMaterial({ map: wallTex, color: 0x9c8a6c, roughness: 1 });
+    [[4.7, .11], [4.0, .11], [3.3, .12]].forEach(([w, h], i) => {
+      const s2 = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), stM);
+      s2.position.set(66, i === 0 ? h / 2 : (i === 1 ? .11 + h / 2 : .22 + h / 2), 24);
+      s2.receiveShadow = true; s2.castShadow = !isTouch; scene.add(s2);
+    });
+    // two warm uplights outside the shaft so the stone reads at night instead of
+    // standing there as a black silhouette
+    for (const [ux, uz] of [[63.9, 25.9], [68.1, 25.9]]) {
+      const ul = new THREE.PointLight(0xffb066, 9, 14, 1.8); ul.position.set(ux, .75, uz); scene.add(ul); villageLights.push(ul);
+      const bt = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffcf90 })); bt.position.set(ux, .22, uz); scene.add(bt);
+    }
+  }
+  // Ground light pools: cheap additive decals give the night market depth without
+  // adding point lights the phone cannot afford.
+  function glowPool(x, z, r, col, op) {
+    const tx = canvasTex(64, 64, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.42, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+    const mm = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: tx, color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }));
+    mm.rotation.x = -Math.PI / 2; mm.position.set(x, .035, z); mm.renderOrder = 1; scene.add(mm); return mm;
+  }
+  glowPool(60, 35.4, 5.2, 0xff8a3a, .5);
+  glowPool(66, 24, 7.0, 0xffbb66, .3);
+  [[66, 31], [60, 37], [54, 31]].forEach(([x, z]) => glowPool(x, z, 3.0, 0xffaa55, .3));
+  glowPool(77, 30, 2.4, 0xffc078, .3);
+  glowPool(57.6, 34.4, 2.2, 0xff9a45, .26);
+  // two more lanterns light the west approach from the arch, unlit point lights
+  // only, so the path has depth without costing the phone a light
+  [[48.6, 26.8], [57.4, 25.4]].forEach(([x, z], i) => {
+    placeModel('assets/props/tall-hexagonal-stone-lantern.glb', { size: 2.0, along: 'y', x, y: 0, z, name: 'vPath' + i });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.14, 12, 10), new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xffb060, emissiveIntensity: 2.4 }));
+    bulb.position.set(x, 1.62, z); scene.add(bulb);
+    glowPool(x, z, 2.4, 0xffaa55, .26);
+    walls.push({ minX: x - .34, maxX: x + .34, minZ: z - .34, maxZ: z + .34, id: 'pathlantern', lvl: 0 });
+  });
+  // Moon: a soft disc low in the eastern sky over the obelisk.
+  { const mt = canvasTex(128, 128, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,252,240,1)'); gr.addColorStop(.55, 'rgba(240,244,255,.9)'); gr.addColorStop(.62, 'rgba(200,215,255,.28)'); gr.addColorStop(1, 'rgba(160,190,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+    const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, transparent: true, opacity: .95, depthWrite: false, depthTest: false, fog: false }));
+    moon.position.set(230, 96, 44); moon.scale.set(46, 46, 1); moon.renderOrder = -1; scene.add(moon);
+  }
+  // The matron: the owner's CC-BY horror figure standing at the edge of the
+  // market, so walking east past her brings the obelisk into view.
+  { loader.load('assets/props/matron.glb', gltf => {
+      const m = gltf.scene;
+      m.traverse(o => { if (!o.isMesh) return; o.castShadow = !isTouch; o.receiveShadow = !isTouch; o.frustumCulled = false; if (o.material) { o.material.envMapIntensity = .5; } });
+      m.updateMatrixWorld(true);
+      let bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3());
+      if (sz.z > sz.y * 1.4) { m.rotation.x = -Math.PI / 2; m.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(m); sz = bb.getSize(new THREE.Vector3()); }
+      const sc = 2.1 / Math.max(sz.x, sz.y, sz.z); m.scale.setScalar(sc); m.updateMatrixWorld(true);
+      bb = new THREE.Box3().setFromObject(m); const cc = bb.getCenter(new THREE.Vector3());
+      m.position.set(-cc.x, -bb.min.y, -cc.z);
+      const g = new THREE.Group(); g.add(m); g.position.set(63.4, 0, 28.4); g.rotation.y = -Math.PI / 2 - .25; scene.add(g);
+      window.__matron = { g, m, base: g.rotation.y, lvl: 0 };
+      walls.push({ minX: 62.95, maxX: 63.85, minZ: 27.95, maxZ: 28.85, id: 'matron', lvl: 0 });
+      const ml = new THREE.PointLight(0x9fc6ff, 2.6, 7.5, 1.9); ml.position.set(63.4, 1.7, 28.4); scene.add(ml); villageLights.push(ml);
+      glowPool(63.4, 28.4, 2.6, 0x9fc6ff, .22);
+    }, undefined, e => console.warn('matron failed', e));
+  }
   advThing = { x: ADV_A.x, z: ADV_A.z, label: 'كلّم الغلام', fn: talkAdventurer, cond: () => S.ch === 2 && !S.advTalked, lvl: 0 };
   things.push(advThing);
   // diaries
@@ -2522,6 +2597,16 @@ function frame(now) {
     D.armR.rotation.z=-.22+Math.sin(t*1.9)*.09;
     D.armL.rotation.z=.22-Math.sin(t*1.6+1.1)*.06;
     D.head.rotation.y=Math.sin(t*.55)*.16; D.hood.rotation.y=D.head.rotation.y;
+  }
+  if(window.__matron && S.ch===2){
+    const M=window.__matron, mg=M.g;
+    const mdx=player.position.x-mg.position.x, mdz=player.position.z-mg.position.z, md=Math.hypot(mdx,mdz);
+    let mwant=M.base;
+    if(md<8.5){ mwant=Math.atan2(mdx,mdz); }
+    let mdf=mwant-mg.rotation.y; while(mdf>Math.PI)mdf-=Math.PI*2; while(mdf<-Math.PI)mdf+=Math.PI*2;
+    mg.rotation.y+=mdf*Math.min(1,dt*(md<8.5?1.1:.35));
+    mg.rotation.y+=Math.sin(t*.7)*.012;
+    M.m.position.y=Math.sin(t*.9)*.012;
   }
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
