@@ -733,8 +733,8 @@ tableProp(2.4, 6.5, 1.75, .92, .82, wood);
   const carc = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.0, .62), wdM); carc.position.y = 1.02; carc.castShadow = !isTouch; g.add(carc);
   const crown = new THREE.Mesh(new THREE.BoxGeometry(2.04, .12, .74), wdM); crown.position.y = 2.08; crown.castShadow = !isTouch; g.add(crown);
   for (const a2 of [-1, 1]) {
-    const dr = new THREE.Mesh(new THREE.BoxGeometry(.88, 1.7, .05), wdD); dr.position.set(a2 * .45, 1.06, .33); g.add(dr);
-    const kn = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), brass3); kn.position.set(a2 * .06, 1.06, .37); g.add(kn);
+    const dr = new THREE.Mesh(new THREE.BoxGeometry(.88, 1.7, .05), wdD); dr.position.set(a2 * .45, 1.06, -.33); g.add(dr);
+    const kn = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), brass3); kn.position.set(a2 * .06, 1.06, -.37); g.add(kn);
   }
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.86, .14, .56), wdM); plinth.position.y = .07; g.add(plinth);
   (window.__camProps = window.__camProps || []).push(carc);
