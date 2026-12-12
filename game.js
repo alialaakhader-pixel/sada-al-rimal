@@ -878,6 +878,15 @@ tableProp(2.4, 6.5, 1.75, .92, .82, wood);
   walls.push({ minX: 5.85, maxX: 7.55, minZ: -3.53, maxZ: -2.47, id: 'preptable', lvl: 0 });
 }
 // storeroom crates
+// A dim hanging lamp keeps the storeroom readable; without it the ceiling reads as sky.
+{
+  const lg = new THREE.Group(); lg.position.set(12.5, 0, -5); scene.add(lg);
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .5, 6), new THREE.MeshStandardMaterial({ color: 0x1c1610 })); cord.position.y = 2.72; lg.add(cord);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(.26, .2, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0x8a6a3c, metalness: .5, roughness: .5, side: THREE.DoubleSide })); shade.position.y = 2.42; lg.add(shade);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); bulb.position.y = 2.32; lg.add(bulb);
+  const l = new THREE.PointLight(0xffc078, isTouch ? 1.9 : 3.0, 9, 1.7); l.position.set(12.5, 2.3, -5); scene.add(l);
+  window.__storeLamp = l;
+}
 // Slatted timber crates with iron bands, plus a barrel and sacks, instead of solid boxes.
 function woodCrate(x, z, s, ry = 0) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
@@ -891,7 +900,7 @@ function woodCrate(x, z, s, ry = 0) {
     const y = s / 6 + i * s / 3, m = i % 2 ? pl2 : pl;
     for (const [px, pz, w, d] of [[0, s / 2, s, t], [0, -s / 2, s, t], [s / 2, 0, t, s], [-s / 2, 0, t, s]]) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(w, s / 3 - .06, d), m);
-      plank.position.set(px, y, pz); plank.castShadow = plank.receiveShadow = !isTouch; g.add(plank);
+      plank.position.set(px * 1.03, y, pz * 1.03); plank.castShadow = plank.receiveShadow = !isTouch; g.add(plank);
     }
   }
   for (const a2 of [-1, 1]) for (const b2 of [-1, 1]) {
@@ -936,6 +945,7 @@ woodCrate(13.8, -7, 1.3, .12); woodCrate(14.2, -3, 1.0, -.3); woodCrate(11.4, -7
 // interior lights
 const lights = [];
 if (window.__c1lamp) lights.push({ l: window.__c1lamp, base: window.__c1lamp.intensity, lvl: 0 });
+if (window.__storeLamp) lights.push({ l: window.__storeLamp, base: window.__storeLamp.intensity, lvl: 0 });
 function room(x, z, col, int, dist = 12, lvl = 0) { const l = new THREE.PointLight(col, int, dist, 1.6); l.position.set(x, lvl * FH + 2.4, z); scene.add(l); lights.push({ l, base: int, lvl }); const bulb = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), new THREE.MeshBasicMaterial({ color: col })); bulb.position.copy(l.position); scene.add(bulb); return l; }
 room(4, 4, 0xffc27a, 10); room(-6.5, 4, 0xffc27a, 9); room(-5.5, -4, 0xffb060, 9); room(4.5, -4, 0xffc27a, 12);
 const storeLight = room(12.5, -5, 0x8fb0ff, 0, 8); lights.pop();
@@ -973,8 +983,27 @@ const woodDark = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .65, 
   // library floor rug + furniture
   const rug = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.4), new THREE.MeshStandardMaterial({ color: 0x5a2a2a, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(-2.5, FH + .215, 2.2); scene.add(rug);
   tableProp(-2.5, 2.2, 2.6, .8, 1.2, woodDark);                                       // reading table
-  prop(-4.6, 4.0, .9, .9, .9, cloth(0x4a2a1a)); prop(-0.4, 4.0, .9, .9, .9, cloth(0x4a2a1a));
-  prop(-8.5, 5.4, 1.6, .5, 1.0, cloth(0x2a3a4a));
+  {
+    const up = LV * FH, lw = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x5c3f24, roughness: .85 });
+    const leather = new THREE.MeshStandardMaterial({ color: 0x4a2a1a, roughness: .95 });
+    for (const lx of [-4.6, -0.4]) {
+      const g = new THREE.Group(); g.position.set(lx, up, 4.0); scene.add(g);
+      const ped = new THREE.Mesh(new THREE.BoxGeometry(.34, .78, .34), lw); ped.position.y = .39; ped.castShadow = !isTouch; g.add(ped);
+      const base3 = new THREE.Mesh(new THREE.BoxGeometry(.62, .07, .5), lw); base3.position.y = .03; g.add(base3);
+      const top3 = new THREE.Mesh(new THREE.BoxGeometry(.78, .06, .56), lw); top3.position.set(0, .82, 0); top3.rotation.x = -.28; top3.castShadow = !isTouch; g.add(top3);
+      const book3 = new THREE.Mesh(new THREE.BoxGeometry(.44, .05, .32), leather); book3.position.set(0, .87, .02); book3.rotation.x = -.28; g.add(book3);
+      const pg = new THREE.Mesh(new THREE.BoxGeometry(.42, .02, .3), new THREE.MeshStandardMaterial({ color: 0xd8c9a4, roughness: 1 })); pg.position.set(0, .895, .02); pg.rotation.x = -.28; g.add(pg);
+      (window.__camProps = window.__camProps || []).push(ped);
+      walls.push({ minX: lx - .39, maxX: lx + .39, minZ: 3.72, maxZ: 4.28, id: 'lectern', lvl: LV });
+    }
+    const bg = new THREE.Group(); bg.position.set(-8.5, up, 5.4); scene.add(bg);
+    const bm = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x4a3220, roughness: .88 });
+    const seat3 = new THREE.Mesh(new THREE.BoxGeometry(1.6, .14, .62), bm); seat3.position.y = .44; seat3.castShadow = !isTouch; bg.add(seat3);
+    for (const a2 of [-1, 1]) { const lg2 = new THREE.Mesh(new THREE.BoxGeometry(.12, .44, .12), bm); lg2.position.set(a2 * .68, .22, .22); bg.add(lg2); const lg3 = new THREE.Mesh(new THREE.BoxGeometry(.12, .44, .12), bm); lg3.position.set(a2 * .68, .22, -.22); bg.add(lg3); }
+    for (const a2 of [-1, 0, 1]) { const cu = new THREE.Mesh(new THREE.BoxGeometry(.46, .14, .54), new THREE.MeshStandardMaterial({ color: 0x2a3a4a, map: seatFabricTex, roughness: .98 })); cu.position.set(a2 * .52, .58, 0); cu.castShadow = !isTouch; bg.add(cu); }
+    (window.__camProps = window.__camProps || []).push(seat3);
+    walls.push({ minX: -9.3, maxX: -7.7, minZ: 5.1, maxZ: 5.7, id: 'bench', lvl: LV });
+  }
   // books
   const palette = [0x7a1f1f, 0x1f3a5a, 0x2f4a2a, 0x5a3a1a, 0x3a2a4a, 0x8a6a2a, 0x222222, 0x6a2a3a, 0x4a5a5a];
   const bookGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -2123,6 +2152,55 @@ function buildVillage() {
     }
     const strLight = new THREE.PointLight(0xffb060, 3.4, 10, 1.8); strLight.position.set(65, 2.7, 32.4); scene.add(strLight); villageLights.push(strLight);
   }
+  // Village furniture: a hand cart, a banner on a pole, a stack of jars and sacks.
+  {
+    const cw = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6338, roughness: .92 });
+    const cw2 = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6f4d28, roughness: .92 });
+    const cart = new THREE.Group(); cart.position.set(55.6, 0, 34.4); cart.rotation.y = .7; scene.add(cart);
+    for (let i = 0; i < 4; i++) { const plank = new THREE.Mesh(new THREE.BoxGeometry(1.9, .06, .3), i % 2 ? cw2 : cw); plank.position.set(0, .62, -.45 + i * .3); plank.castShadow = plank.receiveShadow = !isTouch; cart.add(plank); }
+    for (const a2 of [-1, 1]) { const side = new THREE.Mesh(new THREE.BoxGeometry(1.94, .26, .07), cw); side.position.set(0, .78, a2 * .5); side.castShadow = !isTouch; cart.add(side); }
+    for (const a2 of [-1, 1]) {
+      const wheel = new THREE.Group(); wheel.position.set(a2 * .72, .42, 0); cart.add(wheel);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(.42, .05, 8, 18), cw2); rim.castShadow = !isTouch; wheel.add(rim);
+      for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.055, .8, .05), cw); sp.rotation.z = i * Math.PI / 6; wheel.add(sp); }
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .14, 10), cw2); hub.rotation.x = Math.PI / 2; wheel.add(hub);
+      wheel.rotation.y = Math.PI / 2;
+    }
+    for (const a2 of [-1, 1]) { const hnd = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, 1.0, 8), cw); hnd.position.set(a2 * .38, .78, 1.18); hnd.rotation.x = -.5; hnd.castShadow = !isTouch; cart.add(hnd); }
+    const axle = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, 1.6, 8), cw2); axle.rotation.z = Math.PI / 2; axle.position.set(0, .42, 0); cart.add(axle);
+    walls.push({ minX: 54.6, maxX: 56.6, minZ: 33.4, maxZ: 35.4, id: 'cart', lvl: 0 });
+  }
+  {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, 3.1, 8), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6d4c30, roughness: .95 }));
+    pole.position.set(52.2, 1.55, 31.6); pole.castShadow = !isTouch; scene.add(pole);
+    const bannerTex = canvasTex(128, 192, (x, w, h) => {
+      x.fillStyle = '#8a2a24'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#e8d6b0'; x.fillRect(10, 10, w - 20, h - 20);
+      x.fillStyle = '#2b3f5c'; x.fillRect(18, 18, w - 36, h - 36);
+      x.fillStyle = '#c58b3a'; x.beginPath(); x.moveTo(w / 2, 40); x.lineTo(w - 34, h / 2); x.lineTo(w / 2, h - 40); x.lineTo(34, h / 2); x.closePath(); x.fill();
+      noise(x, w, h, 900, .12);
+    });
+    const ban = new THREE.Mesh(new THREE.PlaneGeometry(.62, .95), new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 1, side: THREE.DoubleSide }));
+    ban.position.set(52.2, 2.35, 31.24); scene.add(ban);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .8, 6), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6d4c30, roughness: .95 }));
+    arm.rotation.z = Math.PI / 2; arm.position.set(52.2, 2.86, 31.24); scene.add(arm);
+    walls.push({ minX: 52.0, maxX: 52.4, minZ: 31.4, maxZ: 31.8, id: 'banner', lvl: 0 });
+  }
+  {
+    // stack of amphora jars beside the well
+    const jarM = new THREE.MeshStandardMaterial({ color: 0x9b6a42, roughness: .85 });
+    [[58.2, 34.6, 1.0], [58.9, 34.9, .8], [58.5, 34.2, .75]].forEach(([x, z, sc]) => {
+      const jr = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.14, .01], [.26, .12], [.3, .34], [.24, .56], [.12, .66], [.11, .72], [.15, .74]].map(q => new THREE.Vector2(q[0], q[1])), 14), jarM);
+      jr.position.set(x, 0, z); jr.scale.setScalar(sc); jr.castShadow = !isTouch; scene.add(jr);
+    });
+  }
+  {
+    // grain sacks stacked by the market
+    const sm2 = new THREE.MeshStandardMaterial({ color: 0xb59a6a, roughness: 1 });
+    [[66.4, 31.6, .42], [67.0, 31.9, .38], [66.7, 31.4, .34]].forEach(([x, z, sc], i) => {
+      const sk = new THREE.Mesh(new THREE.SphereGeometry(.36, 12, 10), sm2); sk.scale.set(1, .62, .8); sk.position.set(x, .22 + i * .34, z); sk.castShadow = !isTouch; scene.add(sk);
+    });
+  }
   buildDealer();
   buildCrow();
   // Real CC0 market props instead of flat boxes: a pottery stall by the well,
@@ -2434,6 +2512,17 @@ function frame(now) {
   for (const o of lights) o.l.intensity = lightsOn ? o.base * flickerMul * (o.lvl === level ? 1 : 0) : 0;
   shadowTick(dt); pyramidTick(dt); starTick(dt); sunTick(dt); catTick(dt); npcTick(dt); nightShadowTick(dt); shadowBossTick(dt); templeTick(dt); puffTick(dt); houseScareTick(dt); healTick(dt); foodTick(dt); ambTick(rdt); hbTick(rdt); scareTick(rdt); guardianTick(rdt); fearTick(rdt);
   if(guardNPC && S.ch===2){guardNPC.position.y=.025+Math.sin(t*1.7)*.025;guardNPC.rotation.y=Math.sin(t*.42)*.035;}
+  if(window.__dealer && S.ch===2){
+    const D=window.__dealer, dg=D.g;
+    const ddx=player.position.x-dg.position.x, ddz=player.position.z-dg.position.z, dd=Math.hypot(ddx,ddz);
+    const face=dd<7.5?Math.atan2(ddx,ddz):Math.PI;
+    let diff=face-dg.rotation.y; while(diff>Math.PI)diff-=Math.PI*2; while(diff<-Math.PI)diff+=Math.PI*2;
+    dg.rotation.y+=diff*Math.min(1,dt*1.4);
+    dg.position.y=D.baseY+Math.sin(t*1.15)*.014;
+    D.armR.rotation.z=-.22+Math.sin(t*1.9)*.09;
+    D.armL.rotation.z=.22-Math.sin(t*1.6+1.1)*.06;
+    D.head.rotation.y=Math.sin(t*.55)*.16; D.hood.rotation.y=D.head.rotation.y;
+  }
   { const a = dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { a.array[i * 3 + 1] += Math.sin(t * .5 + i) * .0015 + .0008; if (a.array[i * 3 + 1] > 2.8) a.array[i * 3 + 1] = 0; } a.needsUpdate = true; }
   const head = new THREE.Vector3(player.position.x, player.position.y + (isProne ? .62 : 1.25), player.position.z);
   // True third-person follow camera: keep the whole 1.8m avatar visible.
@@ -3740,6 +3829,7 @@ function buildDealer() {
   const handL = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), skin); handL.position.set(-.36, .86, .06);
   const handR = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), skin); handR.position.set(.36, .86, .06);
   g.add(body, sash, shoulders, head, hood, face, beard, hoodBack, armL, armR, handL, handR); g.position.set(64, 0, 37.2); g.rotation.y = Math.PI; g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; }); scene.add(g);
+  window.__dealer = { g, armR, armL, head, hood, face, beard, baseY: 0 };
   { const dl = new THREE.PointLight(0xffb066, 2.6, 7, 1.8); dl.position.set(64, 1.7, 36.4); scene.add(dl); villageLights.push(dl); }
   // A proper market counter: wooden top on turned legs, a cloth across the front
   // and a cloth awning on two poles, so the stall is not a plain dark box.
