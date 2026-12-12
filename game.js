@@ -80,7 +80,12 @@ scene.add(hemi);
 // Moonlight: a cool directional light from the same direction as the moon drawn
 // in the sky shader, so the sand has shape at night instead of flat colour.
 const moonLight = new THREE.DirectionalLight(0xa9c2ff, 0);
-moonLight.position.set(-138, 120, -228);
+moonLight.position.set(-138, 62, -228);
+moonLight.castShadow = true;
+moonLight.shadow.mapSize.set(1024, 1024);
+Object.assign(moonLight.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 40, far: 430 });
+moonLight.shadow.bias = -0.0007; moonLight.shadow.normalBias = .05;
+moonLight.shadow.camera.updateProjectionMatrix();
 scene.add(moonLight, moonLight.target);
 
 // ---------- procedural textures ----------
@@ -91,6 +96,13 @@ function canvasTex(w, h, draw, rep = [1, 1]) {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.max(1, Math.min(maxAnisotropy || 4, isTouch ? 4 : 8)); return t;
 }
 const noise = (ctx, w, h, n, a) => { for (let i = 0; i < n; i++) { ctx.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; ctx.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); } };
+// Soft contact shadows: a dark blob decal under each object, so nothing reads
+// as pasted on the sand. Cheap enough for a phone, unlike a second shadow map.
+const blobTex = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(.45, 'rgba(0,0,0,.5)'); g.addColorStop(.78, 'rgba(0,0,0,.16)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+function blobShadow(parent, rx, rz, op, y) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2, rz * 2), new THREE.MeshBasicMaterial({ map: blobTex, color: 0x000000, transparent: true, opacity: op === undefined ? .72 : op, depthWrite: false, fog: true }));
+  m.rotation.x = -Math.PI / 2; m.position.y = y === undefined ? .025 : y; m.renderOrder = 1; parent.add(m); return m;
+}
 const sandTex = canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#c99a5f'; x.fillRect(0, 0, w, h); noise(x, w, h, 9000, .12); for (let i = 0; i < 30; i++) { x.strokeStyle = 'rgba(120,80,40,.12)'; x.beginPath(); const y = Math.random() * h; x.moveTo(0, y); x.bezierCurveTo(w / 3, y + 12, 2 * w / 3, y - 12, w, y); x.stroke(); } }, [60, 60]);
 const wallTex = canvasTex(512, 512, (x, w, h) => {
   x.fillStyle = '#b9a07c'; x.fillRect(0, 0, w, h); noise(x, w, h, 12500, .14);
@@ -177,18 +189,39 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
 { const ridgeM = new THREE.MeshBasicMaterial({ color: 0x22304c, fog: true });
   const ridgeM2 = new THREE.MeshBasicMaterial({ color: 0x18233a, fog: true });
   for (let i = 0; i < 26; i++) {
-    const a = i / 26 * Math.PI * 2 + Math.random() * .12, dist = 150 + Math.random() * 130;
+    const a = i / 26 * Math.PI * 2 + Math.random() * .12, dist = 150 + Math.random() * 120;
     const w = 80 + Math.random() * 150, hh = 7 + Math.random() * 15;
     const m = new THREE.Mesh(new THREE.ConeGeometry(w * .5, hh, 5, 1), i % 3 ? ridgeM : ridgeM2);
-    m.position.set(Math.cos(a) * dist, hh * .32, Math.sin(a) * dist);
+    m.position.set(62 + Math.cos(a) * dist, hh * .32, 32 + Math.sin(a) * dist);
     m.rotation.y = Math.random() * 3; m.scale.z = .45 + Math.random() * .5; scene.add(m);
   }
-  const palmT = new THREE.MeshBasicMaterial({ color: 0x121a24, fog: true });
+  const palmTrunk = new THREE.MeshStandardMaterial({ color: 0x4a3a26, roughness: 1 });
+  const palmLeaf = new THREE.MeshStandardMaterial({ color: 0x33452c, roughness: .85, side: THREE.DoubleSide });
+  const palmLeaf2 = new THREE.MeshStandardMaterial({ color: 0x465a34, roughness: .8, side: THREE.DoubleSide });
   for (let i = 0; i < 16; i++) {
-    const a = Math.random() * Math.PI * 2, dist = 105 + Math.random() * 75;
-    const g = new THREE.Group(); g.position.set(Math.cos(a) * dist, 0, Math.sin(a) * dist); g.rotation.y = Math.random() * 3;
-    const ph = 13 + Math.random() * 6; const tr = new THREE.Mesh(new THREE.CylinderGeometry(.26, .55, ph, 5), palmT); tr.position.y = ph / 2; g.add(tr);
-    for (let k = 0; k < 6; k++) { const fr = new THREE.Mesh(new THREE.ConeGeometry(1.0, 4.6, 4), palmT); const an = k / 6 * Math.PI * 2; fr.position.set(Math.cos(an) * 1.9, ph + .2, Math.sin(an) * 1.9); fr.rotation.set(Math.cos(an) * 1.15, 0, -Math.sin(an) * 1.15); g.add(fr); }
+    const a = Math.random() * Math.PI * 2, dist = 46 + Math.random() * 46;
+    const g = new THREE.Group(); g.position.set(62 + Math.cos(a) * dist, 0, 32 + Math.sin(a) * dist); g.rotation.y = Math.random() * 3;
+    const ph = 15 + Math.random() * 6;
+    // tapered trunk, slightly leaning
+    const seg = 5, lean = (Math.random() - .5) * .5;
+    for (let k = 0; k < seg; k++) {
+      const r0 = .46 - k * .06, r1 = .46 - (k + 1) * .06;
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(.1, r1), Math.max(.12, r0), ph / seg + .05, 7), palmTrunk);
+      t.position.set(Math.sin(lean) * (k * ph / seg), ph / seg * (k + .5), 0); t.rotation.z = -lean * .25; t.castShadow = true; g.add(t);
+    }
+    const crownY = ph + .1, crownX = Math.sin(lean) * ph * .25;
+    // fronds: tapered blades that arc out and droop, so the moon catches them
+    for (let k = 0; k < 9; k++) {
+      const an = k / 9 * Math.PI * 2 + Math.random() * .2, len = 3.4 + Math.random() * 1.8;
+      const fr = new THREE.Group(); fr.position.set(crownX, crownY, 0); fr.rotation.y = an;
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(.52, len, 3, 1, false), k % 2 ? palmLeaf : palmLeaf2);
+      blade.rotation.z = -Math.PI / 2 + .55; blade.position.set(len * .42, -.35, 0); blade.scale.z = .22; blade.castShadow = true;
+      fr.add(blade);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(.3, len * .55, 3, 1, false), k % 2 ? palmLeaf2 : palmLeaf);
+      tip.rotation.z = -Math.PI / 2 + .95; tip.position.set(len * .82, -1.05, 0); tip.scale.z = .2; tip.castShadow = true;
+      fr.add(tip); g.add(fr);
+    }
+    blobShadow(g, 3.6, 3.6, .38);
     scene.add(g);
   }
   const hazeTex = canvasTex(8, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(40,60,105,0)'); gr.addColorStop(.62, 'rgba(58,78,120,.30)'); gr.addColorStop(1, 'rgba(92,104,132,.62)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
@@ -529,8 +562,11 @@ function npcTick(dt) {
       let df = want - g.rotation.y; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
       g.rotation.y += df * Math.min(1, dt * 3.4);
       if (advAct) advAct.timeScale = Math.min(1.45, Math.max(.72, ADV_SPEED / 1.15));
+      window.__boyPhase = (window.__boyPhase || 0) + dt * 4.4;
+      g.position.y = Math.abs(Math.sin(window.__boyPhase)) * .035;
+      if (window.__boyArms) window.__boyArms.forEach((a, i) => { const sw = Math.sin(window.__boyPhase + (i % 2 ? Math.PI : 0)); a.b.rotation.x = a.x + sw * .42; a.b.rotation.z = a.z + Math.abs(sw) * .10 * a.s; });
     }
-    g.position.y = 0;
+    if (pause) g.position.y = 0;
   }
   if (advThing) { advThing.x = g.position.x; advThing.z = g.position.z; }
 }
@@ -2171,7 +2207,7 @@ function buildVillage() {
     const rope = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, 1.0, 6), new THREE.MeshStandardMaterial({ color: 0x6b5a3c, roughness: 1 })); rope.position.set(0, 1.75, 0); wellPh.add(rope);
     const bucket = new THREE.Mesh(new THREE.CylinderGeometry(.17, .13, .24, 12, 1, true), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .9, side: THREE.DoubleSide })); bucket.position.set(0, 1.16, 0); bucket.castShadow = !isTouch; wellPh.add(bucket);
     const handle = new THREE.Mesh(new THREE.TorusGeometry(.1, .012, 5, 12), new THREE.MeshStandardMaterial({ color: 0x4a4238, metalness: .6, roughness: .5 })); handle.position.set(0, 1.31, 0); wellPh.add(handle);
-    scene.add(wellPh); }
+    blobShadow(wellPh, 1.7, 1.7, .55); scene.add(wellPh); }
   walls.push({ minX: 58.8, maxX: 61.2, minZ: 29.8, maxZ: 32.2, id: 'well', lvl: 0 });
   thing(60, 33, 'انزل البير', () => { if (S.lant < 3) { sub('البير ضلمة وجواه صوت بعيد. لازم القرية تنور الأول.', 3500); sfxWrong(); return; } enterCatacombs(); }, null, () => S.ch === 2);
   // lanterns E, S, W
@@ -2179,6 +2215,7 @@ function buildVillage() {
     placeModel('assets/props/tall-hexagonal-stone-lantern.glb', { size: 2.0, along: 'y', x, y: 0, z, name: 'vLantern' + i });
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(.15, 12, 10), new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xffaa44, emissiveIntensity: 0 }));
     bulb.position.set(x, 1.62, z); scene.add(bulb);
+    { const lb = new THREE.Group(); lb.position.set(x, 0, z); scene.add(lb); blobShadow(lb, .75, .75, .5); }
     const l = new THREE.PointLight(0xffaa55, 0, 14, 1.6); l.position.set(x, 1.8, z); scene.add(l); lanterns.push({ bulb, l }); villageLights.push(l);
     thing(x, z, 'نوّر فانوس ' + nm, () => {
       if (S.lant === i) { S.lant++; bulb.material.emissiveIntensity = 3; l.intensity = 14; sfxPickup(); noiseBurst(.3, 800, 1, .1); if (S.lant === 3) { S.guardOpen = true; sub('كل الفوانيس منورة. سمعت صوت قفل بيتفتح ناحية مبنى الحارس.', 6000); thump(60, .5, .8); } else sub('الفانوس نور.', 2500); }
@@ -2263,6 +2300,8 @@ function buildVillage() {
     }
     for (const a2 of [-1, 1]) { const hnd = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, 1.0, 8), cw); hnd.position.set(a2 * .38, .78, 1.18); hnd.rotation.x = -.5; hnd.castShadow = !isTouch; cart.add(hnd); }
     const axle = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, 1.6, 8), cw2); axle.rotation.z = Math.PI / 2; axle.position.set(0, .42, 0); cart.add(axle);
+    cart.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    blobShadow(cart, 1.35, 1.0, .5);
     walls.push({ minX: 54.6, maxX: 56.6, minZ: 33.4, maxZ: 35.4, id: 'cart', lvl: 0 });
   }
   {
@@ -2324,6 +2363,10 @@ function buildVillage() {
     captureRest(m);
     const g = new THREE.Group(); g.add(m); g.position.copy(ADV_A); scene.add(g); adventurerNPC = g;
     groundChild(g, m, 1.72);
+    m.position.y -= .035;
+    m.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    blobShadow(g, .5, .5, .55);
+    { const arms = []; m.traverse(o => { if (o.isBone && /upper_?arm|upperarm/i.test(o.name)) arms.push({ b: o, x: o.rotation.x, z: o.rotation.z, s: /_?[LR]$|left|right/i.test(o.name) && /left|_l$|_L$/i.test(o.name) ? -1 : 1 }); }); window.__boyArms = arms.length ? arms : null; }
     const mx = new THREE.AnimationMixer(m); extraMixers.push(mx);
     const attachWalk = () => {
       if (!kkLib) { setTimeout(attachWalk, 500); return; }
@@ -2339,7 +2382,9 @@ function buildVillage() {
     const m = gltf.scene;
     m.traverse(o => { if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
       if (o.material) { o.material.metalness = .08; o.material.roughness = .92; o.material.metalnessMap = null; o.material.envMapIntensity = .4; o.material.emissive = new THREE.Color(0x241a12); o.material.emissiveIntensity = .85; o.material.needsUpdate = true; } });
+    m.traverse(o => { if (o.isMesh) o.castShadow = true; });
     const g = new THREE.Group(); g.add(m); g.position.set(66, .34, 24); g.rotation.y = .42; scene.add(g);
+    blobShadow(g, 2.4, 2.4, .55);
     groundChild(g, m, 9);
     const ol = new THREE.PointLight(0xffbb66, 7, 17, 1.8); ol.position.set(0, 1.1, 0); g.add(ol);
     const otop = new THREE.PointLight(0xffd08a, 9, 18, 1.8); otop.position.set(0, 6.0, 3.2); g.add(otop);
@@ -2392,7 +2437,9 @@ function buildVillage() {
       const sc = 2.1 / Math.max(sz.x, sz.y, sz.z); m.scale.setScalar(sc); m.updateMatrixWorld(true);
       bb = new THREE.Box3().setFromObject(m); const cc = bb.getCenter(new THREE.Vector3());
       m.position.set(-cc.x, -bb.min.y, -cc.z);
+      m.traverse(o => { if (o.isMesh) o.castShadow = true; });
       const g = new THREE.Group(); g.add(m); g.position.set(63.4, 0, 28.4); g.rotation.y = -Math.PI / 2 - .25; scene.add(g);
+      blobShadow(g, .58, .58, .6);
       window.__matron = { g, m, base: g.rotation.y, lvl: 0 };
       walls.push({ minX: 62.95, maxX: 63.85, minZ: 27.95, maxZ: 28.85, id: 'matron', lvl: 0 });
       const ml = new THREE.PointLight(0x9fc6ff, 2.6, 7.5, 1.9); ml.position.set(63.4, 1.7, 28.4); scene.add(ml); villageLights.push(ml);
@@ -2454,7 +2501,7 @@ function startVillageChapter() {
   closePanel(); S.ch = 2; enemies.length = 0; villageEnemyDone = false; const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
     lights.forEach(o => { o.l.visible = false; }); if (window.__nicheLight) window.__nicheLight.visible = false; buildVillage(); level = 0; player.position.set(36, 0, 26); player.rotation.y = Math.PI / 2; look.yaw = yaw = -Math.PI / 2; snapCam = true;
-    scene.fog.color.set(0x101a2e); scene.fog.density = .0085; ground.material.color.setHex(0xb0aec2); skyMat.uniforms.n.value = 1; sun.intensity = .10; sun.color.set(0x7788cc); hemi.intensity = .20; hemi.color.set(0x3a4a7a); moonLight.intensity = .62; scene.environmentIntensity = .08; renderer.toneMappingExposure = .9;
+    scene.fog.color.set(0x101a2e); scene.fog.density = .0085; ground.material.color.setHex(0xb0aec2); skyMat.uniforms.n.value = 1; sun.intensity = .10; sun.color.set(0x7788cc); hemi.intensity = .20; hemi.color.set(0x3a4a7a); moonLight.intensity = 1.5; scene.environmentIntensity = .08; renderer.toneMappingExposure = .9;
     if (!flashOn) toggleFlash(); objective(); f.style.opacity = 0; sub('الفصل التاني: القرية الصامتة. الليل نزل، والقرية ساكتة... شغل الكشاف.', 7000);
   }, 1400);
 }
@@ -2673,6 +2720,7 @@ function frame(now) {
     D.armL.rotation.z=.22-Math.sin(t*1.6+1.1)*.06;
     D.head.rotation.y=Math.sin(t*.55)*.16; D.hood.rotation.y=D.head.rotation.y;
   }
+  if(S.ch===2){ moonLight.position.set(player.position.x - 138, 62, player.position.z - 228); moonLight.target.position.set(player.position.x, 0, player.position.z); moonLight.target.updateMatrixWorld(); }
   if(window.__matron && S.ch===2){
     const M=window.__matron, mg=M.g;
     const mdx=player.position.x-mg.position.x, mdz=player.position.z-mg.position.z, md=Math.hypot(mdx,mdz);
