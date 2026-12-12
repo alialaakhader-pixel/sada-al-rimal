@@ -630,6 +630,14 @@ function tableProp(x, z, w, h, d, mat) {
   walls.push({ minX:x-w/2, maxX:x+w/2, minZ:z-d/2, maxZ:z+d/2, id:'table', lvl:LV });
   return top;
 }
+// woven fabric for upholstery: linen weave instead of flat colour
+const fabricTex = (base, line, rep = [3, 3]) => canvasTex(128, 128, (x, w, h) => {
+  x.fillStyle = base; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < h; i += 4) { x.globalAlpha = .30; x.fillStyle = line; x.fillRect(0, i, w, 1); }
+  for (let i = 0; i < w; i += 4) { x.globalAlpha = .18; x.fillStyle = line; x.fillRect(i, 0, 1, h); }
+  x.globalAlpha = 1; noise(x, w, h, 700, .05);
+}, rep);
+const seatFabricTex = fabricTex('#8a6a4e', '#5d4430'), sofaFabricTex = fabricTex('#3a4a5a', '#26333f'), sofaFabricTex2 = fabricTex('#46586c', '#2f3d4c');
 const wood = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 });
 const cloth = c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
 // Hand-crafted Egyptian household pottery: low-poly silhouettes with glazed
@@ -663,7 +671,7 @@ tableProp(2.4, 6.5, 1.75, .92, .82, wood);
 // The first room the player sees: real furniture instead of coloured boxes.
 {
   const frM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6a4a2c, roughness: .86 });
-  const fab = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, roughness: .96 }), fab2 = new THREE.MeshStandardMaterial({ color: 0x46586c, roughness: .96 });
+  const fab = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, map: sofaFabricTex, roughness: .96 }), fab2 = new THREE.MeshStandardMaterial({ color: 0x46586c, map: sofaFabricTex2, roughness: .96 });
   const W = 2.4, D = 1.1, sx0 = 5.4, sz0 = 2.2, g = new THREE.Group(); g.position.set(sx0, 0, sz0); scene.add(g);
   for (const a of [-1, 1]) for (const b of [-1, 1]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, .26, 8), frM); l.position.set(a * (W / 2 - .16), .13, b * (D / 2 - .16)); l.castShadow = !isTouch; g.add(l); }
   const base = new THREE.Mesh(new THREE.BoxGeometry(W, .2, D), frM); base.position.y = .36; base.castShadow = !isTouch; g.add(base); (window.__camProps = window.__camProps || []).push(base);
@@ -715,11 +723,87 @@ tableProp(2.4, 6.5, 1.75, .92, .82, wood);
  for(let i=0;i<7;i++){const seam=box(.012,.012,.88,linen,-1.02+i*.34,.718,.13);}
  bed.position.set(-8.45,0,6.35);scene.add(bed);
  walls.push({minX:-9.75,maxX:-7.15,minZ:5.55,maxZ:7.15,id:'bed',lvl:0});
-} prop(-5.2, 7.2, 1.8, 1.0, .7, wood); prop(-8.8, 2.2, 2.2, .9, .8, wood);
+}
+// Karim's room: wardrobe, chest of drawers, rag rug, wall shelf.
+{
+  const wdM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7a4a26, roughness: .82 });
+  const wdD = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8d5a30, roughness: .8 });
+  const brass3 = new THREE.MeshStandardMaterial({ color: 0xb08a42, metalness: .7, roughness: .35 });
+  const g = new THREE.Group(); g.position.set(-5.2, 0, 7.3); scene.add(g);
+  const carc = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.0, .62), wdM); carc.position.y = 1.02; carc.castShadow = !isTouch; g.add(carc);
+  const crown = new THREE.Mesh(new THREE.BoxGeometry(2.04, .12, .74), wdM); crown.position.y = 2.08; crown.castShadow = !isTouch; g.add(crown);
+  for (const a2 of [-1, 1]) {
+    const dr = new THREE.Mesh(new THREE.BoxGeometry(.88, 1.7, .05), wdD); dr.position.set(a2 * .45, 1.06, .33); g.add(dr);
+    const kn = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), brass3); kn.position.set(a2 * .06, 1.06, .37); g.add(kn);
+  }
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.86, .14, .56), wdM); plinth.position.y = .07; g.add(plinth);
+  (window.__camProps = window.__camProps || []).push(carc);
+  walls.push({ minX: -6.15, maxX: -4.25, minZ: 6.99, maxZ: 7.61, id: 'wardrobe', lvl: 0 });
+}
+{
+  const wdM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6d4326, roughness: .84 });
+  const brass4 = new THREE.MeshStandardMaterial({ color: 0xb08a42, metalness: .7, roughness: .35 });
+  const g = new THREE.Group(); g.position.set(-9.05, 0, 2.2); g.rotation.y = Math.PI / 2; scene.add(g);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, .86, .55), wdM); body.position.y = .5; body.castShadow = !isTouch; g.add(body);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.18, .06, .6), wdM); top.position.y = .96; top.castShadow = !isTouch; g.add(top);
+  for (let i = 0; i < 3; i++) {
+    const dr = new THREE.Mesh(new THREE.BoxGeometry(1.94, .22, .04), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7d5029, roughness: .8 }));
+    dr.position.set(0, .76 - i * .26, .29); g.add(dr);
+    for (const a2 of [-1, 1]) { const kn = new THREE.Mesh(new THREE.SphereGeometry(.03, 8, 6), brass4); kn.position.set(a2 * .3, .76 - i * .26, .32); g.add(kn); }
+  }
+  for (const a2 of [-1, 1]) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, .18, 8), wdM); lg.position.set(a2 * .92, .09, 0); g.add(lg); }
+  (window.__camProps = window.__camProps || []).push(body);
+  walls.push({ minX: -9.35, maxX: -8.75, minZ: 1.15, maxZ: 3.25, id: 'dresser', lvl: 0 });
+  // brass bowl and a comb on top
+  const bowl3 = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.09, .01], [.15, .05], [.16, .1], [.14, .12]].map(q => new THREE.Vector2(q[0], q[1])), 14), brass4);
+  bowl3.position.set(-.6, .99, 0); bowl3.scale.setScalar(1.2); g.add(bowl3);
+}
+{
+  // rag rug beside the bed
+  const rugT = canvasTex(128, 128, (x, w, h) => {
+    const cs = ['#7d3a2c', '#c9a86a', '#4a5a4a', '#8d6a3a'];
+    for (let i = 0; i < 10; i++) { x.fillStyle = cs[i % 4]; x.fillRect(0, i * 13, w, 12); }
+    noise(x, w, h, 900, .12);
+  });
+  const rug2 = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.4), new THREE.MeshStandardMaterial({ map: rugT, roughness: 1 }));
+  rug2.rotation.x = -Math.PI / 2; rug2.position.set(-7.0, .06, 5.2); scene.add(rug2);
+}
+
 // father room
 prop(-8.6, -6.9, 2.6, .8, 1.0, wood); prop(-3.2, -7.2, 3.0, 2.2, .8, wood); prop(-7, -2.2, 1.8, .6, 2.0, cloth(0x5a3a3a));
 // kitchen worktop and cabinets
-prop(3, -7.2, 5.6, .95, .82, cloth(0x8a7a64)); prop(6.7, -3, 1.7, .9, 1.1, wood);
+{
+  // Kitchen: base cabinets with doors, a stone worktop, a sink and jars.
+  const cM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6f5638, roughness: .86 });
+  const stone = new THREE.MeshStandardMaterial({ color: 0x9a9488, roughness: .62, metalness: .05 });
+  const g = new THREE.Group(); g.position.set(3, 0, -7.35); scene.add(g);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(5.6, .82, .82), cM); base.position.y = .45; base.castShadow = base.receiveShadow = !isTouch; g.add(base);
+  const work = new THREE.Mesh(new THREE.BoxGeometry(5.76, .08, .94), stone); work.position.y = .9; work.castShadow = work.receiveShadow = !isTouch; g.add(work);
+  for (let i = 0; i < 6; i++) {
+    const dr = new THREE.Mesh(new THREE.BoxGeometry(.8, .66, .04), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7d6142, roughness: .8 }));
+    dr.position.set(-2.32 + i * .93, .44, .43); g.add(dr);
+    const kn = new THREE.Mesh(new THREE.SphereGeometry(.028, 8, 6), new THREE.MeshStandardMaterial({ color: 0xb08a42, metalness: .7, roughness: .35 }));
+    kn.position.set(-2.32 + i * .93, .44, .46); g.add(kn);
+  }
+  const sink = new THREE.Mesh(new THREE.BoxGeometry(.62, .14, .46), new THREE.MeshStandardMaterial({ color: 0x8d949a, metalness: .8, roughness: .3 }));
+  sink.position.set(-1.2, .86, 0); g.add(sink);
+  const tap = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .3, 8), new THREE.MeshStandardMaterial({ color: 0x8d949a, metalness: .85, roughness: .25 }));
+  tap.position.set(-1.2, 1.06, -.28); g.add(tap);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .18, 8), tap.material); spout.rotation.x = Math.PI / 2; spout.position.set(-1.2, 1.2, -.2); g.add(spout);
+  // jars and a pot on the worktop
+  [[.4, 0, .16], [.85, .1, .13], [1.9, -.05, .18]].forEach(([dx, dz, sc]) => {
+    const jar = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.1, .01], [.14, .08], [.13, .2], [.09, .24], [.1, .26]].map(q => new THREE.Vector2(q[0], q[1])), 12), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: .7 }));
+    jar.position.set(dx, .94, dz); jar.scale.setScalar(sc * 4.2); jar.castShadow = !isTouch; g.add(jar);
+  });
+  const pot3 = new THREE.Mesh(new THREE.CylinderGeometry(.19, .17, .22, 14), new THREE.MeshStandardMaterial({ color: 0x3a3a3c, metalness: .6, roughness: .45 }));
+  pot3.position.set(2.1, 1.05, 0); pot3.castShadow = !isTouch; g.add(pot3);
+  // tiled splashback
+  const splash = new THREE.Mesh(new THREE.PlaneGeometry(5.6, .7), new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#c8bda6'; x.fillRect(0, 0, w, h); x.strokeStyle = '#9d9382'; x.lineWidth = 2; for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(0, i * 32); x.lineTo(w, i * 32); x.stroke(); x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32, h); x.stroke(); } noise(x, w, h, 600, .07); }, [4, 1]), roughness: .5 }));
+  splash.position.set(0, 1.3, -.4); g.add(splash);
+  (window.__camProps = window.__camProps || []).push(base);
+  walls.push({ minX: .2, maxX: 5.8, minZ: -7.76, maxZ: -6.94, id: 'counter', lvl: 0 });
+}
+prop(6.7, -3, 1.7, .9, 1.1, wood);
 // storeroom crates
 prop(13.8, -7, 1.3, 1.3, 1.3, wood); prop(14.2, -3, 1.0, 1.0, 1.0, wood); prop(11.4, -7.2, 1.1, .8, 1.1, wood);
 
@@ -1710,7 +1794,7 @@ thing(-8.45,6.35,'نام على السرير واستعد',()=>{if(S.energy>=96&
 // Hand-built dining chairs: solid timber legs, upholstered seat and shaped back.
 const chairs=[];
 function makeChair(x,z,ry=0){
- const g=new THREE.Group(),woodC=new THREE.MeshStandardMaterial({color:0x563820,map:woodTex,roughness:.8}),fabric=new THREE.MeshStandardMaterial({color:0x80614a,roughness:1});
+ const g=new THREE.Group(),woodC=new THREE.MeshStandardMaterial({color:0x563820,map:woodTex,roughness:.8}),fabric=new THREE.MeshStandardMaterial({color:0x8a6a4e,map:seatFabricTex,roughness:1});
  const add=(geo,mat,px,py,pz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(px,py,pz);m.castShadow=m.receiveShadow=!isTouch;g.add(m);return m;};
  const seatM=add(new THREE.BoxGeometry(.72,.12,.72),fabric,0,.52,0);camBlockers.push(seatM);
  for(const sx of [-1,1])for(const sz of [-1,1])add(new THREE.BoxGeometry(.085,.5,.085),woodC,sx*.29,.25,sz*.29);
