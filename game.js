@@ -183,7 +183,7 @@ function loadModels() {
   placeModel('assets/scarab/scene.glb', { size: .16, x: -9.3, y: .8, z: -6.7, name: 'scarab' });
   placeModel('assets/cat/scene.glb', { size: .55, along: 'y', x: -1.8, y: 1.8, z: 7.2, ry: Math.PI, name: 'cat' });
   placeModel('assets/khopesh/scene.glb', { size: 1.3, x: -9.82, y: 1.5, z: -3.6, ry: Math.PI / 2, rz: Math.PI / 2, name: 'khopesh' });
-  placeModel('assets/pillars/scene.glb', { size: 2.9, along: 'y', x: 14.3, y: 0, z: -5, ry: -Math.PI / 2, solid: .7, name: 'pillars' });
+  placeModel('assets/pillars/scene.glb', { size: 2.9, along: 'y', x: 17.6, y: 0, z: -5, ry: -Math.PI / 2, solid: .7, name: 'pillars' });
   decorHouse();
 }
 
@@ -505,7 +505,7 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
   [[16, -13, 5.0, .5], [-18, -12, 5.2, 2.1], [26, 15, 4.9, 3.4]].forEach(([x, z, h, r]) => {
     placeModel('assets/props/umbrella-acacia.glb', { size: h, along: 'y', x, y: 0, z, ry: r, name: 'acacia' + Math.round(x) + '_' + Math.round(z) });
   });
-  [[13.6, 11.2, 4.2, .9], [-13.8, 11.6, 4.0, 2.6], [14.2, -9.4, 3.9, 1.7], [-14.5, -9.8, 4.1, .4]].forEach(([x, z, h, r]) => {
+  [[13.6, 11.2, 4.2, .9], [-13.8, 11.6, 4.0, 2.6], [17.9, -10.9, 3.9, 1.7], [-14.5, -9.8, 4.1, .4]].forEach(([x, z, h, r]) => {
     placeModel('assets/props/olive-tree.glb', { size: h, along: 'y', x, y: 0, z, ry: r, name: 'olive' + Math.round(x) + '_' + Math.round(z) });
   });
   // the leaf cards are single sided, so the canopy vanished when seen from behind
