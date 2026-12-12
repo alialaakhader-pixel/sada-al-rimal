@@ -770,7 +770,66 @@ tableProp(2.4, 6.5, 1.75, .92, .82, wood);
 }
 
 // father room
-prop(-8.6, -6.9, 2.6, .8, 1.0, wood); prop(-3.2, -7.2, 3.0, 2.2, .8, wood); prop(-7, -2.2, 1.8, .6, 2.0, cloth(0x5a3a3a));
+// father's room: desk with the tape recorder, a full bookcase, a divan
+{
+  const dM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x5b3d24, roughness: .82 });
+  const dD = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6f4b2b, roughness: .8 });
+  const brass5 = new THREE.MeshStandardMaterial({ color: 0xb08a42, metalness: .7, roughness: .32 });
+  const g = new THREE.Group(); g.position.set(-8.6, 0, -6.9); scene.add(g);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.6, .1, 1.0), dM); top.position.y = .8; top.castShadow = top.receiveShadow = !isTouch; g.add(top);
+  for (const a2 of [-1, 1]) { const sd = new THREE.Mesh(new THREE.BoxGeometry(.08, .78, .94), dM); sd.position.set(a2 * 1.24, .4, 0); sd.castShadow = !isTouch; g.add(sd); }
+  const bp = new THREE.Mesh(new THREE.BoxGeometry(2.44, .46, .06), dM); bp.position.set(0, .58, -.44); g.add(bp);
+  const drw = new THREE.Mesh(new THREE.BoxGeometry(1.0, .26, .05), dD); drw.position.set(.6, .55, .47); g.add(drw);
+  const hnd = new THREE.Mesh(new THREE.TorusGeometry(.06, .012, 6, 12), brass5); hnd.position.set(.6, .55, .5); g.add(hnd);
+  // tape recorder: case, two reels, a row of buttons
+  const rec = new THREE.Mesh(new THREE.BoxGeometry(.42, .12, .3), new THREE.MeshStandardMaterial({ color: 0x3a3a3c, roughness: .55, metalness: .3 }));
+  rec.position.set(.62, .91, -.05); rec.castShadow = !isTouch; g.add(rec);
+  for (const dx of [-.1, .1]) { const reel = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .02, 12), new THREE.MeshStandardMaterial({ color: 0x9a9a96, metalness: .7, roughness: .35 })); reel.position.set(.62 + dx, .98, -.05); g.add(reel); }
+  for (let i = 0; i < 4; i++) { const btn = new THREE.Mesh(new THREE.BoxGeometry(.035, .02, .03), new THREE.MeshStandardMaterial({ color: i ? 0x8d949a : 0xb04030, metalness: .6, roughness: .4 })); btn.position.set(.48 + i * .055, .98, .1); g.add(btn); }
+  // papers, inkwell and an oil lamp
+  for (let i = 0; i < 3; i++) { const pp = new THREE.Mesh(new THREE.BoxGeometry(.3, .006, .22), new THREE.MeshStandardMaterial({ color: 0xd8c9a4, roughness: 1 })); pp.position.set(-.9 + i * .06, .856 + i * .006, -.1 + i * .05); pp.rotation.y = .1 * i; g.add(pp); }
+  const ink = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, .07, 10), new THREE.MeshStandardMaterial({ color: 0x1c1c22, roughness: .4 })); ink.position.set(-.45, .89, .12); g.add(ink);
+  const lampB = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.09, .01], [.12, .05], [.07, .1], [.05, .12]].map(q => new THREE.Vector2(q[0], q[1])), 14), brass5); lampB.position.set(-1.06, .85, -.16); g.add(lampB);
+  const glass2 = new THREE.Mesh(new THREE.CylinderGeometry(.055, .07, .14, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xffe6b0, emissive: 0xffb050, emissiveIntensity: 1.1, roughness: .2, transparent: true, opacity: .8, side: THREE.DoubleSide })); glass2.position.set(-1.06, 1.0, -.16); g.add(glass2);
+  (window.__camProps = window.__camProps || []).push(top);
+  walls.push({ minX: -9.9, maxX: -7.3, minZ: -7.4, maxZ: -6.4, id: 'fdesk', lvl: 0 });
+}
+{
+  // bookcase with rows of books
+  const bM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x4e3520, roughness: .86 });
+  const g = new THREE.Group(); g.position.set(-3.2, 0, -7.25); scene.add(g);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.2, .06), bM); back.position.set(0, 1.1, -.34); g.add(back);
+  for (const a2 of [-1, 1]) { const sd = new THREE.Mesh(new THREE.BoxGeometry(.08, 2.2, .74), bM); sd.position.set(a2 * 1.46, 1.1, 0); sd.castShadow = !isTouch; g.add(sd); }
+  const crown2 = new THREE.Mesh(new THREE.BoxGeometry(3.12, .1, .8), bM); crown2.position.y = 2.22; crown2.castShadow = !isTouch; g.add(crown2);
+  for (const y of [.06, .52, .98, 1.44, 1.9]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(2.92, .05, .72), bM); sh.position.set(0, y, 0); sh.receiveShadow = !isTouch; g.add(sh); }
+  const bookCols = [0x7a2a22, 0x2b3f5c, 0x3e5a2a, 0x6b4a2c, 0x8a6a3a, 0x4a2a3a, 0x2a4a4a, 0x8a3a1a];
+  const bkM = bookCols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .92 }));
+  for (let sh = 0; sh < 4; sh++) {
+    let bx = -1.4; const y0 = [.08, .54, 1.0, 1.46][sh];
+    while (bx < 1.32) {
+      const w = .045 + Math.random() * .07, h = .26 + Math.random() * .12;
+      if (Math.random() < .12) { bx += .12; continue; }
+      const bk = new THREE.Mesh(new THREE.BoxGeometry(w, h, .2), bkM[(Math.random() * bkM.length) | 0]);
+      bk.position.set(bx + w / 2, y0 + h / 2, .04); bk.castShadow = !isTouch;
+      if (Math.random() < .1) bk.rotation.z = .16;
+      g.add(bk); bx += w + .008;
+    }
+  }
+  (window.__camProps = window.__camProps || []).push(back);
+  walls.push({ minX: -4.72, maxX: -1.68, minZ: -7.62, maxZ: -6.88, id: 'bookcase', lvl: 0 });
+}
+{
+  // divan with bolsters
+  const fr = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x4a2e1a, roughness: .85 });
+  const cu = new THREE.MeshStandardMaterial({ color: 0x5a3a3a, map: seatFabricTex, roughness: .98 });
+  const g = new THREE.Group(); g.position.set(-7, 0, -2.2); scene.add(g);
+  const base2 = new THREE.Mesh(new THREE.BoxGeometry(1.9, .3, 1.0), fr); base2.position.y = .18; base2.castShadow = !isTouch; g.add(base2);
+  const seat2 = new THREE.Mesh(new THREE.BoxGeometry(1.78, .22, .92), cu); seat2.position.y = .44; seat2.castShadow = !isTouch; g.add(seat2);
+  const back2 = new THREE.Mesh(new THREE.BoxGeometry(1.78, .5, .18), cu); back2.position.set(0, .72, -.37); back2.rotation.x = -.1; back2.castShadow = !isTouch; g.add(back2);
+  for (const a2 of [-1, 1]) { const bol = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .5, 12), cu); bol.rotation.z = Math.PI / 2; bol.position.set(a2 * .66, .62, -.18); g.add(bol); }
+  (window.__camProps = window.__camProps || []).push(base2);
+  walls.push({ minX: -7.95, maxX: -6.05, minZ: -2.7, maxZ: -1.7, id: 'divan', lvl: 0 });
+}
 // kitchen worktop and cabinets
 {
   // Kitchen: base cabinets with doors, a stone worktop, a sink and jars.
