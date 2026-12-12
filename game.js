@@ -559,7 +559,55 @@ addDoor(-6.2, 0, 1.4, -Math.PI / 2 * .95); addDoor(3.6, 0, 1.4, Math.PI / 2 * .9
 // front door frame + rug
 {
   const d = new THREE.Mesh(new THREE.BoxGeometry(2.8, .2, .3), doorFrameMat); d.position.set(2, 2.5, 8); scene.add(d);
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(4, 3), new THREE.MeshStandardMaterial({ color: 0x7a2a22, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(4, .02, 4); scene.add(rug);
+  // woven kilim carpet: the flat plane rug z-fought with the floor and vanished
+  const kilimTex = canvasTex(512, 384, (x, w, h) => {
+    x.fillStyle = '#7a2a22'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#2b3f5c'; x.fillRect(8, 8, w - 16, 30); x.fillRect(8, h - 38, w - 16, 30);
+    x.fillStyle = '#e8d6b0'; x.fillRect(8, 40, w - 16, 7); x.fillRect(8, h - 47, w - 16, 7);
+    x.strokeStyle = '#e8d6b0'; x.lineWidth = 4; x.beginPath();
+    for (let i = 0; i <= 18; i++) { const px = 14 + i * (w - 28) / 18; x.lineTo(px, 62 + (i % 2 ? 20 : 0)); }
+    x.stroke();
+    x.beginPath(); for (let i = 0; i <= 18; i++) { const px = 14 + i * (w - 28) / 18; x.lineTo(px, h - 62 - (i % 2 ? 20 : 0)); } x.stroke();
+    const cx = w / 2, cy = h / 2;
+    [[150, '#e8d6b0'], [116, '#2b3f5c'], [78, '#c58b3a'], [42, '#7a2a22']].forEach(([r, c]) => {
+      x.fillStyle = c; x.beginPath(); x.moveTo(cx, cy - r * .72); x.lineTo(cx + r * 1.35, cy); x.lineTo(cx, cy + r * .72); x.lineTo(cx - r * 1.35, cy); x.closePath(); x.fill();
+    });
+    for (const sx of [cx - 176, cx + 176]) {
+      x.fillStyle = '#e8d6b0'; x.beginPath(); x.moveTo(sx, cy - 44); x.lineTo(sx + 50, cy); x.lineTo(sx, cy + 44); x.lineTo(sx - 50, cy); x.closePath(); x.fill();
+      x.fillStyle = '#2b3f5c'; x.beginPath(); x.moveTo(sx, cy - 20); x.lineTo(sx + 24, cy); x.lineTo(sx, cy + 20); x.lineTo(sx - 24, cy); x.closePath(); x.fill();
+    }
+    noise(x, w, h, 6000, .1);
+  });
+  const carpet = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.8), new THREE.MeshStandardMaterial({ map: kilimTex, roughness: .98 }));
+  carpet.rotation.x = -Math.PI / 2; carpet.position.set(1.7, .06, 4.9); carpet.receiveShadow = true; scene.add(carpet);
+  // low tea table on the carpet: brass tray, two cups, a pot
+  {
+    const tg = new THREE.Group(); tg.position.set(.25, 0, 3.25); scene.add(tg);
+    const tw = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x5b3a22, roughness: .8 });
+    const top2 = new THREE.Mesh(new THREE.BoxGeometry(.95, .07, .95), tw); top2.position.y = .34; top2.castShadow = !isTouch; tg.add(top2);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, .34, 8), tw); lg.position.set(a * .4, .17, b * .4); lg.castShadow = !isTouch; tg.add(lg); }
+    const brass2 = new THREE.MeshStandardMaterial({ color: 0xb08a42, metalness: .75, roughness: .3 });
+    const tray = new THREE.Mesh(new THREE.CylinderGeometry(.33, .3, .04, 20), brass2); tray.position.y = .4; tg.add(tray);
+    const rimT = new THREE.Mesh(new THREE.TorusGeometry(.33, .022, 6, 22), brass2); rimT.rotation.x = Math.PI / 2; rimT.position.y = .42; tg.add(rimT);
+    [[-.11, .1], [.12, -.06]].forEach(([dx, dz]) => { const cup = new THREE.Mesh(new THREE.CylinderGeometry(.055, .04, .075, 12), new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: .5 })); cup.position.set(dx, .45, dz); tg.add(cup); });
+    const pot2 = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.1, .01], [.14, .08], [.12, .18], [.07, .22], [.05, .25]].map(q => new THREE.Vector2(q[0], q[1])), 14), brass2); pot2.position.set(.02, .42, -.02); pot2.castShadow = !isTouch; tg.add(pot2);
+    walls.push({ minX: .25 - .48, maxX: .25 + .48, minZ: 3.25 - .48, maxZ: 3.25 + .48, id: 'teatable', lvl: 0 });
+  }
+  // kilim hanging on the wall beside the door
+  {
+    const hang = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.15), new THREE.MeshStandardMaterial({ map: kilimTex, roughness: 1, side: THREE.DoubleSide }));
+    hang.position.set(.7, 1.78, .16); scene.add(hang);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.86, 8), new THREE.MeshStandardMaterial({ color: 0x3f2a18, roughness: .8 }));
+    rod.rotation.z = Math.PI / 2; rod.position.set(.7, 2.4, .19); scene.add(rod);
+  }
+  // hanging brass lamp over the carpet
+  {
+    const lg = new THREE.Group(); lg.position.set(1.7, 0, 4.6); scene.add(lg);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .55, 6), new THREE.MeshStandardMaterial({ color: 0x1c1610 })); cord.position.y = 2.62; lg.add(cord);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(.14, .34, .3, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0x9a7434, metalness: .6, roughness: .45, side: THREE.DoubleSide })); shade.position.y = 2.3; lg.add(shade);
+    const bulb2 = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); bulb2.position.y = 2.16; lg.add(bulb2);
+    const lampL = new THREE.PointLight(0xffc070, isTouch ? 1.7 : 2.8, 8.5, 1.8); lampL.position.set(1.7, 2.1, 4.6); scene.add(lampL); window.__c1lamp = lampL;
+  }
 }
 // furniture (box props, with collision)
 const props = [];
@@ -611,7 +659,47 @@ tableBowl.position.set(1.95,.87,6.72);tableBowl.castShadow=!isTouch;scene.add(ta
  [-5.8,-1.8,2.2,6.2].forEach(x=>{const beam=new THREE.Mesh(new THREE.BoxGeometry(.16,.18,15.6),beamMat);beam.position.set(x,2.88,0);beam.castShadow=!isTouch;scene.add(beam);});
 }
 // living room
-tableProp(2.4, 6.5, 1.75, .92, .82, wood); prop(5.4, 2.2, 2.4, .8, 1.1, cloth(0x3a4a5a)); prop(-1.9, 3.0, .9, 1.4, .9, cloth(0x6a3a2a)); prop(-1.8, 7.2, .6, 1.8, 1.4, wood);
+tableProp(2.4, 6.5, 1.75, .92, .82, wood);
+// The first room the player sees: real furniture instead of coloured boxes.
+{
+  const frM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6a4a2c, roughness: .86 });
+  const fab = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, roughness: .96 }), fab2 = new THREE.MeshStandardMaterial({ color: 0x46586c, roughness: .96 });
+  const W = 2.4, D = 1.1, sx0 = 5.4, sz0 = 2.2, g = new THREE.Group(); g.position.set(sx0, 0, sz0); scene.add(g);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, .26, 8), frM); l.position.set(a * (W / 2 - .16), .13, b * (D / 2 - .16)); l.castShadow = !isTouch; g.add(l); }
+  const base = new THREE.Mesh(new THREE.BoxGeometry(W, .2, D), frM); base.position.y = .36; base.castShadow = !isTouch; g.add(base);
+  for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(W / 3 - .06, .17, D - .26), fab); c.position.set(-W / 3 + i * W / 3, .55, 0); c.castShadow = !isTouch; g.add(c); }
+  for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(W / 3 - .06, .46, .16), fab2); c.position.set(-W / 3 + i * W / 3, .88, -D / 2 + .1); c.rotation.x = -.1; c.castShadow = !isTouch; g.add(c); }
+  for (const a of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(.14, .48, D), frM); arm.position.set(a * (W / 2 - .07), .64, 0); arm.castShadow = !isTouch; g.add(arm); }
+  const throwC = new THREE.Mesh(new THREE.BoxGeometry(.52, .04, .92), new THREE.MeshStandardMaterial({ color: 0x8a2a26, roughness: 1 })); throwC.position.set(-W / 2 + .34, .9, 0); throwC.rotation.z = .05; g.add(throwC);
+  walls.push({ minX: sx0 - W / 2, maxX: sx0 + W / 2, minZ: sz0 - D / 2, maxZ: sz0 + D / 2, id: 'sofa', lvl: 0 });
+}
+{
+  const cabM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6a3a2a, roughness: .82 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb08a42, metalness: .7, roughness: .35 });
+  const g = new THREE.Group(); g.position.set(-1.9, 0, 3.0); scene.add(g);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.3, .86), cabM); body.position.y = .68; body.castShadow = !isTouch; g.add(body);
+  const topSlab = new THREE.Mesh(new THREE.BoxGeometry(1.0, .07, .96), cabM); topSlab.position.y = 1.37; topSlab.castShadow = !isTouch; g.add(topSlab);
+  for (const a of [-1, 1]) {
+    const door = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.06, .04), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7d4632, roughness: .8 }));
+    door.position.set(a * .22, .72, .44); g.add(door);
+    const kn = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), brass); kn.position.set(a * .06, .72, .47); g.add(kn);
+  }
+  const feet = new THREE.Mesh(new THREE.BoxGeometry(.82, .1, .78), cabM); feet.position.y = .05; g.add(feet);
+  walls.push({ minX: -2.35, maxX: -1.45, minZ: 2.57, maxZ: 3.43, id: 'cabinet', lvl: 0 });
+}
+{
+  const shM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x5e4229, roughness: .9 });
+  const g = new THREE.Group(); g.position.set(-1.8, 0, 7.2); scene.add(g);
+  for (const a of [-1, 1]) { const side = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.78, 1.34), shM); side.position.set(a * .27, .89, 0); side.castShadow = !isTouch; g.add(side); }
+  const back = new THREE.Mesh(new THREE.BoxGeometry(.5, 1.78, .04), shM); back.position.set(0, .89, -.66); g.add(back);
+  for (const y of [.12, .56, 1.0, 1.44, 1.76]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(.56, .05, 1.32), shM); sh.position.y = y; sh.castShadow = !isTouch; g.add(sh); }
+  const potM = new THREE.MeshStandardMaterial({ color: 0x9b5738, roughness: .85 }), potM2 = new THREE.MeshStandardMaterial({ color: 0x806044, roughness: .85 });
+  [[.62, .55, 0], [.62, -.42, 1], [1.06, .2, 1], [1.5, -.3, 0], [1.5, .46, 1]].forEach(([y, z, v]) => {
+    const p2 = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.11, .02], [.16, .1], [.15, .2], [.1, .26], [.07, .28]].map(q => new THREE.Vector2(q[0], q[1])), 12), v ? potM2 : potM);
+    p2.position.set(0, y + .03, z); p2.castShadow = !isTouch; g.add(p2);
+  });
+  walls.push({ minX: -2.15, maxX: -1.45, minZ: 6.5, maxZ: 7.9, id: 'shelf2', lvl: 0 });
+}
 // karim room
 // Real timber bed with sprung frame, mattress, stitched quilt, pillow and headboard.
 {
@@ -637,8 +725,9 @@ prop(13.8, -7, 1.3, 1.3, 1.3, wood); prop(14.2, -3, 1.0, 1.0, 1.0, wood); prop(1
 
 // interior lights
 const lights = [];
+if (window.__c1lamp) lights.push({ l: window.__c1lamp, base: window.__c1lamp.intensity, lvl: 0 });
 function room(x, z, col, int, dist = 12, lvl = 0) { const l = new THREE.PointLight(col, int, dist, 1.6); l.position.set(x, lvl * FH + 2.4, z); scene.add(l); lights.push({ l, base: int, lvl }); const bulb = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 6), new THREE.MeshBasicMaterial({ color: col })); bulb.position.copy(l.position); scene.add(bulb); return l; }
-room(4, 4, 0xffc27a, 14); room(-6.5, 4, 0xffc27a, 9); room(-5.5, -4, 0xffb060, 9); room(4.5, -4, 0xffc27a, 12);
+room(4, 4, 0xffc27a, 10); room(-6.5, 4, 0xffc27a, 9); room(-5.5, -4, 0xffb060, 9); room(4.5, -4, 0xffc27a, 12);
 const storeLight = room(12.5, -5, 0x8fb0ff, 0, 8); lights.pop();
 
 // ================= UPPER FLOOR: stairs + library =================
@@ -1623,9 +1712,9 @@ function makeChair(x,z,ry=0){
  const add=(geo,mat,px,py,pz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(px,py,pz);m.castShadow=m.receiveShadow=!isTouch;g.add(m);return m;};
  add(new THREE.BoxGeometry(.72,.12,.72),fabric,0,.52,0);
  for(const sx of [-1,1])for(const sz of [-1,1])add(new THREE.BoxGeometry(.085,.5,.085),woodC,sx*.29,.25,sz*.29);
- add(new THREE.BoxGeometry(.72,.72,.10),woodC,0,.91,-.31);
- for(const sx of [-1,1])add(new THREE.BoxGeometry(.07,.65,.08),woodC,sx*.29,.88,-.31);
- add(new THREE.BoxGeometry(.62,.08,.08),woodC,0,1.23,-.31);
+ for(const sy of [.70,.94,1.16])add(new THREE.BoxGeometry(.56,.085,.07),woodC,0,sy,-.31);
+ for(const sx of [-1,1])add(new THREE.BoxGeometry(.07,.62,.08),woodC,sx*.29,.93,-.31);
+ add(new THREE.BoxGeometry(.64,.09,.09),woodC,0,1.26,-.31);
  g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
  walls.push({minX:x-.39,maxX:x+.39,minZ:z-.39,maxZ:z+.39,id:'chair',lvl:0});
  const item={x,z,ry,g};chairs.push(item);
