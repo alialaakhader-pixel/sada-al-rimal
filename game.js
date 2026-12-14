@@ -82,9 +82,11 @@ scene.add(hemi);
 const moonLight = new THREE.DirectionalLight(0xa9c2ff, 0);
 moonLight.position.set(-138, 62, -228);
 moonLight.castShadow = true;
-moonLight.shadow.mapSize.set(1024, 1024);
-Object.assign(moonLight.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 40, far: 430 });
-moonLight.shadow.bias = -0.0007; moonLight.shadow.normalBias = .05;
+// A tight frustum around the player keeps the moon shadow crisp enough to read
+// on open sand instead of dissolving into the noise of a wide map.
+moonLight.shadow.mapSize.set(2048, 2048);
+Object.assign(moonLight.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 200, far: 360 });
+moonLight.shadow.bias = -0.0004; moonLight.shadow.normalBias = .02;
 moonLight.shadow.camera.updateProjectionMatrix();
 scene.add(moonLight, moonLight.target);
 
@@ -139,17 +141,22 @@ const sandFine = canvasTex(512, 512, (x, w, h) => {
   for (let i = 0; i < 9000; i++) { const g = Math.random(); x.fillStyle = `rgba(${g < .5 ? '86,58,30' : '255,232,196'},${Math.random() * .16})`; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2.2, 1 + Math.random() * 2.2); }
   for (let i = 0; i < 220; i++) { x.strokeStyle = `rgba(${Math.random() < .5 ? '120,80,40' : '244,220,184'},${.03 + Math.random() * .05})`; x.lineWidth = .5 + Math.random() * .8; const y = Math.random() * h, len = 20 + Math.random() * 90, x0 = Math.random() * w; x.beginPath(); x.moveTo(x0, y); x.quadraticCurveTo(x0 + len * .5, y + (Math.random() - .5) * 8, x0 + len, y); x.stroke(); }
 }, [400, 400]);
+// Broad moonlit patches: soft overlapping radial blobs, never straight bands.
+// Hard-edged strips on sand read as painted stripes, so every edge here fades out.
 const duneTex = canvasTex(1024, 1024, (x, w, h) => {
-  x.fillStyle = 'rgba(0,0,0,0)'; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 26; i++) {
-    const y = (i / 26) * h + Math.random() * 26, amp = 20 + Math.random() * 60, wd = 60 + Math.random() * 220;
-    const grad = x.createLinearGradient(0, y - amp, 0, y + amp);
-    grad.addColorStop(0, 'rgba(255,240,214,.55)'); grad.addColorStop(.5, 'rgba(255,240,214,0)'); grad.addColorStop(1, 'rgba(58,36,16,.42)');
-    x.fillStyle = grad; x.beginPath(); x.moveTo(0, y);
-    for (let px = 0; px <= w; px += 16) x.lineTo(px, y + Math.sin(px / wd * Math.PI * 2 + i) * amp * .5);
-    x.lineTo(w, y + amp); x.lineTo(0, y + amp); x.closePath(); x.fill();
+  x.clearRect(0, 0, w, h);
+  for (let i = 0; i < 38; i++) {
+    const cx = Math.random() * w, cy = Math.random() * h, r = 110 + Math.random() * 230;
+    const light = Math.random() < .5;
+    const col = light ? '255,240,214' : '40,27,16';
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, 'rgba(' + col + ',' + (light ? .13 : .19) + ')');
+    g.addColorStop(.55, 'rgba(' + col + ',' + (light ? .05 : .08) + ')');
+    g.addColorStop(1, 'rgba(' + col + ',0)');
+    x.save(); x.translate(cx, cy); x.rotate(Math.random() * 3.14); x.scale(1, .45 + Math.random() * .55); x.translate(-cx, -cy);
+    x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, 6.3); x.fill(); x.restore();
   }
-}, [7, 7]);
+}, [1, 1]);
 const groundGeo = new THREE.PlaneGeometry(1200, 1200, 110, 110);
 { const pa = groundGeo.attributes.position;
   for (let i = 0; i < pa.count; i++) {
@@ -167,7 +174,7 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
 { const ov = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ map: duneTex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }));
   ov.rotation.x = -Math.PI / 2; ov.position.y = .02; ov.renderOrder = .5; scene.add(ov); }
 // stones and dry scrub so the ground is not a bare coloured plane
-{ const sg = new THREE.DodecahedronGeometry(.26, 0), sm = new THREE.MeshStandardMaterial({ color: 0x9c9180, roughness: 1, flatShading: true });
+{ const sg = new THREE.DodecahedronGeometry(.26, 0), sm = new THREE.MeshStandardMaterial({ color: 0x6d6353, roughness: 1, flatShading: true });
   const im = new THREE.InstancedMesh(sg, sm, 140); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler();
   for (let i = 0; i < 140; i++) {
     // Cluster the stones in a few groups: an even scatter reads as noise, groups
@@ -182,7 +189,7 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
   // Dry desert scrub: a clump of thin straw-coloured spikes, not a solid blob.
   // Small, sparse and dry, so it reads as scrub instead of a rock painted green.
   { const twig = new THREE.ConeGeometry(.045, .60, 4, 1);
-    const twigM = new THREE.MeshStandardMaterial({ color: 0x6d5c3e, roughness: 1 });
+    const twigM = new THREE.MeshStandardMaterial({ color: 0x4e412a, roughness: 1 });
     const CLU = [[36, 22], [47, 40], [61, 18], [74, 38], [55, 33], [82, 28]];
     const n = CLU.length, per = 7;
     const bi = new THREE.InstancedMesh(twig, twigM, n * per);
@@ -193,7 +200,7 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
         const a = Math.random() * Math.PI * 2, r = Math.random() * .26;
         P.set(cx + Math.cos(a) * r, .30 * sc, cz + Math.sin(a) * r);
         E.set((Math.random() - .5) * .55, Math.random() * 3, (Math.random() - .5) * .55);
-        Q.setFromEuler(E); S.set(sc, sc * (.65 + Math.random() * .8), sc);
+        Q.setFromEuler(E); S.set(sc, sc * (.85 + Math.random() * 1.0), sc);
         M.compose(P, Q, S); bi.setMatrixAt(k++, M);
       }
     }
@@ -521,7 +528,7 @@ function retargetClip(clip, srcRoot, rig) {
   }
   return tracks.length ? new THREE.AnimationClip('mummy_walk', clip.duration, tracks) : null;
 }
-let mummyGLB = null, mummyLoading = false;
+let mummyGLB = null, mummyLoading = false, obeliskReady = false;
 function loadMummyModel(g, bar) {
   const apply = src => {
     const m = skClone(src);
@@ -2393,6 +2400,7 @@ function buildVillage() {
     const glow = new THREE.PointLight(0xffb066, 3.2, 9, 1.8); glow.position.set(0, 1.25, 0); g.add(glow);
   }, undefined, e => console.warn('village npc failed', e));
   // obelisk landmark: model provided by the owner (credit in credits.html), textures downscaled for mobile
+  obeliskReady = false;
   loader.load('assets/props/obelisk.glb', gltf => {
     const m = gltf.scene;
     m.traverse(o => { if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
@@ -2404,7 +2412,8 @@ function buildVillage() {
     const ol = new THREE.PointLight(0xffbb66, 7, 17, 1.8); ol.position.set(0, 1.1, 0); g.add(ol);
     const otop = new THREE.PointLight(0xffd08a, 9, 18, 1.8); otop.position.set(0, 6.0, 3.2); g.add(otop);
     walls.push({ minX: 64.85, maxX: 67.15, minZ: 22.85, maxZ: 25.15, id: 'obelisk', lvl: 0 });
-  }, undefined, e => console.warn('obelisk failed', e));
+    obeliskReady = true;
+  }, undefined, e => { obeliskReady = true; console.warn('obelisk failed', e); });
   // Stepped stone base under the obelisk and a moonlit pool around it, so the
   // landmark reads as built into the square instead of dropped on the sand.
   { const stM = new THREE.MeshStandardMaterial({ map: wallTex, color: 0x9c8a6c, roughness: 1 });
@@ -2513,11 +2522,24 @@ function talkGuard() {
   let i = 0; const show = () => { if (i < lines.length) panel(lines[i], [['التالي', () => { i++; show(); }]]); else { S.talked = true; S.ch2done = true; objective(); sfxWin(); panel('<h3>نهاية الفصل الثالث: القرية الصامتة</h3>الفصل الرابع: <b>السراديب</b>.', [['كمل استكشاف', closePanel], ['ارجع من الأول', () => location.reload()]]); } }; show();
 }
 function startVillageChapter() {
+  // Never open the village before the character model exists: the scene used to
+  // come up with an invisible player while the GLB was still downloading.
+  if (!heroVisualRoot && (startVillageChapter._t = (startVillageChapter._t || 0) + 1) < 80) { setTimeout(startVillageChapter, 400); return; }
   closePanel(); S.ch = 2; enemies.length = 0; villageEnemyDone = false; const f = $('fade'); f.style.opacity = 1;
+  // Warm the mummy model during chapter two so it is already in memory by the
+  // time the catacombs open instead of appearing after the door closes.
+  if (!mummyGLB && !mummyLoading) { mummyLoading = true; loader.load('assets/char/Mummy.glb', g => { if (!mummyGLB) mummyGLB = g.scene; mummyLoading = false; }, undefined, () => { mummyLoading = false; }); }
   setTimeout(() => {
     lights.forEach(o => { o.l.visible = false; }); if (window.__nicheLight) window.__nicheLight.visible = false; buildVillage(); level = 0; player.position.set(36, 0, 26); player.rotation.y = Math.PI / 2; look.yaw = yaw = -Math.PI / 2; snapCam = true;
-    scene.fog.color.set(0x101a2e); scene.fog.density = .0085; ground.material.color.setHex(0x8c8ba0); skyMat.uniforms.n.value = 1; sun.intensity = .10; sun.color.set(0x7788cc); hemi.intensity = .20; hemi.color.set(0x3a4a7a); moonLight.intensity = 1.5; scene.environmentIntensity = .08; renderer.toneMappingExposure = .9;
-    if (!flashOn) toggleFlash(); objective(); f.style.opacity = 0; sub('الفصل التاني: القرية الصامتة. الليل نزل، والقرية ساكتة... شغل الكشاف.', 7000);
+    scene.fog.color.set(0x101a2e); scene.fog.density = .0085; ground.material.color.setHex(0x8c8ba0); skyMat.uniforms.n.value = 1; sun.intensity = .10; sun.color.set(0x7788cc); hemi.intensity = .13; hemi.color.set(0x3a4a7a); moonLight.intensity = 2.5; scene.environmentIntensity = .08; renderer.toneMappingExposure = .9;
+    // Keep the fade black until the village landmarks are actually in the scene,
+    // otherwise the obelisk and the palms pop in a second after the player arrives.
+    const t0 = performance.now();
+    const reveal = () => {
+      if (!obeliskReady && performance.now() - t0 < 7000) { setTimeout(reveal, 120); return; }
+      if (!flashOn) toggleFlash(); objective(); f.style.opacity = 0; sub('الفصل التاني: القرية الصامتة. الليل نزل، والقرية ساكتة... شغل الكشاف.', 7000);
+    };
+    reveal();
   }, 1400);
 }
 
@@ -2598,6 +2620,7 @@ function armOverlay(dt) {
 }
 let crawlPh = 0;
 function crawlOverlay(dt) {
+  if (playerContactShadow) playerContactShadow.visible = !!heroVisualRoot;
   if (!heroVisualRoot) return;
   // The authored LieDown/LieIdle clips already place the body on the floor.
   // Never rotate the whole character root: that pivots around the feet and
@@ -3744,6 +3767,9 @@ function startChapter5() {
   starDiscs.forEach(d => { d.v = 0; d.g.rotation.z = 0; });
   if (starGate) { starGate.open = false; starGate.t = 0; starGate.pivot.position.y = 0; starGate.col.open = false; }
   const f = $('fade'); f.style.opacity = 1;
+  // Warm the mummy model during chapter two so it is already in memory by the
+  // time the catacombs open instead of appearing after the door closes.
+  if (!mummyGLB && !mummyLoading) { mummyLoading = true; loader.load('assets/char/Mummy.glb', g => { if (!mummyGLB) mummyGLB = g.scene; mummyLoading = false; }, undefined, () => { mummyLoading = false; }); }
   setTimeout(() => {
     lights.forEach(o => { o.l.visible = false; });
     buildStarHall(); level = 0;
@@ -3889,6 +3915,9 @@ function startChapter6() {
   if (sunGate) { sunGate.open = false; sunGate.t = 0; sunGate.pivot.position.y = 0; sunGate.col.open = false; }
   enemies.length = 0;
   const f = $('fade'); f.style.opacity = 1;
+  // Warm the mummy model during chapter two so it is already in memory by the
+  // time the catacombs open instead of appearing after the door closes.
+  if (!mummyGLB && !mummyLoading) { mummyLoading = true; loader.load('assets/char/Mummy.glb', g => { if (!mummyGLB) mummyGLB = g.scene; mummyLoading = false; }, undefined, () => { mummyLoading = false; }); }
   setTimeout(() => {
     lights.forEach(o => { o.l.visible = false; });
     buildSunTemple(); level = 0;
