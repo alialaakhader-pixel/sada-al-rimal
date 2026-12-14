@@ -2404,13 +2404,13 @@ function buildVillage() {
   loader.load('assets/props/obelisk.glb', gltf => {
     const m = gltf.scene;
     m.traverse(o => { if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
-      if (o.material) { o.material.metalness = .08; o.material.roughness = .92; o.material.metalnessMap = null; o.material.envMapIntensity = .4; o.material.emissive = new THREE.Color(0x241a12); o.material.emissiveIntensity = .85; o.material.needsUpdate = true; } });
+      if (o.material) { o.material.metalness = .08; o.material.roughness = .92; o.material.metalnessMap = null; o.material.envMapIntensity = .4; o.material.emissive = new THREE.Color(0x3a2415); o.material.emissiveIntensity = 1.15; o.material.needsUpdate = true; } });
     m.traverse(o => { if (o.isMesh) o.castShadow = true; });
     const g = new THREE.Group(); g.add(m); g.position.set(66, .34, 24); g.rotation.y = .42; scene.add(g);
     blobShadow(g, 2.4, 2.4, .55);
     groundChild(g, m, 9);
-    const ol = new THREE.PointLight(0xffbb66, 7, 17, 1.8); ol.position.set(0, 1.1, 0); g.add(ol);
-    const otop = new THREE.PointLight(0xffd08a, 9, 18, 1.8); otop.position.set(0, 6.0, 3.2); g.add(otop);
+    const ol = new THREE.PointLight(0xffbb66, 16, 22, 1.8); ol.position.set(1.9, 1.5, 1.9); g.add(ol);
+    const otop = new THREE.PointLight(0xffd08a, 18, 24, 1.8); otop.position.set(1.5, 6.2, 2.2); g.add(otop);
     walls.push({ minX: 64.85, maxX: 67.15, minZ: 22.85, maxZ: 25.15, id: 'obelisk', lvl: 0 });
     obeliskReady = true;
   }, undefined, e => { obeliskReady = true; console.warn('obelisk failed', e); });
@@ -2571,6 +2571,9 @@ function flexAxes(bones) {
   return out;
 }
 let legPh = 0, airTuck = 0; const _wv = new THREE.Vector3();
+// scratch for the arm settle pass
+const _wv2 = new THREE.Vector3(), _want = new THREE.Vector3(), _axis = new THREE.Vector3();
+const _qA = new THREE.Quaternion(), _qP = new THREE.Quaternion(), _qPi = new THREE.Quaternion(), _qC = new THREE.Quaternion();
 // Knee and ankle flex on top of the clip: the walk keeps the knees moving and
 // the ankles roll with each stride, and the airborne phase tucks the legs
 // instead of leaving them straight.
@@ -2660,6 +2663,30 @@ function crawlOverlay(dt) {
   heroVisualRoot.rotation.x += (0 - heroVisualRoot.rotation.x) * k;
   heroVisualRoot.position.y += (gy - heroVisualRoot.position.y) * k;
   heroVisualRoot.position.z += (0 - heroVisualRoot.position.z) * k;
+  // Arms: the retargeted idle leaves them spread out sideways. Rather than guess
+  // at bone axes, measure the real upper-arm direction every frame and rotate the
+  // shoulder back toward a hanging arm, taking a slice of the error each frame.
+  if (curAct && heroBones && heroBones.upperarm_l && heroBones.upperarm_r && /idle|walk/i.test(curAct.getClip().name)) {
+    heroVisualRoot.updateMatrixWorld(true);
+    for (const side of ['l', 'r']) {
+      const up = heroBones['upperarm_' + side], fo = heroBones['forearm_' + side] || heroBones['hand_' + side];
+      if (!up || !fo || !up.parent) continue;
+      up.getWorldPosition(_wv); fo.getWorldPosition(_wv2);
+      const dir = _wv2.sub(_wv);
+      if (dir.lengthSq() < 1e-6) continue;
+      dir.normalize();
+      _want.set((side === 'l' ? 1 : -1) * .26, -.96, .06).normalize();
+      const ang = dir.angleTo(_want);
+      if (ang < .04) continue;
+      _axis.crossVectors(dir, _want);
+      if (_axis.lengthSq() < 1e-8) continue;
+      _axis.normalize();
+      _qA.setFromAxisAngle(_axis, ang * .8);
+      up.parent.getWorldQuaternion(_qP); _qPi.copy(_qP).invert();
+      _qC.copy(_qPi).multiply(_qA).multiply(_qP);
+      up.quaternion.premultiply(_qC);
+    }
+  }
   if (!isProne || !heroBones || acts.Crawl) return;
   // Gentle alternating limb effort on top of the LieIdle pose when the rig
   // has no dedicated crawl clip. Mixer refreshes the base pose each frame.
