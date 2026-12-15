@@ -171,8 +171,19 @@ const groundGeo = new THREE.PlaneGeometry(1200, 1200, 110, 110);
   groundGeo.computeVertexNormals(); }
 const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: sandFine, bumpMap: sandFine, bumpScale: 2.1, roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+let duneOverlay = null;
 { const ov = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ map: duneTex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }));
+  duneOverlay = ov;
   ov.rotation.x = -Math.PI / 2; ov.position.y = .02; ov.renderOrder = .5; scene.add(ov); }
+// The desert surface undulates by up to a few metres, so it pokes through any
+// interior built at y = 0 and swallows the character's legs. Hide it indoors.
+function setOutdoorSurface(v) {
+  // Sink the desert under the interior instead of hiding it: hiding leaves holes
+  // in rooms whose own floor does not reach the walls, and the sky shows through.
+  const y = v ? 0 : -3.4;
+  ground.position.y = y;
+  if (duneOverlay) duneOverlay.position.y = y + .02;
+}
 // stones and dry scrub so the ground is not a bare coloured plane
 { const sg = new THREE.DodecahedronGeometry(.26, 0), sm = new THREE.MeshStandardMaterial({ color: 0x6d6353, roughness: 1, flatShading: true });
   const im = new THREE.InstancedMesh(sg, sm, 140); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler();
@@ -535,7 +546,7 @@ function loadMummyModel(g, bar) {
     m.traverse(o => {
       if (!o.isMesh) return; o.castShadow = !isTouch; o.frustumCulled = false;
       if (o.material) { o.material = o.material.clone(); o.material.userData.e = 0x000000; o.material.userData.i = 0;
-        o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .55) * vec3(1.0,.95,.86) * .8;'); }; }
+        o.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .55) * vec3(1.0,.95,.86) * 1.02;'); }; }
     });
     g.children.slice().forEach(c => { if (c !== bar) g.remove(c); });
     g.add(m);
@@ -547,6 +558,13 @@ function loadMummyModel(g, bar) {
     // skeleton. Keep the bone map and let enemyTick's procedural gait drive it instead.
     g.userData.rig = rigBones(m);
     g.userData.mix = null;
+    // A key light travels with the mummy: the catacombs are lit by scattered wall
+    // lamps, and without this it reads as a dark statue instead of a body.
+    if (!g.userData.keyLight) {
+      const kl = new THREE.PointLight(0xffb877, 5.5, 11, 1.6);
+      kl.position.set(0, 2.1, 0.7);
+      g.add(kl); g.userData.keyLight = kl;
+    }
     g.updateMatrixWorld(true);
   };
   if (mummyGLB) return apply(mummyGLB);
@@ -2531,7 +2549,7 @@ function startVillageChapter() {
   if (!mummyGLB && !mummyLoading) { mummyLoading = true; loader.load('assets/char/Mummy.glb', g => { if (!mummyGLB) mummyGLB = g.scene; mummyLoading = false; }, undefined, () => { mummyLoading = false; }); }
   setTimeout(() => {
     lights.forEach(o => { o.l.visible = false; }); if (window.__nicheLight) window.__nicheLight.visible = false; buildVillage(); level = 0; player.position.set(36, 0, 26); player.rotation.y = Math.PI / 2; look.yaw = yaw = -Math.PI / 2; snapCam = true;
-    scene.fog.color.set(0x101a2e); scene.fog.density = .0085; ground.material.color.setHex(0x8c8ba0); skyMat.uniforms.n.value = 1; sun.intensity = .10; sun.color.set(0x7788cc); hemi.intensity = .13; hemi.color.set(0x3a4a7a); moonLight.intensity = 2.5; scene.environmentIntensity = .08; renderer.toneMappingExposure = .9;
+    scene.fog.color.set(0x101a2e); scene.fog.density = .0085; setOutdoorSurface(true); ground.material.color.setHex(0x8c8ba0); skyMat.uniforms.n.value = 1; sun.intensity = .10; sun.color.set(0x7788cc); hemi.intensity = .13; hemi.color.set(0x3a4a7a); moonLight.intensity = 2.5; scene.environmentIntensity = .08; renderer.toneMappingExposure = .9;
     // Keep the fade black until the village landmarks are actually in the scene,
     // otherwise the obelisk and the palms pop in a second after the player arrives.
     const t0 = performance.now();
@@ -3330,7 +3348,7 @@ function exitCatacombs() {
 function enterCatacombs() {
   closePanel(); S.ch = 3; enemies.length = 0; villageEnemyDone = false; const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
-    villageLights.forEach(l => l.visible = false); buildCatacombs(); level = 0; player.position.set(148.5, 0, 0); player.rotation.y = Math.PI / 2; look.yaw = yaw = Math.PI / 2; snapCam = true;
+    villageLights.forEach(l => l.visible = false); setOutdoorSurface(false); buildCatacombs(); level = 0; player.position.set(148.5, 0, 0); player.rotation.y = Math.PI / 2; look.yaw = yaw = Math.PI / 2; snapCam = true;
     scene.fog.color.set(0x0b0906); scene.fog.density = .055; skyMat.uniforms.n.value = 1; sun.intensity = .04; hemi.intensity = .10; hemi.color.set(0x6a5a44); scene.environmentIntensity = .04; renderer.toneMappingExposure = 1.05;
     if (!flashOn) toggleFlash();
     spawnHeal(153, 0); spawnFood(157, 4);
@@ -3655,6 +3673,7 @@ function startPyramidChapter() {
   const f=$('fade');f.style.opacity=1;
   setTimeout(()=>{
     lights.forEach(o=>{o.l.visible=false;});
+    setOutdoorSurface(false);
     buildPyramidChapter();level=0;
     player.position.set(106,0,0);player.rotation.y=Math.PI/2;look.yaw=yaw=Math.PI/2;look.pitch=pitch=.12;snapCam=true;
     scene.fog.color.set(0x100c08);scene.fog.density=.045;skyMat.uniforms.n.value=1;
