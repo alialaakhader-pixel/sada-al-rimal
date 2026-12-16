@@ -177,12 +177,16 @@ let duneOverlay = null;
   ov.rotation.x = -Math.PI / 2; ov.position.y = .02; ov.renderOrder = .5; scene.add(ov); }
 // The desert surface undulates by up to a few metres, so it pokes through any
 // interior built at y = 0 and swallows the character's legs. Hide it indoors.
+let horizonRidges = null;
 function setOutdoorSurface(v) {
   // Sink the desert under the interior instead of hiding it: hiding leaves holes
   // in rooms whose own floor does not reach the walls, and the sky shows through.
   const y = v ? 0 : -3.4;
   ground.position.y = y;
   if (duneOverlay) duneOverlay.position.y = y + .02;
+  // the far horizon cones are huge and their bases cut into the rooms, so they
+  // are hidden indoors rather than left to paint blue slabs across the floor
+  if (horizonRidges) horizonRidges.visible = !v;
 }
 // stones and dry scrub so the ground is not a bare coloured plane
 { const sg = new THREE.DodecahedronGeometry(.26, 0), sm = new THREE.MeshStandardMaterial({ color: 0x6d6353, roughness: 1, flatShading: true });
@@ -219,13 +223,14 @@ function setOutdoorSurface(v) {
 }
 // ---------- distant horizon: ridges, palms and haze so the desert does not end at a line ----------
 { const ridgeM = new THREE.MeshBasicMaterial({ color: 0x22304c, fog: true });
+  horizonRidges = new THREE.Group(); scene.add(horizonRidges);
   const ridgeM2 = new THREE.MeshBasicMaterial({ color: 0x18233a, fog: true });
   for (let i = 0; i < 26; i++) {
     const a = i / 26 * Math.PI * 2 + Math.random() * .12, dist = 150 + Math.random() * 120;
     const w = 80 + Math.random() * 150, hh = 7 + Math.random() * 15;
     const m = new THREE.Mesh(new THREE.ConeGeometry(w * .5, hh, 5, 1), i % 3 ? ridgeM : ridgeM2);
     m.position.set(62 + Math.cos(a) * dist, hh * .32, 32 + Math.sin(a) * dist);
-    m.rotation.y = Math.random() * 3; m.scale.z = .45 + Math.random() * .5; scene.add(m);
+    m.rotation.y = Math.random() * 3; m.scale.z = .45 + Math.random() * .5; horizonRidges.add(m);
   }
   const palmTrunk = new THREE.MeshStandardMaterial({ color: 0x4a3a26, roughness: 1 });
   const palmLeaf = new THREE.MeshStandardMaterial({ color: 0x33452c, roughness: .85, side: THREE.DoubleSide });
@@ -3245,60 +3250,167 @@ function brazier(x, z, y = 0) {
   catLights.push({ pos: new THREE.Vector3(x, 1.45, z), flame, base: 8.5 });
   return g;
 }
-// Carved wall reliefs and side sarcophagi, drawn procedurally so they are in the
-// scene the moment the room builds (the downloaded prop GLBs carry KTX2 textures
-// that stall behind the CDN transcoder, so they never arrive in time).
-let glyphTexCache = null;
-function glyphTex() {
-  if (glyphTexCache) return glyphTexCache;
-  glyphTexCache = canvasTex(256, 320, (c, w, h) => {
-    c.fillStyle = '#6b6252'; c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#443e31'; c.lineWidth = 7; c.strokeRect(9, 9, w - 18, h - 18);
-    c.strokeStyle = '#37322a'; c.lineWidth = 3;
-    for (let row = 0; row < 6; row++) {
-      const y = 26 + row * 46;
-      for (let i = 0; i < 4; i++) {
-        const x = 24 + i * 54, k = (row * 4 + i) % 5;
-        c.beginPath();
-        if (k === 0) c.arc(x + 15, y + 15, 11, 0, 6.3);
-        else if (k === 1) { c.moveTo(x, y); c.lineTo(x + 30, y); c.moveTo(x + 15, y); c.lineTo(x + 15, y + 30); }
-        else if (k === 2) c.rect(x, y, 29, 28);
-        else if (k === 3) { c.moveTo(x, y + 30); c.lineTo(x + 15, y); c.lineTo(x + 30, y + 30); c.closePath(); }
-        else { c.moveTo(x + 15, y); c.lineTo(x + 15, y + 30); c.arc(x + 15, y + 15, 9, 0, 6.3); }
-        c.stroke();
-      }
+// Hieroglyph painting: canvas paths that read as Egyptian signs (eye, ankh,
+// falcon, scarab, snake, boat, water, feather, sun, owl, djed, lotus, reed),
+// laid out in columns and registers like a tomb wall, so the hall does not
+// read as geometric symbols.
+function hg(c, k, x, y, s) {
+  const P = (pts, close, fill) => { c.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? c.lineTo(x + pts[i] * s, y + pts[i + 1] * s) : c.moveTo(x + pts[i] * s, y + pts[i + 1] * s); if (close) c.closePath(); fill ? c.fill() : c.stroke(); };
+  const A = (cx, cy, r, a0, a1, fill) => { c.beginPath(); c.arc(x + cx * s, y + cy * s, r * s, a0, a1); fill ? c.fill() : c.stroke(); };
+  switch (k) {
+    case 0: // wedjat eye
+      c.beginPath(); c.moveTo(x + .06 * s, y + .5 * s); c.quadraticCurveTo(x + .5 * s, y + .2 * s, x + .94 * s, y + .48 * s); c.quadraticCurveTo(x + .5 * s, y + .8 * s, x + .06 * s, y + .5 * s); c.stroke();
+      A(.5, .5, .12, 0, 6.3, true);
+      P([.08, .3, .9, .24], false, false);
+      c.beginPath(); c.moveTo(x + .9 * s, y + .6 * s); c.quadraticCurveTo(x + 1.02 * s, y + .82 * s, x + .82 * s, y + .92 * s); c.stroke();
+      P([.5, .78, .5, .98], false, false); break;
+    case 1: // ankh
+      A(.5, .24, .17, 0, 6.3, false); P([.5, .41, .5, 1], false, false); P([.24, .55, .76, .55], false, false); break;
+    case 2: // falcon
+      c.beginPath(); c.ellipse(x + .45 * s, y + .58 * s, .24 * s, .3 * s, -.15, 0, 6.3); c.stroke();
+      A(.62, .22, .13, 0, 6.3, false); P([.73, .22, .92, .28, .73, .34], true, true);
+      c.beginPath(); c.moveTo(x + .3 * s, y + .45 * s); c.quadraticCurveTo(x + .52 * s, y + .5 * s, x + .62 * s, y + .72 * s); c.stroke();
+      P([.38, .86, .38, 1, .5, .86, .5, 1], false, false); P([.28, .62, .12, .8], false, false); break;
+    case 3: // scarab
+      c.beginPath(); c.ellipse(x + .5 * s, y + .56 * s, .25 * s, .29 * s, 0, 0, 6.3); c.stroke();
+      A(.5, .22, .14, Math.PI, 2 * Math.PI, false); P([.5, .42, .5, .84], false, false);
+      P([.28, .4, .1, .26, .28, .56, .06, .5, .28, .7, .1, .84], false, false);
+      P([.72, .4, .9, .26, .72, .56, .94, .5, .72, .7, .9, .84], false, false); break;
+    case 4: // uraeus snake
+      c.beginPath(); c.moveTo(x + .2 * s, y + .95 * s); c.bezierCurveTo(x + .55 * s, y + .85 * s, x + .2 * s, y + .5 * s, x + .55 * s, y + .38 * s); c.bezierCurveTo(x + .78 * s, y + .3 * s, x + .78 * s, y + .2 * s, x + .62 * s, y + .16 * s); c.stroke();
+      A(.6, .16, .1, 0, 6.3, false); P([.52, .16, .3, .08], false, false); break;
+    case 5: // boat
+      c.beginPath(); c.moveTo(x + .04 * s, y + .58 * s); c.quadraticCurveTo(x + .5 * s, y + .95 * s, x + .96 * s, y + .56 * s); c.stroke();
+      P([.1, .6, .1, .3, .3, .3, .3, .6], false, false); P([.4, .6, .4, .26, .62, .26, .62, .6], false, false);
+      P([.72, .6, .72, .34], false, false); P([.2, .78, .2, .92], false, false); P([.55, .8, .55, .94], false, false); break;
+    case 6: // water
+      for (let r = 0; r < 3; r++) { const yy = .28 + r * .24; let d = ''; for (let i = 0; i <= 6; i++) d += (i ? 'L' : 'M') + (x + (.06 + i * .145) * s) + ' ' + (y + (yy + (i % 2 ? -.06 : .06)) * s) + ' '; c.beginPath(); c.stroke(new Path2D(d)); } break;
+    case 7: // maat feather
+      c.beginPath(); c.moveTo(x + .5 * s, y + .04 * s); c.quadraticCurveTo(x + .84 * s, y + .5 * s, x + .5 * s, y + .98 * s); c.quadraticCurveTo(x + .16 * s, y + .5 * s, x + .5 * s, y + .04 * s); c.stroke();
+      P([.5, .14, .5, .92], false, false); P([.5, .34, .68, .26], false, false); P([.5, .52, .7, .44], false, false); break;
+    case 8: // sun disk
+      A(.5, .5, .27, 0, 6.3, false); A(.5, .5, .1, 0, 6.3, true); P([.5, .2, .5, .04], false, false); P([.5, .8, .5, .96], false, false); break;
+    case 9: // owl
+      c.beginPath(); c.ellipse(x + .5 * s, y + .6 * s, .26 * s, .32 * s, 0, 0, 6.3); c.stroke();
+      A(.36, .3, .1, 0, 6.3, false); A(.64, .3, .1, 0, 6.3, false); A(.36, .3, .035, 0, 6.3, true); A(.64, .3, .035, 0, 6.3, true);
+      P([.5, .34, .5, .44, .58, .42], false, false); P([.36, .9, .36, .98], false, false); P([.64, .9, .64, .98], false, false); break;
+    case 10: // djed pillar
+      P([.3, .14, .7, .14, .7, .98, .3, .98], true, false);
+      for (let i = 0; i < 4; i++) P([.3, .3 + i * .14, .7, .3 + i * .14], false, false); break;
+    case 11: // lotus
+      P([.5, .98, .5, .5], false, false);
+      c.beginPath(); c.moveTo(x + .5 * s, y + .52 * s); c.quadraticCurveTo(x + .16 * s, y + .34 * s, x + .3 * s, y + .06 * s); c.quadraticCurveTo(x + .5 * s, y + .3 * s, x + .5 * s, y + .52 * s); c.stroke();
+      c.beginPath(); c.moveTo(x + .5 * s, y + .52 * s); c.quadraticCurveTo(x + .84 * s, y + .34 * s, x + .7 * s, y + .06 * s); c.quadraticCurveTo(x + .5 * s, y + .3 * s, x + .5 * s, y + .52 * s); c.stroke();
+      P([.18, .52, .5, .38, .82, .52], false, false); break;
+    default: // reed leaf
+      c.beginPath(); c.moveTo(x + .42 * s, y + .98 * s); c.quadraticCurveTo(x + .3 * s, y + .4 * s, x + .62 * s, y + .04 * s); c.quadraticCurveTo(x + .7 * s, y + .5 * s, x + .58 * s, y + .98 * s); c.stroke();
+      P([.5, .9, .5, .2], false, false);
+  }
+}
+let hieroWallCache = null;
+function hieroWallTex() {
+  if (hieroWallCache) return hieroWallCache;
+  hieroWallCache = canvasTex(512, 768, (c, w, h) => {
+    c.fillStyle = '#7f7663'; c.fillRect(0, 0, w, h);
+    noise(c, w, h, 2600, .07);
+    // kheker frieze across the top
+    c.fillStyle = '#6a6252';
+    for (let i = 0; i < 10; i++) c.fillRect(6 + i * 51, 8, 40, 26);
+    c.fillStyle = '#4d4739';
+    for (let i = 0; i < 10; i++) c.fillRect(16 + i * 51, 14, 20, 14);
+    c.strokeStyle = '#3f3a2e'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 44); c.lineTo(w, 44); c.stroke();
+    // four columns of stacked signs
+    const cols = 4, cw2 = w / cols;
+    c.strokeStyle = '#5b5343'; c.lineWidth = 4;
+    for (let i = 1; i < cols; i++) { c.beginPath(); c.moveTo(i * cw2, 44); c.lineTo(i * cw2, h - 56); c.stroke(); }
+    c.strokeStyle = '#3d382d'; c.lineWidth = 3;
+    for (let r = 0; r < 6; r++) { const y = 54 + r * 108; c.beginPath(); c.moveTo(0, y + 100); c.lineTo(w, y + 100); c.stroke(); }
+    c.strokeStyle = '#39342a'; c.lineWidth = 5; c.fillStyle = '#39342a';
+    for (let col = 0; col < cols; col++) for (let r = 0; r < 6; r++) {
+      const k = (col * 5 + r * 3) % 13, s = 72, x = col * cw2 + (cw2 - s) / 2, y = 54 + r * 108 + 12;
+      hg(c, k, x, y, s);
     }
-    noise(c, w, h, 1200, .05);
+    // water line along the base
+    c.strokeStyle = '#4a4436'; c.lineWidth = 4;
+    for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(i * 64, h - 40); c.lineTo(i * 64 + 32, h - 26); c.lineTo(i * 64 + 64, h - 40); c.stroke(); }
+    noise(c, w, h, 900, .05);
   }, [1, 1]);
-  return glyphTexCache;
+  return hieroWallCache;
+}
+const glyphTex = hieroWallTex;
+function ceilPaintTex(rx, rz) {
+  return canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = '#1d2a46'; c.fillRect(0, 0, w, h);
+    noise(c, w, h, 1400, .07);
+    c.fillStyle = '#d8b45a';
+    for (let ry2 = 0; ry2 < 5; ry2++) for (let cx = 0; cx < 5; cx++) {
+      const x = 26 + cx * 51 + (ry2 % 2 ? 25 : 0), y = 26 + ry2 * 51;
+      c.beginPath();
+      for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * Math.PI * .8, r2 = k % 2 ? 4 : 10; const px = x + Math.cos(a) * r2, py = y + Math.sin(a) * r2; k ? c.lineTo(px, py) : c.moveTo(px, py); }
+      c.closePath(); c.fill();
+    }
+    c.strokeStyle = 'rgba(200,170,90,.35)'; c.lineWidth = 2;
+    for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(0, i * 64 + 32); c.lineTo(w, i * 64 + 32); c.stroke(); }
+  }, [rx, rz]);
+}
+function paintedCeiling(x0, x1, z0, z1, y) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: ceilPaintTex(Math.max(1, Math.round((x1 - x0) / 3)), Math.max(1, Math.round((z1 - z0) / 3))), color: 0xa9b4c6, roughness: 1, side: THREE.DoubleSide }));
+  m.rotation.x = Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); scene.add(m); return m;
 }
 function reliefPanel(x, y, z, ry, w = 1.5, h = 2.2) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: glyphTex(), color: 0x9a9282, roughness: 1, side: THREE.DoubleSide }));
-  m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = !isTouch; scene.add(m); return m;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(w + .12, h + .12, .1), new THREE.MeshStandardMaterial({ map: sandTex, color: 0x8d846f, roughness: 1 }));
+  frame.position.set(x, y, z); frame.rotation.y = ry;
+  const inner = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: hieroWallTex(), color: 0xa8a08c, roughness: 1, side: THREE.DoubleSide }));
+  inner.position.set(0, 0, .06); frame.add(inner);
+  frame.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.receiveShadow = !isTouch; } });
+  scene.add(frame); return frame;
 }
-function sideSarcophagus(x, z, ry) {
+function egyptCoffin(x, z, ry) {
   const g = new THREE.Group();
-  const stone = new THREE.MeshStandardMaterial({ map: sandTex, color: 0x9a9080, roughness: 1 });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, .24, .95), stone); base.position.y = .12; g.add(base);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.95, .62, .82), stone); body.position.y = .55; g.add(body);
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(2.06, .17, .9), stone); lid.position.y = .95; g.add(lid);
-  const band = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .34), new THREE.MeshStandardMaterial({ map: glyphTex(), roughness: 1 }));
-  band.position.set(0, .56, .418); g.add(band);
-  g.position.set(x, 0, z); g.rotation.y = ry || 0;
+  const stone = new THREE.MeshStandardMaterial({ map: sandTex, color: 0xc2b79c, roughness: .92 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: .62, roughness: .42, emissive: 0x140e03 });
+  const lapis = new THREE.MeshStandardMaterial({ color: 0x1b2f52, roughness: .6, metalness: .18 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x241f16, roughness: .85 });
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(.92, .16, .52), stone); plinth.position.y = .08; g.add(plinth);
+  // upright case, narrow at the feet and wide at the shoulders
+  const H = 1.78, geo = new THREE.BoxGeometry(.72, H, .34, 1, 10, 1);
+  const pa = geo.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    const t = (pa.getY(i) + H / 2) / H;
+    pa.setX(i, pa.getX(i) * (.58 + .42 * Math.pow(t, .85)));
+    pa.setZ(i, pa.getZ(i) * (.86 + .14 * t));
+  }
+  geo.computeVertexNormals();
+  const body = new THREE.Mesh(geo, stone); body.position.y = .16 + H / 2; g.add(body);
+  // painted register down the front, gold bands at the shoulders and feet
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(.42, 1.28), new THREE.MeshStandardMaterial({ map: hieroWallTex(), color: 0xa9a08a, roughness: 1 }));
+  front.position.set(0, .16 + H * .46, .176); g.add(front);
+  const bandT = new THREE.Mesh(new THREE.BoxGeometry(.74, .1, .36), gold); bandT.position.y = .16 + H - .1; g.add(bandT);
+  const bandB = new THREE.Mesh(new THREE.BoxGeometry(.5, .09, .33), gold); bandB.position.y = .2; g.add(bandB);
+  // mask: face, nemes headdress, forehead band, eyes, nose, beard
+  const nemes = new THREE.Mesh(new THREE.BoxGeometry(.42, .34, .3), lapis); nemes.position.set(0, .16 + H + .06, -.02); g.add(nemes);
+  [-1, 1].forEach(sg => { const fl = new THREE.Mesh(new THREE.BoxGeometry(.11, .36, .16), lapis); fl.position.set(sg * .2, .16 + H - .14, .06); g.add(fl); });
+  const face = new THREE.Mesh(new THREE.SphereGeometry(.145, 14, 12), stone); face.scale.set(.95, 1.15, .82); face.position.set(0, .16 + H + .07, .1); g.add(face);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(.34, .09, .3), gold); head.position.set(0, .16 + H + .2, .02); g.add(head);
+  [-1, 1].forEach(sg => { const eye = new THREE.Mesh(new THREE.BoxGeometry(.055, .035, .03), dark); eye.position.set(sg * .055, .16 + H + .09, .215); g.add(eye); });
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(.045, .07, .05), stone); nose.position.set(0, .16 + H + .03, .225); g.add(nose);
+  const beard = new THREE.Mesh(new THREE.BoxGeometry(.07, .2, .05), lapis); beard.position.set(0, .16 + H - .12, .215); g.add(beard);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(.15, .028, 6, 14, Math.PI), gold); collar.position.set(0, .16 + H - .12, .16); collar.rotation.z = Math.PI; g.add(collar);
+  [-1, 1].forEach(sg => { const arm = new THREE.Mesh(new THREE.BoxGeometry(.22, .06, .07), gold); arm.position.set(sg * .09, .16 + H - .3, .19); arm.rotation.z = sg * .3; g.add(arm); });
+  g.position.set(x, 0, z); g.rotation.y = ry || 0; g.rotation.x = -.05;
   g.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.receiveShadow = !isTouch; } });
   scene.add(g); return g;
 }
 function dressTomb() {
-  // burial gallery (z -9..-4): reliefs on the inner wall, sarcophagi against the outer wall
-  [198.6, 202.1, 205.6, 209.1, 212 - 1.2].forEach(x => reliefPanel(x, 1.55, -4.24, Math.PI, 1.5, 2.2));
-  [199, 202.6, 206.2, 209.8].forEach(x => sideSarcophagus(x, -8.3, 0));
+  [198.6, 202.1, 205.6, 209.1, 210.8].forEach(x => reliefPanel(x, 1.55, -4.24, Math.PI, 1.5, 2.2));
+  [198.9, 202.8, 206.7, 210.6].forEach(x => egyptCoffin(x, -8.52, 0));
   [[197.4, -5.1], [210.6, -5.1], [197.4, -8.2], [210.6, -8.2]].forEach(([x, z]) => brazier(x, z));
-  // entry corridor between the plate chamber and the burial gallery
   [[186.5, -1.3], [190.5, 1.3], [194.5, -1.3]].forEach(([x, z]) => brazier(x, z));
   [188, 192.5].forEach(x => reliefPanel(x, 1.4, 1.55, 0, 1.2, 1.9));
   [188, 192.5].forEach(x => reliefPanel(x, 1.4, -1.55, Math.PI, 1.2, 1.9));
-  // stele faces flanking the gallery entrance
   [197.6, 211.4].forEach(x => reliefPanel(x, 1.35, -4.5, Math.PI, 1.1, 1.8));
+  paintedCeiling(196.2, 211.8, -8.8, -4.2, 3.32);
+  paintedCeiling(184.4, 195.8, -1.4, 1.4, 3.32);
 }
 function buildCatacombs() {
   if (catBuilt) return; catBuilt = true;
