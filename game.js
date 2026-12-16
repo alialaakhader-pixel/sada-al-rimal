@@ -3230,6 +3230,76 @@ function catTick(dt) {
   catPool.forEach(l => { const o = l.userData.src; if (!o) { l.intensity = 0; return; } const f = .85 + Math.sin(t * 9 + o.pos.x) * .1 + Math.sin(t * 23 + o.pos.z) * .05; l.position.copy(o.pos); l.intensity = o.base * f; });
   for (const o of catLights) { const f = .85 + Math.sin(t * 9 + o.pos.x) * .1; o.flame.material.emissiveIntensity = 2.6 * f; }
 }
+// Braziers, side sarcophagi and stelae: the catacombs walls were bare boxes, and a
+// mummy needs something to be seen against. Braziers feed the existing light pool.
+function brazier(x, z, y = 0) {
+  const g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ color: 0x3a342b, roughness: .95 });
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(.32, .36, .12, 10), stone); foot.position.y = .06; g.add(foot);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(.085, .13, .82, 8), stone); stem.position.y = .47; g.add(stem);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.36, .2, .3, 10), stone); bowl.position.y = .99; g.add(bowl);
+  const coals = new THREE.Mesh(new THREE.CylinderGeometry(.31, .31, .08, 10), new THREE.MeshStandardMaterial({ color: 0x331a0c, emissive: 0xff5a12, emissiveIntensity: 1.5, roughness: 1 })); coals.position.y = 1.1; g.add(coals);
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffbb66, emissive: 0xff7722, emissiveIntensity: 3 })); flame.scale.y = 1.8; flame.position.y = 1.3; g.add(flame);
+  g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; });
+  g.position.set(x, y, z); scene.add(g);
+  catLights.push({ pos: new THREE.Vector3(x, 1.45, z), flame, base: 8.5 });
+  return g;
+}
+// Carved wall reliefs and side sarcophagi, drawn procedurally so they are in the
+// scene the moment the room builds (the downloaded prop GLBs carry KTX2 textures
+// that stall behind the CDN transcoder, so they never arrive in time).
+let glyphTexCache = null;
+function glyphTex() {
+  if (glyphTexCache) return glyphTexCache;
+  glyphTexCache = canvasTex(256, 320, (c, w, h) => {
+    c.fillStyle = '#6b6252'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#443e31'; c.lineWidth = 7; c.strokeRect(9, 9, w - 18, h - 18);
+    c.strokeStyle = '#37322a'; c.lineWidth = 3;
+    for (let row = 0; row < 6; row++) {
+      const y = 26 + row * 46;
+      for (let i = 0; i < 4; i++) {
+        const x = 24 + i * 54, k = (row * 4 + i) % 5;
+        c.beginPath();
+        if (k === 0) c.arc(x + 15, y + 15, 11, 0, 6.3);
+        else if (k === 1) { c.moveTo(x, y); c.lineTo(x + 30, y); c.moveTo(x + 15, y); c.lineTo(x + 15, y + 30); }
+        else if (k === 2) c.rect(x, y, 29, 28);
+        else if (k === 3) { c.moveTo(x, y + 30); c.lineTo(x + 15, y); c.lineTo(x + 30, y + 30); c.closePath(); }
+        else { c.moveTo(x + 15, y); c.lineTo(x + 15, y + 30); c.arc(x + 15, y + 15, 9, 0, 6.3); }
+        c.stroke();
+      }
+    }
+    noise(c, w, h, 1200, .05);
+  }, [1, 1]);
+  return glyphTexCache;
+}
+function reliefPanel(x, y, z, ry, w = 1.5, h = 2.2) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: glyphTex(), color: 0x9a9282, roughness: 1, side: THREE.DoubleSide }));
+  m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = !isTouch; scene.add(m); return m;
+}
+function sideSarcophagus(x, z, ry) {
+  const g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ map: sandTex, color: 0x9a9080, roughness: 1 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, .24, .95), stone); base.position.y = .12; g.add(base);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.95, .62, .82), stone); body.position.y = .55; g.add(body);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(2.06, .17, .9), stone); lid.position.y = .95; g.add(lid);
+  const band = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .34), new THREE.MeshStandardMaterial({ map: glyphTex(), roughness: 1 }));
+  band.position.set(0, .56, .418); g.add(band);
+  g.position.set(x, 0, z); g.rotation.y = ry || 0;
+  g.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.receiveShadow = !isTouch; } });
+  scene.add(g); return g;
+}
+function dressTomb() {
+  // burial gallery (z -9..-4): reliefs on the inner wall, sarcophagi against the outer wall
+  [198.6, 202.1, 205.6, 209.1, 212 - 1.2].forEach(x => reliefPanel(x, 1.55, -4.24, Math.PI, 1.5, 2.2));
+  [199, 202.6, 206.2, 209.8].forEach(x => sideSarcophagus(x, -8.3, 0));
+  [[197.4, -5.1], [210.6, -5.1], [197.4, -8.2], [210.6, -8.2]].forEach(([x, z]) => brazier(x, z));
+  // entry corridor between the plate chamber and the burial gallery
+  [[186.5, -1.3], [190.5, 1.3], [194.5, -1.3]].forEach(([x, z]) => brazier(x, z));
+  [188, 192.5].forEach(x => reliefPanel(x, 1.4, 1.55, 0, 1.2, 1.9));
+  [188, 192.5].forEach(x => reliefPanel(x, 1.4, -1.55, Math.PI, 1.2, 1.9));
+  // stele faces flanking the gallery entrance
+  [197.6, 211.4].forEach(x => reliefPanel(x, 1.35, -4.5, Math.PI, 1.1, 1.8));
+}
 function buildCatacombs() {
   if (catBuilt) return; catBuilt = true;
   for (let i = 0; i < (isTouch ? 4 : 8); i++) { const l = new THREE.PointLight(0xff9a44, 0, 11, 1.8); scene.add(l); catPool.push(l); }
@@ -3337,6 +3407,7 @@ function buildCatacombs() {
     panel('<h3>نقش التابوت</h3>«اللي بيوصل هنا بيبقى شاف الظل. والظل مش بيمشي لوحده... الظل كان اسم أبوك قبل ما يتولد.»<br><br>وفي الناحية التانية محفور كلام أحدث، بإيد بشرية: <b>«كريم، أنا لسه عايش. اطلع من هنا قبل الفجر.»</b>', [['تمام', closePanel]]);
     setTimeout(() => { panel('<h3>نهاية الفصل الرابع: تحت الرمال</h3>لسه فاضل أربع فصول. اللي بعده: <b>هضبة الجيزة وقاعة النجوم</b>.', [['الفصل الخامس: الهضبة', startChapter5], ['كمل استكشاف', closePanel]]); }, 1500);
   }, null, () => S.ch === 3 && !S.catdone);
+  dressTomb();
 }
 function exitCatacombs() {
   const f = $('fade'); f.style.opacity = 1;
