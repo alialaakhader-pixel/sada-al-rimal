@@ -186,7 +186,7 @@ function setOutdoorSurface(v) {
   if (duneOverlay) duneOverlay.position.y = y + .02;
   // the far horizon cones are huge and their bases cut into the rooms, so they
   // are hidden indoors rather than left to paint blue slabs across the floor
-  if (horizonRidges) horizonRidges.visible = !v;
+  if (horizonRidges) horizonRidges.visible = !!v;
 }
 // stones and dry scrub so the ground is not a bare coloured plane
 { const sg = new THREE.DodecahedronGeometry(.26, 0), sm = new THREE.MeshStandardMaterial({ color: 0x6d6353, roughness: 1, flatShading: true });
@@ -2689,25 +2689,43 @@ function crawlOverlay(dt) {
   // Arms: the retargeted idle leaves them spread out sideways. Rather than guess
   // at bone axes, measure the real upper-arm direction every frame and rotate the
   // shoulder back toward a hanging arm, taking a slice of the error each frame.
-  if (curAct && heroBones && heroBones.upperarm_l && heroBones.upperarm_r && /idle|walk/i.test(curAct.getClip().name)) {
+  if (!window.__wv3) { window.__wv3 = new THREE.Vector3(); window.__qP2 = new THREE.Quaternion(); }
+  const _wv3 = window.__wv3, _qP2 = window.__qP2;
+  const actName = curAct ? curAct.getClip().name : '';
+  const armActs = /idle|walk|run|stand|breath/i.test(actName);
+  if (heroBones && heroBones.upperarm_l && heroBones.upperarm_r && armActs && !isProne && !actionBusy && !(attackAnimT > 0)) {
     heroVisualRoot.updateMatrixWorld(true);
+    // Targets live in the body's own frame, so the correction follows the way
+    // the character is facing instead of twisting the arms toward one world axis.
+    heroVisualRoot.getWorldQuaternion(_qP);
+    const lat = _axis.set(1, 0, 0).applyQuaternion(_qP).clone();
+    const fwd = _wv2.set(0, 0, 1).applyQuaternion(_qP).clone();
     for (const side of ['l', 'r']) {
-      const up = heroBones['upperarm_' + side], fo = heroBones['forearm_' + side] || heroBones['hand_' + side];
-      if (!up || !fo || !up.parent) continue;
-      up.getWorldPosition(_wv); fo.getWorldPosition(_wv2);
-      const dir = _wv2.sub(_wv);
-      if (dir.lengthSq() < 1e-6) continue;
-      dir.normalize();
-      _want.set((side === 'l' ? 1 : -1) * .26, -.96, .06).normalize();
-      const ang = dir.angleTo(_want);
-      if (ang < .04) continue;
-      _axis.crossVectors(dir, _want);
-      if (_axis.lengthSq() < 1e-8) continue;
-      _axis.normalize();
-      _qA.setFromAxisAngle(_axis, ang * .8);
-      up.parent.getWorldQuaternion(_qP); _qPi.copy(_qP).invert();
-      _qC.copy(_qPi).multiply(_qA).multiply(_qP);
-      up.quaternion.premultiply(_qC);
+      const sgn = side === 'l' ? 1 : -1;
+      const up = heroBones['upperarm_' + side], fo = heroBones['forearm_' + side], ha = heroBones['hand_' + side];
+      if (!up || !up.parent) continue;
+      const aim = (bone, child, tgt, slice) => {
+        if (!bone || !child || !bone.parent) return;
+        bone.getWorldPosition(_wv); child.getWorldPosition(_wv3);
+        const dir = _wv3.clone().sub(_wv);
+        if (dir.lengthSq() < 1e-6) return;
+        dir.normalize();
+        const ang = dir.angleTo(tgt);
+        if (ang < .03) return;
+        const ax = new THREE.Vector3().crossVectors(dir, tgt);
+        if (ax.lengthSq() < 1e-8) return;
+        ax.normalize();
+        _qA.setFromAxisAngle(ax, ang * slice);
+        bone.parent.getWorldQuaternion(_qP2);
+        _qPi.copy(_qP2).invert();
+        _qC.copy(_qPi).multiply(_qA).multiply(_qP2);
+        bone.quaternion.premultiply(_qC);
+        bone.updateMatrixWorld(true);
+      };
+      const tUp = new THREE.Vector3().copy(lat).multiplyScalar(.14 * sgn).addScaledVector(fwd, .03); tUp.y = -.99; tUp.normalize();
+      const tFo = new THREE.Vector3().copy(lat).multiplyScalar(.03 * sgn).addScaledVector(fwd, .07); tFo.y = -.99; tFo.normalize();
+      aim(up, fo || ha, tUp, .5);
+      aim(fo, ha, tFo, .5);
     }
   }
   if (!isProne || !heroBones || acts.Crawl) return;
@@ -3052,10 +3070,33 @@ window.__catSpikes = catSpikes;
 let catPoolT = 0;
 const CAT_ORDER = [2, 0, 3, 1]; // III, I, IV, II
 function catStone() { return new THREE.MeshStandardMaterial({ map: sandTex, color: 0x8f8676, bumpMap: sandTex, bumpScale: 1.2, roughness: 1 }); }
+function blockWallTex() {
+  return canvasTex(512, 512, (c, w, h) => {
+    c.fillStyle = '#4b4335'; c.fillRect(0, 0, w, h);
+    const rows = 4, bh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * .5, cols = 3;
+      for (let i = -1; i < cols; i++) {
+        const bw = w / cols, x = (i + off) * bw, y = r * bh;
+        const t = .84 + Math.random() * .3;
+        const R = Math.round(126 * t), G = Math.round(114 * t), B = Math.round(92 * t);
+        c.fillStyle = `rgb(${R},${G},${B})`;
+        c.fillRect(x + 3, y + 3, bw - 6, bh - 6);
+        c.strokeStyle = 'rgba(96,86,68,.5)'; c.lineWidth = 3; c.strokeRect(x + 3, y + 3, bw - 6, bh - 6);
+        c.fillStyle = 'rgba(255,240,210,.05)'; c.fillRect(x + 5, y + 5, bw - 10, 4);
+        c.fillStyle = 'rgba(0,0,0,.10)'; c.fillRect(x + 5, y + bh - 11, bw - 10, 5);
+      }
+    }
+    noise(c, w, h, 4200, .09);
+  }, [1, 1]);
+}
 const catWallMat = catStone();
 function cw(x1, z1, x2, z2, h = 3.4, noCam = false) {
   const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, w = Math.abs(x2 - x1) + (x1 === x2 ? .45 : 0), d = Math.abs(z2 - z1) + (z1 === z2 ? .45 : 0);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), catWallMat); m.position.set(cx, h / 2, cz); m.castShadow = !isTouch; m.receiveShadow = !isTouch; scene.add(m);
+  const bt = blockWallTex().clone(); bt.needsUpdate = true; bt.wrapS = bt.wrapT = THREE.RepeatWrapping;
+  bt.repeat.set(Math.max(1, w / 3.6), Math.max(1, h / 2.6));
+  const wm = new THREE.MeshStandardMaterial({ map: bt, color: 0xbdb29c, bumpMap: bt, bumpScale: .9, roughness: 1 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wm); m.position.set(cx, h / 2, cz); m.castShadow = !isTouch; m.receiveShadow = !isTouch; scene.add(m);
   walls.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, id: 'cat', lvl: 0 });
   if (!noCam) wallMeshes.push(m);
   return m;
@@ -3373,7 +3414,7 @@ function egyptCoffin(x, z, ry) {
   const dark = new THREE.MeshStandardMaterial({ color: 0x241f16, roughness: .85 });
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(.92, .16, .52), stone); plinth.position.y = .08; g.add(plinth);
   // upright case, narrow at the feet and wide at the shoulders
-  const H = 1.78, geo = new THREE.BoxGeometry(.72, H, .34, 1, 10, 1);
+  const H = 1.78, geo = new THREE.BoxGeometry(.8, H, .42, 1, 10, 1);
   const pa = geo.attributes.position;
   for (let i = 0; i < pa.count; i++) {
     const t = (pa.getY(i) + H / 2) / H;
@@ -3384,17 +3425,32 @@ function egyptCoffin(x, z, ry) {
   const body = new THREE.Mesh(geo, stone); body.position.y = .16 + H / 2; g.add(body);
   // painted register down the front, gold bands at the shoulders and feet
   const front = new THREE.Mesh(new THREE.PlaneGeometry(.42, 1.28), new THREE.MeshStandardMaterial({ map: hieroWallTex(), color: 0xa9a08a, roughness: 1 }));
-  front.position.set(0, .16 + H * .46, .176); g.add(front);
-  const bandT = new THREE.Mesh(new THREE.BoxGeometry(.74, .1, .36), gold); bandT.position.y = .16 + H - .1; g.add(bandT);
-  const bandB = new THREE.Mesh(new THREE.BoxGeometry(.5, .09, .33), gold); bandB.position.y = .2; g.add(bandB);
+  front.position.set(0, .16 + H * .46, .215); g.add(front);
+  const bandT = new THREE.Mesh(new THREE.BoxGeometry(.82, .1, .46), gold); bandT.position.y = .16 + H - .1; g.add(bandT);
+  const bandB = new THREE.Mesh(new THREE.BoxGeometry(.56, .09, .44), gold); bandB.position.y = .2; g.add(bandB);
+  // registers on the flanks too, so the case is dressed from every angle
+  [-1, 1].forEach(sg => {
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(.3, 1.24), new THREE.MeshStandardMaterial({ map: hieroWallTex(), color: 0x9c947e, roughness: 1 }));
+    side.position.set(sg * .36, .16 + H * .46, 0); side.rotation.y = sg > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(side);
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(.02, 1.4, .3), gold); rib.position.set(sg * .375, .16 + H * .46, 0); g.add(rib);
+  });
   // mask: face, nemes headdress, forehead band, eyes, nose, beard
-  const nemes = new THREE.Mesh(new THREE.BoxGeometry(.42, .34, .3), lapis); nemes.position.set(0, .16 + H + .06, -.02); g.add(nemes);
-  [-1, 1].forEach(sg => { const fl = new THREE.Mesh(new THREE.BoxGeometry(.11, .36, .16), lapis); fl.position.set(sg * .2, .16 + H - .14, .06); g.add(fl); });
-  const face = new THREE.Mesh(new THREE.SphereGeometry(.145, 14, 12), stone); face.scale.set(.95, 1.15, .82); face.position.set(0, .16 + H + .07, .1); g.add(face);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(.34, .09, .3), gold); head.position.set(0, .16 + H + .2, .02); g.add(head);
-  [-1, 1].forEach(sg => { const eye = new THREE.Mesh(new THREE.BoxGeometry(.055, .035, .03), dark); eye.position.set(sg * .055, .16 + H + .09, .215); g.add(eye); });
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(.045, .07, .05), stone); nose.position.set(0, .16 + H + .03, .225); g.add(nose);
-  const beard = new THREE.Mesh(new THREE.BoxGeometry(.07, .2, .05), lapis); beard.position.set(0, .16 + H - .12, .215); g.add(beard);
+  const nemes = new THREE.Mesh(new THREE.BoxGeometry(.5, .4, .36), lapis); nemes.position.set(0, .16 + H + .1, -.03); g.add(nemes);
+  [-1, 1].forEach(sg => { const fl = new THREE.Mesh(new THREE.BoxGeometry(.12, .42, .2), lapis); fl.position.set(sg * .23, .16 + H - .1, .04); g.add(fl); });
+  [-1, 1].forEach(sg => { for (let i = 0; i < 3; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(.51, .022, .37), gold); st.position.set(0, .16 + H + .24 - i * .11, -.03); g.add(st); } });
+  const face = new THREE.Mesh(new THREE.SphereGeometry(.175, 16, 14), stone); face.scale.set(.95, 1.15, .85); face.position.set(0, .16 + H + .1, .12); g.add(face);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(.4, .1, .34), gold); head.position.set(0, .16 + H + .26, .02); g.add(head);
+  [-1, 1].forEach(sg => { const eye = new THREE.Mesh(new THREE.BoxGeometry(.055, .035, .03), dark); eye.position.set(sg * .055, .16 + H + .1, .265); g.add(eye); });
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(.045, .09, .07), stone); nose.position.set(0, .16 + H + .05, .28); g.add(nose);
+  const lips = new THREE.Mesh(new THREE.BoxGeometry(.07, .022, .02), gold); lips.position.set(0, .16 + H - .02, .265); g.add(lips);
+  [-1, 1].forEach(sg => {
+    const browArc = new THREE.Mesh(new THREE.BoxGeometry(.075, .014, .02), lapis); browArc.position.set(sg * .055, .16 + H + .135, .255); browArc.rotation.z = sg * -.18; g.add(browArc);
+    const kohl = new THREE.Mesh(new THREE.BoxGeometry(.1, .012, .015), lapis); kohl.position.set(sg * .1, .16 + H + .1, .245); g.add(kohl);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 8), stone); ear.position.set(sg * .165, .16 + H + .08, .1); g.add(ear);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(.42, .02, .31), gold); stripe.position.set(0, .16 + H + .03 - sg * .09, -.02); g.add(stripe);
+  });
+  const uraeus = new THREE.Mesh(new THREE.ConeGeometry(.04, .12, 6), gold); uraeus.position.set(0, .16 + H + .33, .12); g.add(uraeus);
+  const beard = new THREE.Mesh(new THREE.BoxGeometry(.07, .2, .05), lapis); beard.position.set(0, .16 + H - .1, .255); g.add(beard);
   const collar = new THREE.Mesh(new THREE.TorusGeometry(.15, .028, 6, 14, Math.PI), gold); collar.position.set(0, .16 + H - .12, .16); collar.rotation.z = Math.PI; g.add(collar);
   [-1, 1].forEach(sg => { const arm = new THREE.Mesh(new THREE.BoxGeometry(.22, .06, .07), gold); arm.position.set(sg * .09, .16 + H - .3, .19); arm.rotation.z = sg * .3; g.add(arm); });
   g.position.set(x, 0, z); g.rotation.y = ry || 0; g.rotation.x = -.05;
@@ -3409,8 +3465,7 @@ function dressTomb() {
   [188, 192.5].forEach(x => reliefPanel(x, 1.4, 1.55, 0, 1.2, 1.9));
   [188, 192.5].forEach(x => reliefPanel(x, 1.4, -1.55, Math.PI, 1.2, 1.9));
   [197.6, 211.4].forEach(x => reliefPanel(x, 1.35, -4.5, Math.PI, 1.1, 1.8));
-  paintedCeiling(196.2, 211.8, -8.8, -4.2, 3.32);
-  paintedCeiling(184.4, 195.8, -1.4, 1.4, 3.32);
+  paintedCeiling(CB.x0 + .2, CB.x1 - .2, CB.z0 + .2, CB.z1 - .2, 3.32);
 }
 function buildCatacombs() {
   if (catBuilt) return; catBuilt = true;
