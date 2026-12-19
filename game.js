@@ -3349,34 +3349,104 @@ function hg(c, k, x, y, s) {
   }
 }
 let hieroWallCache = null;
+const EGY_PAL = ['#1d4a8a', '#2f6b4f', '#b8792e', '#8a3b28', '#243b63'];
 function hieroWallTex() {
   if (hieroWallCache) return hieroWallCache;
   hieroWallCache = canvasTex(512, 768, (c, w, h) => {
-    c.fillStyle = '#7f7663'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#8a8168'; c.fillRect(0, 0, w, h);
     noise(c, w, h, 2600, .07);
-    // kheker frieze across the top
-    c.fillStyle = '#6a6252';
-    for (let i = 0; i < 10; i++) c.fillRect(6 + i * 51, 8, 40, 26);
-    c.fillStyle = '#4d4739';
-    for (let i = 0; i < 10; i++) c.fillRect(16 + i * 51, 14, 20, 14);
+    // kheker frieze, painted in the Egyptian palette
+    for (let i = 0; i < 10; i++) {
+      c.fillStyle = i % 2 ? '#b8792e' : '#1d4a8a';
+      c.fillRect(6 + i * 51, 8, 40, 26);
+      c.fillStyle = i % 2 ? '#8a3b28' : '#2f6b4f';
+      c.fillRect(16 + i * 51, 14, 20, 14);
+    }
     c.strokeStyle = '#3f3a2e'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 44); c.lineTo(w, 44); c.stroke();
-    // four columns of stacked signs
     const cols = 4, cw2 = w / cols;
-    c.strokeStyle = '#5b5343'; c.lineWidth = 4;
-    for (let i = 1; i < cols; i++) { c.beginPath(); c.moveTo(i * cw2, 44); c.lineTo(i * cw2, h - 56); c.stroke(); }
-    c.strokeStyle = '#3d382d'; c.lineWidth = 3;
+    c.strokeStyle = '#6a6150'; c.lineWidth = 4;
+    for (let i = 1; i < cols; i++) { c.beginPath(); c.moveTo(i * cw2, 44); c.lineTo(i * cw2, h - 74); c.stroke(); }
+    c.strokeStyle = '#4a4436'; c.lineWidth = 3;
     for (let r = 0; r < 6; r++) { const y = 54 + r * 108; c.beginPath(); c.moveTo(0, y + 100); c.lineTo(w, y + 100); c.stroke(); }
-    c.strokeStyle = '#39342a'; c.lineWidth = 5; c.fillStyle = '#39342a';
     for (let col = 0; col < cols; col++) for (let r = 0; r < 6; r++) {
       const k = (col * 5 + r * 3) % 13, s = 72, x = col * cw2 + (cw2 - s) / 2, y = 54 + r * 108 + 12;
+      c.strokeStyle = EGY_PAL[(col + r) % EGY_PAL.length]; c.lineWidth = 4; c.fillStyle = EGY_PAL[(col + r + 2) % EGY_PAL.length];
+      // a cartouche around one sign per column, the way a royal name is ringed
+      if (r === 2 && (col === 1 || col === 3)) {
+        c.strokeStyle = '#8a3b28'; c.lineWidth = 4;
+        c.beginPath(); c.ellipse(x + s / 2, y + s / 2, s * .52, s * .62, 0, 0, 6.3); c.stroke();
+        c.beginPath(); c.moveTo(x + s * .04, y + s * 1.06); c.lineTo(x + s * .96, y + s * 1.06); c.stroke();
+      }
       hg(c, k, x, y, s);
     }
-    // water line along the base
-    c.strokeStyle = '#4a4436'; c.lineWidth = 4;
-    for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(i * 64, h - 40); c.lineTo(i * 64 + 32, h - 26); c.lineTo(i * 64 + 64, h - 40); c.stroke(); }
-    noise(c, w, h, 900, .05);
+    // painted dado: three colour bands along the floor line
+    const bands = ['#1d4a8a', '#b8792e', '#8a3b28'];
+    bands.forEach((col, i) => { c.fillStyle = col; c.fillRect(0, h - 62 + i * 18, w, 14); });
+    noise(c, w, h, 1100, .05);
   }, [1, 1]);
   return hieroWallCache;
+}
+let hieroSceneCache = null;
+function hieroSceneTex() {
+  if (hieroSceneCache) return hieroSceneCache;
+  hieroSceneCache = canvasTex(512, 768, (c, w, h) => {
+    c.fillStyle = '#8a8168'; c.fillRect(0, 0, w, h);
+    noise(c, w, h, 2400, .07);
+    for (let i = 0; i < 10; i++) { c.fillStyle = i % 2 ? '#b8792e' : '#1d4a8a'; c.fillRect(6 + i * 51, 8, 40, 24); }
+    c.strokeStyle = '#4a4436'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, 42); c.lineTo(w, 42); c.stroke();
+    c.beginPath(); c.moveTo(0, h - 96); c.lineTo(w, h - 96); c.stroke();
+    // a royal cartouche under a winged sun disk, the way a tomb wall names its owner
+    const ink = '#243b63', warm = '#8a3b28', cx = 256, cy = 300;
+    c.strokeStyle = warm; c.lineWidth = 6;
+    c.beginPath(); c.ellipse(cx, cy, 92, 210, 0, 0, 6.3); c.stroke();
+    c.beginPath(); c.moveTo(cx - 108, cy + 218); c.lineTo(cx + 108, cy + 218); c.stroke();
+    for (let r = 0; r < 4; r++) {
+      c.strokeStyle = EGY_PAL[r % EGY_PAL.length]; c.lineWidth = 5; c.fillStyle = EGY_PAL[(r + 2) % EGY_PAL.length];
+      hg(c, (r * 3 + 2) % 13, cx - 40, cy - 178 + r * 100, 82);
+    }
+    // winged disk above the cartouche
+    c.strokeStyle = '#b8792e'; c.fillStyle = '#b8792e'; c.lineWidth = 5;
+    c.beginPath(); c.arc(cx, 118, 26, 0, 6.3); c.stroke();
+    for (const sg of [-1, 1]) for (let f = 0; f < 4; f++) {
+      c.beginPath(); c.moveTo(cx + sg * 30, 100 + f * 9); c.quadraticCurveTo(cx + sg * 90, 96 + f * 9, cx + sg * 150, 112 + f * 9); c.stroke();
+    }
+    // column of signs on the right
+    for (let r = 0; r < 5; r++) {
+      c.strokeStyle = EGY_PAL[(r + 1) % EGY_PAL.length]; c.lineWidth = 4; c.fillStyle = EGY_PAL[(r + 3) % EGY_PAL.length];
+      hg(c, (r * 4 + 1) % 13, 386, 96 + r * 108, 74);
+    }
+    c.strokeStyle = '#4a4436'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(372, 60); c.lineTo(372, h - 96); c.stroke();
+    const bands = ['#1d4a8a', '#b8792e', '#8a3b28'];
+    bands.forEach((col, i) => { c.fillStyle = col; c.fillRect(0, h - 92 + i * 26, w, 20); });
+    noise(c, w, h, 900, .05);
+  }, [1, 1]);
+  return hieroSceneCache;
+}
+let ceilBandCache = null;
+function ceilingBandTex() {
+  if (ceilBandCache) return ceilBandCache;
+  ceilBandCache = canvasTex(1024, 256, (c, w, h) => {
+    c.fillStyle = '#1d2a46'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#d8b45a';
+    for (let i = 0; i < 12; i++) { c.fillRect(20 + i * 84, 12, 6, 6); c.fillRect(20 + i * 84, h - 18, 6, 6); }
+    // winged sun disk with two cartouches
+    const cx = w / 2, cy = h / 2;
+    c.strokeStyle = '#c8a24a'; c.fillStyle = '#c8a24a'; c.lineWidth = 5;
+    c.beginPath(); c.arc(cx, cy, 34, 0, 6.3); c.stroke();
+    c.beginPath(); c.arc(cx, cy, 16, 0, 6.3); c.fill();
+    for (const sg of [-1, 1]) {
+      for (let f = 0; f < 5; f++) {
+        const len = 190 - f * 26, yy = cy - 26 + f * 12;
+        c.beginPath(); c.moveTo(cx + sg * 40, yy); c.quadraticCurveTo(cx + sg * (40 + len * .6), yy - 14, cx + sg * (40 + len), yy + 6); c.stroke();
+      }
+      c.beginPath(); c.ellipse(cx + sg * 250, cy, 26, 40, 0, 0, 6.3); c.stroke();
+      c.beginPath(); c.moveTo(cx + sg * 224, cy + 44); c.lineTo(cx + sg * 276, cy + 44); c.stroke();
+    }
+    noise(c, w, h, 1200, .06);
+  }, [1, 1]);
+  return ceilBandCache;
 }
 const glyphTex = hieroWallTex;
 function ceilPaintTex(rx, rz) {
@@ -3394,14 +3464,19 @@ function ceilPaintTex(rx, rz) {
     for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(0, i * 64 + 32); c.lineTo(w, i * 64 + 32); c.stroke(); }
   }, [rx, rz]);
 }
+function ceilingBand(x0, x1, z, wid, y) {
+  const t = ceilingBandTex().clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.max(1, (x1 - x0) / 7), 1);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, wid), new THREE.MeshStandardMaterial({ map: t, color: 0xc8cfe0, roughness: 1, side: THREE.DoubleSide }));
+  m.rotation.x = Math.PI / 2; m.position.set((x0 + x1) / 2, y, z); scene.add(m); return m;
+}
 function paintedCeiling(x0, x1, z0, z1, y) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: ceilPaintTex(Math.max(1, Math.round((x1 - x0) / 3)), Math.max(1, Math.round((z1 - z0) / 3))), color: 0xa9b4c6, roughness: 1, side: THREE.DoubleSide }));
   m.rotation.x = Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); scene.add(m); return m;
 }
-function reliefPanel(x, y, z, ry, w = 1.5, h = 2.2) {
+function reliefPanel(x, y, z, ry, w = 1.5, h = 2.2, tex = null) {
   const frame = new THREE.Mesh(new THREE.BoxGeometry(w + .12, h + .12, .1), new THREE.MeshStandardMaterial({ map: sandTex, color: 0x8d846f, roughness: 1 }));
   frame.position.set(x, y, z); frame.rotation.y = ry;
-  const inner = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: hieroWallTex(), color: 0xa8a08c, roughness: 1, side: THREE.DoubleSide }));
+  const inner = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex || hieroWallTex(), color: 0xffffff, roughness: 1, side: THREE.DoubleSide }));
   inner.position.set(0, 0, .06); frame.add(inner);
   frame.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.receiveShadow = !isTouch; } });
   scene.add(frame); return frame;
@@ -3414,7 +3489,7 @@ function egyptCoffin(x, z, ry) {
   const dark = new THREE.MeshStandardMaterial({ color: 0x241f16, roughness: .85 });
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(.92, .16, .52), stone); plinth.position.y = .08; g.add(plinth);
   // upright case, narrow at the feet and wide at the shoulders
-  const H = 1.78, geo = new THREE.BoxGeometry(.8, H, .42, 1, 10, 1);
+  const H = 1.78, geo = new THREE.BoxGeometry(.84, H, .5, 1, 10, 1);
   const pa = geo.attributes.position;
   for (let i = 0; i < pa.count; i++) {
     const t = (pa.getY(i) + H / 2) / H;
@@ -3424,15 +3499,15 @@ function egyptCoffin(x, z, ry) {
   geo.computeVertexNormals();
   const body = new THREE.Mesh(geo, stone); body.position.y = .16 + H / 2; g.add(body);
   // painted register down the front, gold bands at the shoulders and feet
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(.42, 1.28), new THREE.MeshStandardMaterial({ map: hieroWallTex(), color: 0xa9a08a, roughness: 1 }));
-  front.position.set(0, .16 + H * .46, .215); g.add(front);
-  const bandT = new THREE.Mesh(new THREE.BoxGeometry(.82, .1, .46), gold); bandT.position.y = .16 + H - .1; g.add(bandT);
-  const bandB = new THREE.Mesh(new THREE.BoxGeometry(.56, .09, .44), gold); bandB.position.y = .2; g.add(bandB);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(.42, 1.28), new THREE.MeshStandardMaterial({ map: hieroWallTex(), color: 0xf2e8d0, roughness: 1 }));
+  front.position.set(0, .16 + H * .46, .255); g.add(front);
+  const bandT = new THREE.Mesh(new THREE.BoxGeometry(.86, .1, .54), gold); bandT.position.y = .16 + H - .1; g.add(bandT);
+  const bandB = new THREE.Mesh(new THREE.BoxGeometry(.6, .09, .52), gold); bandB.position.y = .2; g.add(bandB);
   // registers on the flanks too, so the case is dressed from every angle
   [-1, 1].forEach(sg => {
-    const side = new THREE.Mesh(new THREE.PlaneGeometry(.3, 1.24), new THREE.MeshStandardMaterial({ map: hieroWallTex(), color: 0x9c947e, roughness: 1 }));
-    side.position.set(sg * .36, .16 + H * .46, 0); side.rotation.y = sg > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(side);
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(.02, 1.4, .3), gold); rib.position.set(sg * .375, .16 + H * .46, 0); g.add(rib);
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(.3, 1.24), new THREE.MeshStandardMaterial({ map: hieroWallTex(), color: 0xe8dcc4, roughness: 1 }));
+    side.position.set(sg * .38, .16 + H * .46, 0); side.rotation.y = sg > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(side);
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(.02, 1.4, .3), gold); rib.position.set(sg * .395, .16 + H * .46, 0); g.add(rib);
   });
   // mask: face, nemes headdress, forehead band, eyes, nose, beard
   const nemes = new THREE.Mesh(new THREE.BoxGeometry(.5, .4, .36), lapis); nemes.position.set(0, .16 + H + .1, -.03); g.add(nemes);
@@ -3449,6 +3524,9 @@ function egyptCoffin(x, z, ry) {
     const ear = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 8), stone); ear.position.set(sg * .165, .16 + H + .08, .1); g.add(ear);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(.42, .02, .31), gold); stripe.position.set(0, .16 + H + .03 - sg * .09, -.02); g.add(stripe);
   });
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(.075, .018, .02), dark); mouth.position.set(0, .16 + H + .015, .285); g.add(mouth);
+  [-1, 1].forEach(sg => { for (let i = 0; i < 3; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(.13, .022, .21), gold); st.position.set(sg * .23, .16 + H - i * .09 - .04, .04); g.add(st); } });
+  const collar2 = new THREE.Mesh(new THREE.TorusGeometry(.21, .022, 6, 16, Math.PI), lapis); collar2.position.set(0, .16 + H - .17, .16); collar2.rotation.z = Math.PI; g.add(collar2);
   const uraeus = new THREE.Mesh(new THREE.ConeGeometry(.04, .12, 6), gold); uraeus.position.set(0, .16 + H + .33, .12); g.add(uraeus);
   const beard = new THREE.Mesh(new THREE.BoxGeometry(.07, .2, .05), lapis); beard.position.set(0, .16 + H - .1, .255); g.add(beard);
   const collar = new THREE.Mesh(new THREE.TorusGeometry(.15, .028, 6, 14, Math.PI), gold); collar.position.set(0, .16 + H - .12, .16); collar.rotation.z = Math.PI; g.add(collar);
@@ -3458,7 +3536,7 @@ function egyptCoffin(x, z, ry) {
   scene.add(g); return g;
 }
 function dressTomb() {
-  [198.6, 202.1, 205.6, 209.1, 210.8].forEach(x => reliefPanel(x, 1.55, -4.24, Math.PI, 1.5, 2.2));
+  [198.6, 202.1, 205.6, 209.1, 210.8].forEach((x, i) => reliefPanel(x, 1.55, -4.24, Math.PI, 1.5, 2.2, i % 2 ? hieroSceneTex() : null));
   [198.9, 202.8, 206.7, 210.6].forEach(x => egyptCoffin(x, -8.52, 0));
   [[197.4, -5.1], [210.6, -5.1], [197.4, -8.2], [210.6, -8.2]].forEach(([x, z]) => brazier(x, z));
   [[186.5, -1.3], [190.5, 1.3], [194.5, -1.3]].forEach(([x, z]) => brazier(x, z));
@@ -3466,6 +3544,8 @@ function dressTomb() {
   [188, 192.5].forEach(x => reliefPanel(x, 1.4, -1.55, Math.PI, 1.2, 1.9));
   [197.6, 211.4].forEach(x => reliefPanel(x, 1.35, -4.5, Math.PI, 1.1, 1.8));
   paintedCeiling(CB.x0 + .2, CB.x1 - .2, CB.z0 + .2, CB.z1 - .2, 3.32);
+  ceilingBand(197.2, 211.4, -6.6, 1.7, 3.3);
+  ceilingBand(161.0, 183.6, 0, 1.7, 3.3);
 }
 function buildCatacombs() {
   if (catBuilt) return; catBuilt = true;
