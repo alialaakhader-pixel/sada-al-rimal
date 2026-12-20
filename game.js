@@ -3505,6 +3505,11 @@ function wallBand(x0, x1, z, y, h, ry, tex, repX) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, h), new THREE.MeshStandardMaterial({ map: t, color: 0xf0e6cf, roughness: 1, side: THREE.DoubleSide }));
   m.position.set((x0 + x1) / 2, y, z); m.rotation.y = ry; m.receiveShadow = !isTouch; scene.add(m); return m;
 }
+function wallBandZ(x, z0, z1, y, h, ry, tex, repX) {
+  const t = tex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.max(1, repX), 1);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, h), new THREE.MeshStandardMaterial({ map: t, color: 0xf0e6cf, roughness: 1, side: THREE.DoubleSide }));
+  m.position.set(x, y, (z0 + z1) / 2); m.rotation.y = ry; m.receiveShadow = !isTouch; scene.add(m); return m;
+}
 function reliefPanel(x, y, z, ry, w = 1.5, h = 2.2, tex = null) {
   const frame = new THREE.Mesh(new THREE.BoxGeometry(w + .12, h + .12, .1), new THREE.MeshStandardMaterial({ map: sandTex, color: 0x8d846f, roughness: 1 }));
   frame.position.set(x, y, z); frame.rotation.y = ry;
@@ -3599,6 +3604,21 @@ function dressTomb() {
   [188, 192.5].forEach(x => reliefPanel(x, 1.4, 1.55, 0, 1.2, 1.9));
   [188, 192.5].forEach(x => reliefPanel(x, 1.4, -1.55, Math.PI, 1.2, 1.9));
   [197.6, 211.4].forEach(x => reliefPanel(x, 1.35, -4.5, Math.PI, 1.1, 1.8));
+  // the approach: the same painted language along the corridors and the plate chamber
+  wallBand(160.6, 195.5, -3.77, 1.52, 2.5, 0, hieroWallTex(), 12);
+  wallBand(160.6, 195.5, -3.76, 2.94, .58, 0, friezeTex(), 20);
+  wallBand(160.6, 195.5, -3.76, .34, .52, 0, friezeTex(), 20);
+  wallBand(160.6, 195.5, 3.77, 1.52, 2.5, Math.PI, hieroWallTex(), 12);
+  wallBand(160.6, 195.5, 3.76, 2.94, .58, Math.PI, friezeTex(), 20);
+  wallBand(160.6, 195.5, 3.76, .34, .52, Math.PI, friezeTex(), 20);
+  // the cross walls the player walks past, so no bare face is left at a doorway
+  [[195.77, -Math.PI / 2], [184.23, Math.PI / 2]].forEach(([bx, ry]) => {
+    [[-8.8, -1.2], [1.2, 8.8]].forEach(([z0, z1]) => {
+      wallBandZ(bx, z0, z1, 1.52, 2.5, ry, hieroWallTex(), 4);
+      wallBandZ(bx, z0, z1, 2.94, .58, ry, friezeTex(), 6);
+      wallBandZ(bx, z0, z1, .34, .52, ry, friezeTex(), 6);
+    });
+  });
   paintedCeiling(CB.x0 + .2, CB.x1 - .2, CB.z0 + .2, CB.z1 - .2, 3.32);
   ceilingBand(197.2, 211.4, -6.6, 1.7, 3.3);
   ceilingBand(161.0, 183.6, 0, 1.7, 3.3);
