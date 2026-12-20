@@ -120,15 +120,20 @@ export function createMummyGuardian(THREE) {
     add(arm, new THREE.SphereGeometry(.095, 8, 7), linen, [0, -1.04, .025]);
     for (let f = 0; f < 3; f++) add(arm, new THREE.ConeGeometry(.022, .13, 5), shadow, [side * (f - 1) * .04, -1.12, .09]);
   }
-  // Skull-like face peering through old bandages.
-  add(root, new THREE.SphereGeometry(.235, 12, 10), shadow, [0, 2.12, .015], [1, 1.08, .82]);
-  add(root, new THREE.SphereGeometry(.19, 12, 9), linen, [0, 2.2, .05], [1, 1, .75]);
-  add(root, new THREE.BoxGeometry(.27, .075, .22), linenLight, [0, 2.28, .13]);
-  add(root, new THREE.BoxGeometry(.18, .07, .13), shadow, [0, 2.06, .18]);
+  // Skull-like face: one lathed head under the bandages, not a stack of boxes.
+  const skullProf = [[.02, -.19], [.06, -.17], [.09, -.13], [.115, -.08], [.132, -.02], [.13, .04], [.116, .09], [.09, .13], [.055, .16], [0, .175]]
+    .map(q => new THREE.Vector2(q[0], q[1]));
+  add(root, new THREE.LatheGeometry(skullProf, 22), linen, [0, 2.2, .03], [1, 1, .92]);
+  // bandage turns wrapped over the crown, round in section
+  for (let i = 0; i < 3; i++)
+    add(root, new THREE.TorusGeometry(.134 - i * .013, .023, 6, 20), i % 2 ? linenLight : linen, [0, 2.345 - i * .07, .025], [1, 1, .93], [Math.PI / 2 - .1, 0, 0]);
+  add(root, new THREE.CapsuleGeometry(.03, .19, 3, 8), linenLight, [0, 2.238, .1], null, [0, 0, Math.PI / 2]);
   for (const s of [-1, 1]) {
-    add(root, new THREE.SphereGeometry(.045, 8, 6), eye, [s * .095, 2.18, .205]);
-    add(root, new THREE.BoxGeometry(.1, .025, .03), bronze, [s * .095, 2.235, .21]);
+    add(root, new THREE.SphereGeometry(.052, 10, 8), shadow, [s * .075, 2.175, .112], [1, 1.1, .72]);
+    add(root, new THREE.SphereGeometry(.032, 9, 7), eye, [s * .075, 2.175, .132]);
+    add(root, new THREE.CapsuleGeometry(.013, .07, 3, 6), bronze, [s * .082, 2.232, .122], null, [0, 0, Math.PI / 2 + s * .16]);
   }
+  add(root, new THREE.CapsuleGeometry(.028, .15, 3, 8), linen, [0, 2.035, .085], null, [0, 0, Math.PI / 2]);
   // Cross-wrapped linen ribbons along chest and shoulders.
   const ribbon = (points, radius = .027, material = linenLight) => {
     const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));

@@ -3741,6 +3741,9 @@ function exitCatacombs() {
 }
 function enterCatacombs() {
   closePanel(); S.ch = 3; enemies.length = 0; villageEnemyDone = false; const f = $('fade'); f.style.opacity = 1;
+  // Warm the real mummy on the way in, so the first priest that walks out of the dark
+  // is the wrapped body and not the stand-in built from code.
+  if (!mummyGLB && !mummyLoading) { mummyLoading = true; loader.load('assets/char/Mummy.glb', g => { if (!mummyGLB) mummyGLB = g.scene; mummyLoading = false; }, undefined, () => { mummyLoading = false; }); }
   setTimeout(() => {
     villageLights.forEach(l => l.visible = false); setOutdoorSurface(false); buildCatacombs(); level = 0; player.position.set(148.5, 0, 0); player.rotation.y = Math.PI / 2; look.yaw = yaw = Math.PI / 2; snapCam = true;
     scene.fog.color.set(0x0b0906); scene.fog.density = .055; skyMat.uniforms.n.value = 1; sun.intensity = .04; hemi.intensity = .10; hemi.color.set(0x6a5a44); scene.environmentIntensity = .04; renderer.toneMappingExposure = 1.05;
