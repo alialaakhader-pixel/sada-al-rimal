@@ -3411,11 +3411,16 @@ function hieroSceneTex() {
     for (const sg of [-1, 1]) for (let f = 0; f < 4; f++) {
       c.beginPath(); c.moveTo(cx + sg * 30, 100 + f * 9); c.quadraticCurveTo(cx + sg * 90, 96 + f * 9, cx + sg * 150, 112 + f * 9); c.stroke();
     }
-    // column of signs on the right
+    // columns of signs either side of the cartouche
     for (let r = 0; r < 5; r++) {
       c.strokeStyle = EGY_PAL[(r + 1) % EGY_PAL.length]; c.lineWidth = 4; c.fillStyle = EGY_PAL[(r + 3) % EGY_PAL.length];
-      hg(c, (r * 4 + 1) % 13, 386, 96 + r * 108, 74);
+      hg(c, (r * 4 + 1) % 13, 396, 66 + r * 128, 84);
+      c.strokeStyle = EGY_PAL[(r + 2) % EGY_PAL.length]; c.fillStyle = EGY_PAL[(r + 4) % EGY_PAL.length];
+      hg(c, (r * 5 + 3) % 13, 30, 66 + r * 128, 84);
     }
+    c.strokeStyle = '#4a4436'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(126, 56); c.lineTo(126, h - 100); c.stroke();
+    c.beginPath(); c.moveTo(382, 56); c.lineTo(382, h - 100); c.stroke();
     c.strokeStyle = '#4a4436'; c.lineWidth = 4;
     c.beginPath(); c.moveTo(372, 60); c.lineTo(372, h - 96); c.stroke();
     const bands = ['#1d4a8a', '#b8792e', '#8a3b28'];
@@ -3473,11 +3478,41 @@ function paintedCeiling(x0, x1, z0, z1, y) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: ceilPaintTex(Math.max(1, Math.round((x1 - x0) / 3)), Math.max(1, Math.round((z1 - z0) / 3))), color: 0xa9b4c6, roughness: 1, side: THREE.DoubleSide }));
   m.rotation.x = Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); scene.add(m); return m;
 }
+let friezeCache = null;
+function friezeTex() {
+  if (friezeCache) return friezeCache;
+  friezeCache = canvasTex(512, 128, (c, w, h) => {
+    c.fillStyle = '#8a8168'; c.fillRect(0, 0, w, h);
+    noise(c, w, h, 900, .06);
+    for (let i = 0; i < 16; i++) {
+      c.fillStyle = i % 2 ? '#1d4a8a' : '#b8792e';
+      c.fillRect(i * 32 + 2, 8, 26, 30);
+      c.fillStyle = i % 2 ? '#8a3b28' : '#2f6b4f';
+      c.fillRect(i * 32 + 7, 14, 16, 18);
+    }
+    c.strokeStyle = '#4a4436'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, 42); c.lineTo(w, 42); c.stroke();
+    c.beginPath(); c.moveTo(0, h - 12); c.lineTo(w, h - 12); c.stroke();
+    for (let i = 0; i < 8; i++) {
+      c.strokeStyle = EGY_PAL[i % EGY_PAL.length]; c.fillStyle = EGY_PAL[(i + 2) % EGY_PAL.length]; c.lineWidth = 3;
+      hg(c, (i * 5 + 1) % 13, i * 64 + 14, 50, 44);
+    }
+  }, [1, 1]);
+  return friezeCache;
+}
+function wallBand(x0, x1, z, y, h, ry, tex, repX) {
+  const t = tex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.max(1, repX), 1);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, h), new THREE.MeshStandardMaterial({ map: t, color: 0xf0e6cf, roughness: 1, side: THREE.DoubleSide }));
+  m.position.set((x0 + x1) / 2, y, z); m.rotation.y = ry; m.receiveShadow = !isTouch; scene.add(m); return m;
+}
 function reliefPanel(x, y, z, ry, w = 1.5, h = 2.2, tex = null) {
   const frame = new THREE.Mesh(new THREE.BoxGeometry(w + .12, h + .12, .1), new THREE.MeshStandardMaterial({ map: sandTex, color: 0x8d846f, roughness: 1 }));
   frame.position.set(x, y, z); frame.rotation.y = ry;
   const inner = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex || hieroWallTex(), color: 0xffffff, roughness: 1, side: THREE.DoubleSide }));
   inner.position.set(0, 0, .06); frame.add(inner);
+  // the frame is rotated to face either way, so the painted face is put on both
+  // sides; otherwise a panel on the far wall shows only the back of its box
+  const inner2 = inner.clone(); inner2.position.set(0, 0, -.06); frame.add(inner2);
   frame.traverse(o => { if (o.isMesh) { o.castShadow = !isTouch; o.receiveShadow = !isTouch; } });
   scene.add(frame); return frame;
 }
@@ -3513,18 +3548,32 @@ function egyptCoffin(x, z, ry) {
   const nemes = new THREE.Mesh(new THREE.BoxGeometry(.5, .4, .36), lapis); nemes.position.set(0, .16 + H + .1, -.03); g.add(nemes);
   [-1, 1].forEach(sg => { const fl = new THREE.Mesh(new THREE.BoxGeometry(.12, .42, .2), lapis); fl.position.set(sg * .23, .16 + H - .1, .04); g.add(fl); });
   [-1, 1].forEach(sg => { for (let i = 0; i < 3; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(.51, .022, .37), gold); st.position.set(0, .16 + H + .24 - i * .11, -.03); g.add(st); } });
-  const face = new THREE.Mesh(new THREE.SphereGeometry(.175, 16, 14), stone); face.scale.set(.95, 1.15, .85); face.position.set(0, .16 + H + .1, .12); g.add(face);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(.4, .1, .34), gold); head.position.set(0, .16 + H + .26, .02); g.add(head);
-  [-1, 1].forEach(sg => { const eye = new THREE.Mesh(new THREE.BoxGeometry(.055, .035, .03), dark); eye.position.set(sg * .055, .16 + H + .1, .265); g.add(eye); });
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(.045, .09, .07), stone); nose.position.set(0, .16 + H + .05, .28); g.add(nose);
-  const lips = new THREE.Mesh(new THREE.BoxGeometry(.07, .022, .02), gold); lips.position.set(0, .16 + H - .02, .265); g.add(lips);
+  // carved mask: a skull under a faceted face plate, not a smooth ball
+  const y0 = .16 + H + .1, fg = new THREE.Group();
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(.155, 14, 12), stone); skull.scale.set(1, 1.1, .8); skull.position.set(0, y0, .09); fg.add(skull);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(.215, .3, .07), stone); plate.position.set(0, y0 - .015, .185); fg.add(plate);
+  const browRidge = new THREE.Mesh(new THREE.BoxGeometry(.215, .04, .055), stone); browRidge.position.set(0, y0 + .085, .215); fg.add(browRidge);
   [-1, 1].forEach(sg => {
-    const browArc = new THREE.Mesh(new THREE.BoxGeometry(.075, .014, .02), lapis); browArc.position.set(sg * .055, .16 + H + .135, .255); browArc.rotation.z = sg * -.18; g.add(browArc);
-    const kohl = new THREE.Mesh(new THREE.BoxGeometry(.1, .012, .015), lapis); kohl.position.set(sg * .1, .16 + H + .1, .245); g.add(kohl);
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 8), stone); ear.position.set(sg * .165, .16 + H + .08, .1); g.add(ear);
+    const socket = new THREE.Mesh(new THREE.BoxGeometry(.082, .046, .03), dark); socket.position.set(sg * .06, y0 + .05, .213); fg.add(socket);
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(.058, .028, .02), new THREE.MeshStandardMaterial({ color: 0xe6ddc6, roughness: .8 })); eye.position.set(sg * .06, y0 + .05, .225); fg.add(eye);
+    const pupil = new THREE.Mesh(new THREE.BoxGeometry(.024, .022, .012), dark); pupil.position.set(sg * .06, y0 + .05, .233); fg.add(pupil);
+    const kohl = new THREE.Mesh(new THREE.BoxGeometry(.115, .013, .014), lapis); kohl.position.set(sg * .075, y0 + .05, .232); kohl.rotation.z = sg * .06; fg.add(kohl);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(.09, .016, .02), lapis); brow.position.set(sg * .06, y0 + .078, .235); brow.rotation.z = sg * -.14; fg.add(brow);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(.055, 10, 8), stone); cheek.scale.set(.85, 1.1, .7); cheek.position.set(sg * .072, y0 - .022, .208); fg.add(cheek);
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), stone); jaw.scale.set(.8, 1.5, .8); jaw.position.set(sg * .092, y0 - .095, .185); fg.add(jaw);
+    const ear = new THREE.Mesh(new THREE.BoxGeometry(.03, .07, .04), stone); ear.position.set(sg * .13, y0 - .01, .15); fg.add(ear);
+  });
+  const noseBridge = new THREE.Mesh(new THREE.BoxGeometry(.042, .12, .05), stone); noseBridge.position.set(0, y0 + .01, .225); fg.add(noseBridge);
+  const noseTip = new THREE.Mesh(new THREE.BoxGeometry(.062, .045, .055), stone); noseTip.position.set(0, y0 - .045, .232); fg.add(noseTip);
+  const upperLip = new THREE.Mesh(new THREE.BoxGeometry(.1, .028, .035), stone); upperLip.position.set(0, y0 - .088, .22); fg.add(upperLip);
+  const lowerLip = new THREE.Mesh(new THREE.BoxGeometry(.088, .026, .035), stone); lowerLip.position.set(0, y0 - .115, .218); fg.add(lowerLip);
+  const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(.082, .012, .02), dark); mouthLine.position.set(0, y0 - .101, .232); fg.add(mouthLine);
+  const chin = new THREE.Mesh(new THREE.SphereGeometry(.058, 12, 10), stone); chin.scale.set(1.15, .9, .85); chin.position.set(0, y0 - .152, .205); fg.add(chin);
+  g.add(fg);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(.4, .1, .34), gold); head.position.set(0, .16 + H + .26, .02); g.add(head);
+  [-1, 1].forEach(sg => {
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(.42, .02, .31), gold); stripe.position.set(0, .16 + H + .03 - sg * .09, -.02); g.add(stripe);
   });
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(.075, .018, .02), dark); mouth.position.set(0, .16 + H + .015, .285); g.add(mouth);
   [-1, 1].forEach(sg => { for (let i = 0; i < 3; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(.13, .022, .21), gold); st.position.set(sg * .23, .16 + H - i * .09 - .04, .04); g.add(st); } });
   const collar2 = new THREE.Mesh(new THREE.TorusGeometry(.21, .022, 6, 16, Math.PI), lapis); collar2.position.set(0, .16 + H - .17, .16); collar2.rotation.z = Math.PI; g.add(collar2);
   const uraeus = new THREE.Mesh(new THREE.ConeGeometry(.04, .12, 6), gold); uraeus.position.set(0, .16 + H + .33, .12); g.add(uraeus);
@@ -3536,6 +3585,13 @@ function egyptCoffin(x, z, ry) {
   scene.add(g); return g;
 }
 function dressTomb() {
+  // painted plaster between and around the framed panels, so no wall is left bare
+  wallBand(197.1, 211.7, -4.30, 1.62, 1.62, Math.PI, hieroWallTex(), 9);
+  wallBand(197.1, 211.7, -4.29, .34, .58, Math.PI, friezeTex(), 7);
+  wallBand(197.1, 211.7, -4.29, 2.94, .6, Math.PI, friezeTex(), 7);
+  wallBand(197.1, 211.7, -8.74, 1.52, 2.62, 0, hieroWallTex(), 9);
+  wallBand(197.1, 211.7, -8.73, 2.98, .56, 0, friezeTex(), 7);
+  wallBand(197.1, 211.7, -8.73, .34, .5, 0, friezeTex(), 7);
   [198.6, 202.1, 205.6, 209.1, 210.8].forEach((x, i) => reliefPanel(x, 1.55, -4.24, Math.PI, 1.5, 2.2, i % 2 ? hieroSceneTex() : null));
   [198.9, 202.8, 206.7, 210.6].forEach(x => egyptCoffin(x, -8.52, 0));
   [[197.4, -5.1], [210.6, -5.1], [197.4, -8.2], [210.6, -8.2]].forEach(([x, z]) => brazier(x, z));
