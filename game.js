@@ -3553,27 +3553,27 @@ function egyptCoffin(x, z, ry) {
   const nemes = new THREE.Mesh(new THREE.BoxGeometry(.5, .4, .36), lapis); nemes.position.set(0, .16 + H + .1, -.03); g.add(nemes);
   [-1, 1].forEach(sg => { const fl = new THREE.Mesh(new THREE.BoxGeometry(.12, .42, .2), lapis); fl.position.set(sg * .23, .16 + H - .1, .04); g.add(fl); });
   [-1, 1].forEach(sg => { for (let i = 0; i < 3; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(.51, .022, .37), gold); st.position.set(0, .16 + H + .24 - i * .11, -.03); g.add(st); } });
-  // carved mask: a skull under a faceted face plate, not a smooth ball
+  // carved mask: one lathed head profile, smooth from crown to chin, no stacked boxes
   const y0 = .16 + H + .1, fg = new THREE.Group();
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(.155, 14, 12), stone); skull.scale.set(1, 1.1, .8); skull.position.set(0, y0, .09); fg.add(skull);
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(.215, .3, .07), stone); plate.position.set(0, y0 - .015, .185); fg.add(plate);
-  const browRidge = new THREE.Mesh(new THREE.BoxGeometry(.215, .04, .055), stone); browRidge.position.set(0, y0 + .085, .215); fg.add(browRidge);
+  const headProf = [[.016,-.170],[.050,-.154],[.078,-.124],[.099,-.084],[.113,-.042],[.117,0],[.111,.046],[.099,.082],[.075,.112],[.045,.134],[0,.148]]
+    .map(q => new THREE.Vector2(q[0], q[1]));
+  const skull = new THREE.Mesh(new THREE.LatheGeometry(headProf, 26), stone);
+  skull.scale.set(1, 1, 1.06); skull.position.set(0, y0, .095); fg.add(skull);
+  const browRidge = new THREE.Mesh(new THREE.CapsuleGeometry(.024, .16, 3, 8), stone);
+  browRidge.rotation.z = Math.PI / 2; browRidge.position.set(0, y0 + .082, .196); fg.add(browRidge);
   [-1, 1].forEach(sg => {
-    const socket = new THREE.Mesh(new THREE.BoxGeometry(.082, .046, .03), dark); socket.position.set(sg * .06, y0 + .05, .213); fg.add(socket);
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(.058, .028, .02), new THREE.MeshStandardMaterial({ color: 0xe6ddc6, roughness: .8 })); eye.position.set(sg * .06, y0 + .05, .225); fg.add(eye);
-    const pupil = new THREE.Mesh(new THREE.BoxGeometry(.024, .022, .012), dark); pupil.position.set(sg * .06, y0 + .05, .233); fg.add(pupil);
-    const kohl = new THREE.Mesh(new THREE.BoxGeometry(.115, .013, .014), lapis); kohl.position.set(sg * .075, y0 + .05, .232); kohl.rotation.z = sg * .06; fg.add(kohl);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(.09, .016, .02), lapis); brow.position.set(sg * .06, y0 + .078, .235); brow.rotation.z = sg * -.14; fg.add(brow);
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(.055, 10, 8), stone); cheek.scale.set(.85, 1.1, .7); cheek.position.set(sg * .072, y0 - .022, .208); fg.add(cheek);
-    const jaw = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), stone); jaw.scale.set(.8, 1.5, .8); jaw.position.set(sg * .092, y0 - .095, .185); fg.add(jaw);
-    const ear = new THREE.Mesh(new THREE.BoxGeometry(.03, .07, .04), stone); ear.position.set(sg * .13, y0 - .01, .15); fg.add(ear);
+    const socket = new THREE.Mesh(new THREE.BoxGeometry(.082, .046, .03), dark); socket.position.set(sg * .06, y0 + .05, .206); fg.add(socket);
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(.058, .028, .02), new THREE.MeshStandardMaterial({ color: 0xe6ddc6, roughness: .8 })); eye.position.set(sg * .06, y0 + .05, .216); fg.add(eye);
+    const pupil = new THREE.Mesh(new THREE.BoxGeometry(.024, .022, .012), dark); pupil.position.set(sg * .06, y0 + .05, .223); fg.add(pupil);
+    const kohl = new THREE.Mesh(new THREE.BoxGeometry(.115, .013, .014), lapis); kohl.position.set(sg * .075, y0 + .05, .222); kohl.rotation.z = sg * .06; fg.add(kohl);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(.09, .016, .02), lapis); brow.position.set(sg * .06, y0 + .078, .225); brow.rotation.z = sg * -.14; fg.add(brow);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(.037, 12, 10), stone); ear.scale.set(.62, 1, .85); ear.position.set(sg * .112, y0 - .012, .118); fg.add(ear);
   });
-  const noseBridge = new THREE.Mesh(new THREE.BoxGeometry(.042, .12, .05), stone); noseBridge.position.set(0, y0 + .01, .225); fg.add(noseBridge);
-  const noseTip = new THREE.Mesh(new THREE.BoxGeometry(.062, .045, .055), stone); noseTip.position.set(0, y0 - .045, .232); fg.add(noseTip);
-  const upperLip = new THREE.Mesh(new THREE.BoxGeometry(.1, .028, .035), stone); upperLip.position.set(0, y0 - .088, .22); fg.add(upperLip);
-  const lowerLip = new THREE.Mesh(new THREE.BoxGeometry(.088, .026, .035), stone); lowerLip.position.set(0, y0 - .115, .218); fg.add(lowerLip);
-  const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(.082, .012, .02), dark); mouthLine.position.set(0, y0 - .101, .232); fg.add(mouthLine);
-  const chin = new THREE.Mesh(new THREE.SphereGeometry(.058, 12, 10), stone); chin.scale.set(1.15, .9, .85); chin.position.set(0, y0 - .152, .205); fg.add(chin);
+  const noseBridge = new THREE.Mesh(new THREE.CapsuleGeometry(.019, .085, 3, 8), stone); noseBridge.position.set(0, y0 + .012, .212); fg.add(noseBridge);
+  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(.034, 12, 10), stone); noseTip.scale.set(1, .85, 1.05); noseTip.position.set(0, y0 - .046, .218); fg.add(noseTip);
+  const upperLip = new THREE.Mesh(new THREE.CapsuleGeometry(.015, .07, 3, 8), stone); upperLip.rotation.z = Math.PI / 2; upperLip.position.set(0, y0 - .086, .206); fg.add(upperLip);
+  const lowerLip = new THREE.Mesh(new THREE.CapsuleGeometry(.014, .062, 3, 8), stone); lowerLip.rotation.z = Math.PI / 2; lowerLip.position.set(0, y0 - .112, .204); fg.add(lowerLip);
+  const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(.078, .011, .018), dark); mouthLine.position.set(0, y0 - .099, .212); fg.add(mouthLine);
   g.add(fg);
   const head = new THREE.Mesh(new THREE.BoxGeometry(.4, .1, .34), gold); head.position.set(0, .16 + H + .26, .02); g.add(head);
   [-1, 1].forEach(sg => {
