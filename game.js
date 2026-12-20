@@ -3479,6 +3479,36 @@ function paintedCeiling(x0, x1, z0, z1, y) {
   m.rotation.x = Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); scene.add(m); return m;
 }
 let friezeCache = null;
+let stoneFloorCache = null;
+function stoneFloorTex() {
+  if (stoneFloorCache) return stoneFloorCache;
+  stoneFloorCache = canvasTex(512, 512, (c, w, h) => {
+    c.fillStyle = '#5f584a'; c.fillRect(0, 0, w, h);
+    noise(c, w, h, 9000, .10);
+    const cols = 4, rows = 4, sw = w / cols, sh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * sw * .5;
+      for (let q = 0; q < cols; q++) {
+        const x0 = (q * sw + off) % w, y0 = r * sh;
+        const g = 96 + Math.floor(Math.random() * 26);
+        c.fillStyle = 'rgb(' + (g + 20) + ',' + (g + 9) + ',' + (g - 14) + ')';
+        c.fillRect(x0 + 3, y0 + 3, sw - 6, sh - 6);
+        if (x0 + sw > w) c.fillRect(x0 - w + 3, y0 + 3, sw - 6, sh - 6);
+        c.fillStyle = 'rgba(40,34,26,.26)';
+        for (let k = 0; k < 5; k++) c.fillRect(x0 + 6 + Math.random() * (sw - 20), y0 + 6 + Math.random() * (sh - 20), 3 + Math.random() * 7, 2 + Math.random() * 4);
+        c.strokeStyle = 'rgba(52,44,34,.32)'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(x0 + 8, y0 + sh * .5); c.lineTo(x0 + sw - 10, y0 + sh * .5 + (Math.random() * 10 - 5)); c.stroke();
+      }
+    }
+    c.strokeStyle = 'rgba(30,25,19,.7)'; c.lineWidth = 2;
+    for (let r = 0; r <= rows; r++) { c.beginPath(); c.moveTo(0, r * sh); c.lineTo(w, r * sh); c.stroke(); }
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * sw * .5;
+      for (let q = 0; q <= cols; q++) { const x0 = (q * sw + off) % w; c.beginPath(); c.moveTo(x0, r * sh); c.lineTo(x0, (r + 1) * sh); c.stroke(); }
+    }
+  }, [12, 4]);
+  return stoneFloorCache;
+}
 function friezeTex() {
   if (friezeCache) return friezeCache;
   friezeCache = canvasTex(512, 128, (c, w, h) => {
@@ -3627,7 +3657,7 @@ function buildCatacombs() {
   if (catBuilt) return; catBuilt = true;
   for (let i = 0; i < (isTouch ? 4 : 8); i++) { const l = new THREE.PointLight(0xff9a44, 0, 11, 1.8); scene.add(l); catPool.push(l); }
   // floor + ceiling
-  const fm = new THREE.MeshStandardMaterial({ map: sandTex, color: 0x7d7464, roughness: 1 });
+  const fm = new THREE.MeshStandardMaterial({ map: stoneFloorTex(), color: 0xcfc6b4, roughness: 1 });
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(CB.x1 - CB.x0, CB.z1 - CB.z0), fm); fl.rotation.x = -Math.PI / 2; fl.position.set((CB.x0 + CB.x1) / 2, .03, 0); fl.receiveShadow = !isTouch; scene.add(fl);
   const ce = new THREE.Mesh(new THREE.PlaneGeometry(CB.x1 - CB.x0, CB.z1 - CB.z0), new THREE.MeshStandardMaterial({ color: 0x2a251e, roughness: 1, side: THREE.DoubleSide })); ce.rotation.x = Math.PI / 2; ce.position.set((CB.x0 + CB.x1) / 2, 3.35, 0); scene.add(ce);
   // outer shell
