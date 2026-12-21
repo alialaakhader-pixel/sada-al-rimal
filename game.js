@@ -3661,6 +3661,18 @@ function dressTomb() {
   ceilingCornice(212, -9, 212, -4, -1, 0);
   ceilingCornice(160, -1.5, 184, -1.5, 0, 1);
   ceilingCornice(160, 1.5, 184, 1.5, 0, -1);
+  // the entrance chamber and the spike hall get the same cornice
+  ceilingCornice(148, -4, 148, 4, 1, 0);
+  ceilingCornice(148, -4, 160, -4, 0, -1);
+  ceilingCornice(148, 4, 160, 4, 0, 1);
+  ceilingCornice(160, -4, 160, -1.5, -1, 0);
+  ceilingCornice(160, 1.5, 160, 4, -1, 0);
+  ceilingCornice(172, -4, 184, -4, 0, -1);
+  ceilingCornice(172, 4, 184, 4, 0, 1);
+  ceilingCornice(172, -4, 172, -1.5, 1, 0);
+  ceilingCornice(172, 1.5, 172, 4, 1, 0);
+  ceilingCornice(184, -4, 184, -1.5, -1, 0);
+  ceilingCornice(184, 1.5, 184, 4, -1, 0);
   ceilingBand(197.2, 211.4, -6.6, 1.7, 3.3);
   ceilingBand(161.0, 183.6, 0, 1.7, 3.3);
 }
