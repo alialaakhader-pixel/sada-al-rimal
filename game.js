@@ -3643,6 +3643,21 @@ function dressTomb() {
   wallBand(160.6, 195.5, -3.76, 2.94, .58, 0, friezeTex(), 20);
   wallBand(160.6, 195.5, -3.76, .34, .52, 0, friezeTex(), 20);
   wallBand(160.6, 195.5, 3.77, 1.52, 2.5, Math.PI, hieroWallTex(), 12);
+  // the east chamber where the chapter ends: the last room on the player's
+  // route was the only one still left in plain stone
+  wallBand(196.4, 211.6, -3.77, 1.52, 2.5, 0, hieroWallTex(), 10);
+  wallBand(196.4, 211.6, 3.77, 1.52, 2.5, Math.PI, hieroWallTex(), 10);
+  wallBandZ(211.58, -3.8, 3.8, 1.52, 2.5, -Math.PI / 2, hieroWallTex(), 6);
+  [[-3.8, -1.2], [1.2, 3.8]].forEach(([za, zb]) => wallBandZ(196.42, za, zb, 1.52, 2.5, Math.PI / 2, hieroWallTex(), 3));
+  wallBand(196.4, 211.6, -3.76, 2.94, .56, 0, friezeTex(), 9);
+  wallBand(196.4, 211.6, 3.76, 2.94, .56, Math.PI, friezeTex(), 9);
+  wallBandZ(211.57, -3.8, 3.8, 2.94, .56, -Math.PI / 2, friezeTex(), 5);
+  wallBand(196.4, 211.6, -3.76, .3, .5, 0, friezeTex(), 9);
+  wallBand(196.4, 211.6, 3.76, .3, .5, Math.PI, friezeTex(), 9);
+  ceilingCornice(196, -4, 212, -4, 0, 1);
+  ceilingCornice(196, 4, 212, 4, 0, -1);
+  ceilingCornice(212, -4, 212, 4, -1, 0);
+  ceilingCornice(196, -4, 196, 4, 1, 0);
   // the well shaft at the bottom of the entrance: same registers as the halls,
   // so the chapter stops changing material at the first doorway
   wallBand(146.4, 159.4, -3.77, 1.52, 2.5, 0, hieroWallTex(), 10);
