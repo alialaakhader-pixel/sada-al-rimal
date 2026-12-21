@@ -3664,6 +3664,39 @@ function dressTomb() {
   ceilingCornice(196, 4, 212, 4, 0, -1);
   ceilingCornice(212, -4, 212, 4, -1, 0);
   ceilingCornice(196, -4, 196, 4, 1, 0);
+  // the coffin room's own side walls, which were left bare
+  wallBandZ(196.42, -8.8, -4.2, 1.52, 2.5, Math.PI / 2, hieroWallTex(), 4);
+  wallBandZ(211.58, -8.8, -4.2, 1.52, 2.5, -Math.PI / 2, hieroWallTex(), 4);
+  wallBandZ(196.43, -8.8, -4.2, 2.94, .56, Math.PI / 2, friezeTex(), 3);
+  wallBandZ(211.57, -8.8, -4.2, 2.94, .56, -Math.PI / 2, friezeTex(), 3);
+  wallBandZ(196.43, -8.8, -4.2, .3, .5, Math.PI / 2, friezeTex(), 3);
+  wallBandZ(211.57, -8.8, -4.2, .3, .5, -Math.PI / 2, friezeTex(), 3);
+  ceilingCornice(196, -9, 196, -4, 1, 0);
+  ceilingCornice(212, -9, 212, -4, -1, 0);
+  // the two rooms south of the halls
+  [[146.4, 174.9], [177.1, 188.9], [191.1, 211.6]].forEach(([a, b]) => {
+    wallBand(a, b, 4.23, 1.52, 2.5, 0, hieroWallTex(), Math.max(2, Math.round((b - a) / 3)));
+    wallBand(a, b, 4.24, 2.94, .56, 0, friezeTex(), Math.max(2, Math.round((b - a) / 4)));
+    wallBand(a, b, 4.24, .3, .5, 0, friezeTex(), Math.max(2, Math.round((b - a) / 4)));
+  });
+  wallBand(146.4, 211.6, 8.77, 1.52, 2.5, Math.PI, hieroWallTex(), 22);
+  wallBand(146.4, 211.6, 8.76, 2.94, .56, Math.PI, friezeTex(), 18);
+  wallBand(146.4, 211.6, 8.76, .3, .5, Math.PI, friezeTex(), 18);
+  wallBandZ(146.42, 4.2, 8.8, 1.52, 2.5, Math.PI / 2, hieroWallTex(), 2);
+  wallBandZ(211.58, 4.2, 8.8, 1.52, 2.5, -Math.PI / 2, hieroWallTex(), 2);
+  ceilingCornice(146, 4, 212, 4, 0, 1);
+  ceilingCornice(146, 9, 212, 9, 0, -1);
+  ceilingCornice(146, 4, 146, 9, 1, 0);
+  ceilingCornice(212, 4, 212, 9, -1, 0);
+  // something worth walking into the coffin room for
+  {
+    let tombLooted = false;
+    thing(202.8, -8.08, 'افتح التابوت', () => {
+      if (tombLooted) { sub('التابوت فاضي. اللي كان جواه خرج من زمان.', 4000); return; }
+      tombLooted = true; S.money += 250; hudRPG(); sfxWin(); sfxDrawer();
+      sub('جوه التابوت خرطوش دهب و٢٥٠ جنيه.', 5200);
+    }, null, () => S.ch === 3);
+  }
   // the well shaft at the bottom of the entrance: same registers as the halls,
   // so the chapter stops changing material at the first doorway
   wallBand(146.4, 159.4, -3.77, 1.52, 2.5, 0, hieroWallTex(), 10);
@@ -3778,7 +3811,12 @@ function buildCatacombs() {
   // outer shell
   // the burial hall is on the player's route: one dressed doorway through the
   // wall between it and the east chamber, cut in the gap between two panels
-  cw(CB.x0, -4, 202.95, -4); cw(204.75, -4, CB.x1, -4); cw(CB.x0, 4, CB.x1, 4); cw(CB.x0, -4, CB.x0, 4); cw(CB.x1, -4, CB.x1, 4);
+  cw(CB.x0, -4, 202.95, -4); cw(204.75, -4, CB.x1, -4);
+  // the two rooms south of the halls are on the route as well: one door from the
+  // spike hall, one from the disc room, so no room is built and never entered
+  cw(CB.x0, 4, 174.9, 4); cw(177.1, 4, 188.9, 4); cw(191.1, 4, CB.x1, 4);
+  cw(CB.x0, -4, CB.x0, 4); cw(CB.x1, -4, CB.x1, 4);
+  doorFrameZ(4, 174.9, 177.1); doorFrameZ(4, 188.9, 191.1);
   doorFrameZ(-4, 202.95, 204.75);
   cw(CB.x0, -9, CB.x1, -9); cw(CB.x0, 9, CB.x1, 9); cw(CB.x0, -9, CB.x0, -4); cw(CB.x0, 4, CB.x0, 9); cw(CB.x1, -9, CB.x1, -4); cw(CB.x1, 4, CB.x1, 9);
   // corridor walls (z -1.5..1.5) splitting the big halls
