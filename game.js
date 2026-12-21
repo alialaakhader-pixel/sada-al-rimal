@@ -3625,9 +3625,12 @@ function egyptCoffin(x, z, ry) {
 }
 function dressTomb() {
   // painted plaster between and around the framed panels, so no wall is left bare
-  wallBand(197.1, 211.7, -4.30, 1.62, 1.62, Math.PI, hieroWallTex(), 9);
-  wallBand(197.1, 211.7, -4.29, .34, .58, Math.PI, friezeTex(), 7);
-  wallBand(197.1, 211.7, -4.29, 2.94, .6, Math.PI, friezeTex(), 7);
+  wallBand(197.1, 202.95, -4.30, 1.62, 1.62, Math.PI, hieroWallTex(), 5);
+  wallBand(204.75, 211.7, -4.30, 1.62, 1.62, Math.PI, hieroWallTex(), 5);
+  wallBand(197.1, 202.95, -4.29, .34, .58, Math.PI, friezeTex(), 4);
+  wallBand(204.75, 211.7, -4.29, .34, .58, Math.PI, friezeTex(), 4);
+  wallBand(197.1, 202.95, -4.29, 2.94, .6, Math.PI, friezeTex(), 4);
+  wallBand(204.75, 211.7, -4.29, 2.94, .6, Math.PI, friezeTex(), 4);
   wallBand(197.1, 211.7, -8.74, 1.52, 2.62, 0, hieroWallTex(), 9);
   wallBand(197.1, 211.7, -8.73, 2.98, .56, 0, friezeTex(), 7);
   wallBand(197.1, 211.7, -8.73, .34, .5, 0, friezeTex(), 7);
@@ -3645,14 +3648,17 @@ function dressTomb() {
   wallBand(160.6, 195.5, 3.77, 1.52, 2.5, Math.PI, hieroWallTex(), 12);
   // the east chamber where the chapter ends: the last room on the player's
   // route was the only one still left in plain stone
-  wallBand(196.4, 211.6, -3.77, 1.52, 2.5, 0, hieroWallTex(), 10);
+  wallBand(196.4, 202.95, -3.77, 1.52, 2.5, 0, hieroWallTex(), 5);
+  wallBand(204.75, 211.6, -3.77, 1.52, 2.5, 0, hieroWallTex(), 5);
   wallBand(196.4, 211.6, 3.77, 1.52, 2.5, Math.PI, hieroWallTex(), 10);
   wallBandZ(211.58, -3.8, 3.8, 1.52, 2.5, -Math.PI / 2, hieroWallTex(), 6);
   [[-3.8, -1.2], [1.2, 3.8]].forEach(([za, zb]) => wallBandZ(196.42, za, zb, 1.52, 2.5, Math.PI / 2, hieroWallTex(), 3));
-  wallBand(196.4, 211.6, -3.76, 2.94, .56, 0, friezeTex(), 9);
+  wallBand(196.4, 202.95, -3.76, 2.94, .56, 0, friezeTex(), 4);
+  wallBand(204.75, 211.6, -3.76, 2.94, .56, 0, friezeTex(), 4);
   wallBand(196.4, 211.6, 3.76, 2.94, .56, Math.PI, friezeTex(), 9);
   wallBandZ(211.57, -3.8, 3.8, 2.94, .56, -Math.PI / 2, friezeTex(), 5);
-  wallBand(196.4, 211.6, -3.76, .3, .5, 0, friezeTex(), 9);
+  wallBand(196.4, 202.95, -3.76, .3, .5, 0, friezeTex(), 4);
+  wallBand(204.75, 211.6, -3.76, .3, .5, 0, friezeTex(), 4);
   wallBand(196.4, 211.6, 3.76, .3, .5, Math.PI, friezeTex(), 9);
   ceilingCornice(196, -4, 212, -4, 0, 1);
   ceilingCornice(196, 4, 212, 4, 0, -1);
@@ -3728,6 +3734,25 @@ function doorFrame(x, z0, z1) {
   const band = new THREE.Mesh(new THREE.BoxGeometry(.94, .26, span + .12), new THREE.MeshStandardMaterial({ map: bt, color: 0xd6c6a4, roughness: .9 }));
   band.position.set(x, 3.06, mid); scene.add(band);
 }
+// The same dressed doorway, for a wall that runs along x with a gap in it.
+function doorFrameZ(z, x0, x1) {
+  const stone = new THREE.MeshStandardMaterial({ map: sandTex, color: 0xa79c85, roughness: .95 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xa8823a, metalness: .55, roughness: .46 });
+  const mid = (x0 + x1) / 2, span = Math.abs(x1 - x0);
+  const bt = friezeTex().clone(); bt.wrapS = THREE.RepeatWrapping; bt.repeat.set(Math.max(1, Math.round(span / 1.6)), 1);
+  [x0, x1].forEach(x => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(.36, 2.6, .9), stone);
+    p.position.set(x, 1.3, z); p.castShadow = !isTouch; p.receiveShadow = !isTouch; scene.add(p);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(.44, .09, 1.0), gold);
+    cap.position.set(x, 2.65, z); scene.add(cap);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(.44, .14, 1.0), stone);
+    foot.position.set(x, .07, z); scene.add(foot);
+  });
+  const lin = new THREE.Mesh(new THREE.BoxGeometry(span + .34, .3, .9), stone);
+  lin.position.set(mid, 2.85, z); lin.castShadow = !isTouch; scene.add(lin);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(span + .12, .26, .94), new THREE.MeshStandardMaterial({ map: bt, color: 0xd6c6a4, roughness: .9 }));
+  band.position.set(mid, 3.06, z); scene.add(band);
+}
 // Painted cornice where the wall meets the ceiling. It sits above door height,
 // so it can run the full length of a wall without closing anything off.
 function ceilingCornice(x0, z0, x1, z1, nx, nz) {
@@ -3751,7 +3776,10 @@ function buildCatacombs() {
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(CB.x1 - CB.x0, CB.z1 - CB.z0), fm); fl.rotation.x = -Math.PI / 2; fl.position.set((CB.x0 + CB.x1) / 2, .03, 0); fl.receiveShadow = !isTouch; scene.add(fl);
   const ce = new THREE.Mesh(new THREE.PlaneGeometry(CB.x1 - CB.x0, CB.z1 - CB.z0), new THREE.MeshStandardMaterial({ color: 0x2a251e, roughness: 1, side: THREE.DoubleSide })); ce.rotation.x = Math.PI / 2; ce.position.set((CB.x0 + CB.x1) / 2, 3.35, 0); scene.add(ce);
   // outer shell
-  cw(CB.x0, -4, CB.x1, -4); cw(CB.x0, 4, CB.x1, 4); cw(CB.x0, -4, CB.x0, 4); cw(CB.x1, -4, CB.x1, 4);
+  // the burial hall is on the player's route: one dressed doorway through the
+  // wall between it and the east chamber, cut in the gap between two panels
+  cw(CB.x0, -4, 202.95, -4); cw(204.75, -4, CB.x1, -4); cw(CB.x0, 4, CB.x1, 4); cw(CB.x0, -4, CB.x0, 4); cw(CB.x1, -4, CB.x1, 4);
+  doorFrameZ(-4, 202.95, 204.75);
   cw(CB.x0, -9, CB.x1, -9); cw(CB.x0, 9, CB.x1, 9); cw(CB.x0, -9, CB.x0, -4); cw(CB.x0, 4, CB.x0, 9); cw(CB.x1, -9, CB.x1, -4); cw(CB.x1, 4, CB.x1, 9);
   // corridor walls (z -1.5..1.5) splitting the big halls
   cw(160, -4, 160, -1.5); cw(160, 1.5, 160, 4);
