@@ -3643,6 +3643,22 @@ function dressTomb() {
   wallBand(160.6, 195.5, -3.76, 2.94, .58, 0, friezeTex(), 20);
   wallBand(160.6, 195.5, -3.76, .34, .52, 0, friezeTex(), 20);
   wallBand(160.6, 195.5, 3.77, 1.52, 2.5, Math.PI, hieroWallTex(), 12);
+  // the well shaft at the bottom of the entrance: same registers as the halls,
+  // so the chapter stops changing material at the first doorway
+  wallBand(146.4, 159.4, -3.77, 1.52, 2.5, 0, hieroWallTex(), 10);
+  wallBand(146.4, 159.4, 3.77, 1.52, 2.5, Math.PI, hieroWallTex(), 10);
+  wallBandZ(146.42, -3.8, 3.8, 1.52, 2.5, Math.PI / 2, hieroWallTex(), 6);
+  wallBand(146.4, 159.4, -3.76, 2.94, .56, 0, friezeTex(), 9);
+  wallBand(146.4, 159.4, 3.76, 2.94, .56, Math.PI, friezeTex(), 9);
+  wallBandZ(146.43, -3.8, 3.8, 2.94, .56, Math.PI / 2, friezeTex(), 5);
+  wallBand(146.4, 159.4, -3.76, .3, .5, 0, friezeTex(), 9);
+  wallBand(146.4, 159.4, 3.76, .3, .5, Math.PI, friezeTex(), 9);
+  // the wall the player walks towards, either side of its doorway
+  [[-3.9, -1.72], [1.72, 3.9]].forEach(([za, zb]) => {
+    wallBandZ(159.62, za, zb, 1.52, 2.5, -Math.PI / 2, hieroWallTex(), 3);
+    wallBandZ(159.63, za, zb, 2.94, .56, -Math.PI / 2, friezeTex(), 2);
+    wallBandZ(159.63, za, zb, .3, .5, -Math.PI / 2, friezeTex(), 2);
+  });
   wallBand(160.6, 195.5, 3.76, 2.94, .58, Math.PI, friezeTex(), 20);
   wallBand(160.6, 195.5, 3.76, .34, .52, Math.PI, friezeTex(), 20);
   // the cross walls the player walks past, so no bare face is left at a doorway
