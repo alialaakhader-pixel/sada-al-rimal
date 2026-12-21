@@ -3475,7 +3475,11 @@ function ceilingBand(x0, x1, z, wid, y) {
   m.rotation.x = Math.PI / 2; m.position.set((x0 + x1) / 2, y, z); scene.add(m); return m;
 }
 function paintedCeiling(x0, x1, z0, z1, y) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: ceilPaintTex(Math.max(1, Math.round((x1 - x0) / 3)), Math.max(1, Math.round((z1 - z0) / 3))), color: 0xa9b4c6, roughness: 1, side: THREE.DoubleSide }));
+  // The ceiling is lit from the floor, so on its own it reads as a black hole.
+  // A faint self-lit copy of the same painting keeps the stars readable without
+  // adding a single light to the phone's shader.
+  const ct = ceilPaintTex(Math.max(1, Math.round((x1 - x0) / 3)), Math.max(1, Math.round((z1 - z0) / 3)));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ map: ct, emissiveMap: ct, emissive: 0xffffff, emissiveIntensity: .34, color: 0xa9b4c6, roughness: 1, side: THREE.DoubleSide }));
   m.rotation.x = Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); scene.add(m); return m;
 }
 let friezeCache = null;
@@ -3650,8 +3654,51 @@ function dressTomb() {
     });
   });
   paintedCeiling(CB.x0 + .2, CB.x1 - .2, CB.z0 + .2, CB.z1 - .2, 3.32);
+  // cornice along the burial hall and the corridor, so the wall tops meet the ceiling
+  ceilingCornice(196, -9, 212, -9, 0, 1);
+  ceilingCornice(196, -4, 212, -4, 0, -1);
+  ceilingCornice(196, -9, 196, -4, 1, 0);
+  ceilingCornice(212, -9, 212, -4, -1, 0);
+  ceilingCornice(160, -1.5, 184, -1.5, 0, 1);
+  ceilingCornice(160, 1.5, 184, 1.5, 0, -1);
   ceilingBand(197.2, 211.4, -6.6, 1.7, 3.3);
   ceilingBand(161.0, 183.6, 0, 1.7, 3.3);
+}
+// Dressed stone doorway: pilasters either side of a gap, a lintel and a painted
+// band above it, so the passages read as built doorways instead of a hole
+// between two blocks of wall.
+function doorFrame(x, z0, z1) {
+  const stone = new THREE.MeshStandardMaterial({ map: sandTex, color: 0xa79c85, roughness: .95 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xa8823a, metalness: .55, roughness: .46 });
+  const mid = (z0 + z1) / 2, span = Math.abs(z1 - z0);
+  const bt = friezeTex().clone(); bt.wrapS = THREE.RepeatWrapping; bt.repeat.set(Math.max(1, Math.round(span / 1.6)), 1);
+  [z0, z1].forEach(z => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(.9, 2.6, .36), stone);
+    p.position.set(x, 1.3, z); p.castShadow = !isTouch; p.receiveShadow = !isTouch; scene.add(p);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.0, .09, .44), gold);
+    cap.position.set(x, 2.65, z); scene.add(cap);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(1.0, .14, .44), stone);
+    foot.position.set(x, .07, z); scene.add(foot);
+  });
+  const lin = new THREE.Mesh(new THREE.BoxGeometry(.9, .3, span + .34), stone);
+  lin.position.set(x, 2.85, mid); lin.castShadow = !isTouch; scene.add(lin);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(.94, .26, span + .12), new THREE.MeshStandardMaterial({ map: bt, color: 0xd6c6a4, roughness: .9 }));
+  band.position.set(x, 3.06, mid); scene.add(band);
+}
+// Painted cornice where the wall meets the ceiling. It sits above door height,
+// so it can run the full length of a wall without closing anything off.
+function ceilingCornice(x0, z0, x1, z1, nx, nz) {
+  const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz), ang = Math.atan2(dz, dx);
+  const g = new THREE.Group();
+  const bt = friezeTex().clone(); bt.wrapS = THREE.RepeatWrapping; bt.repeat.set(Math.max(1, Math.round(len / 2.4)), 1);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(len, .2, .3), new THREE.MeshStandardMaterial({ map: bt, color: 0xc9bb9c, roughness: .92 }));
+  g.add(band);
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(len, .07, .42), new THREE.MeshStandardMaterial({ color: 0x2a2318, roughness: .95 }));
+  lip.position.set(0, -.13, .05); g.add(lip);
+  const shadow = new THREE.Mesh(new THREE.BoxGeometry(len, .34, .07), new THREE.MeshStandardMaterial({ color: 0x191510, roughness: 1 }));
+  shadow.position.set(0, .17, -.12); g.add(shadow);
+  g.position.set((x0 + x1) / 2 + nx * .16, 3.17, (z0 + z1) / 2 + nz * .16);
+  g.rotation.y = -ang; scene.add(g);
 }
 function buildCatacombs() {
   if (catBuilt) return; catBuilt = true;
@@ -3667,6 +3714,8 @@ function buildCatacombs() {
   cw(160, -4, 160, -1.5); cw(160, 1.5, 160, 4);
   cw(184, -9, 184, -1.5); cw(184, 1.5, 184, 9);
   cw(196, -9, 196, -1); cw(196, 1, 196, 9);
+  // dressed doorways at the passages between the halls
+  doorFrame(160, -1.5, 1.5); doorFrame(172, -1.5, 1.5); doorFrame(184, -1.5, 1.5); doorFrame(196, -1, 1);
   // entrance chamber decorations
   torch(148.6, -3.2); torch(148.6, 3.2);
   placeModel('assets/cat/scene.glb', { size: 2.0, along: 'y', x: 152, y: 0, z: -2.6, ry: 0, solid: .55, name: 'catC1' });
