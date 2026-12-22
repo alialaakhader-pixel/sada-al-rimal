@@ -3150,8 +3150,10 @@ function decorHouse() {
   detail(new THREE.BoxGeometry(3.25,.18,.42),limestone,2,2.78,8.2);
   detail(new THREE.BoxGeometry(.2,2.5,.42),wornStone,.38,1.28,8.2);
   detail(new THREE.BoxGeometry(.2,2.5,.42),wornStone,3.62,1.28,8.2);
-  const arch = detail(new THREE.TorusGeometry(1.48,.105,8,28,Math.PI),bronzeTrim,2,2.45,8.28);
-  arch.rotation.z = Math.PI;
+  // the bronze crown over the door: rotation.z = PI flipped the half torus into a
+  // hoop hanging across the doorway, so it read as a broken ring.
+  const arch = detail(new THREE.TorusGeometry(1.35,.09,8,28,Math.PI),bronzeTrim,2,2.58,8.28);
+  arch.scale.y = .5;
   // Deep-set front windows with timber lattice and chipped limestone surrounds.
   const darkWindow = new THREE.MeshStandardMaterial({ color: 0x21180f, roughness: 1 });
   const shutterWood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x765438, roughness: .92 });
@@ -3186,10 +3188,20 @@ function decorHouse() {
     beam.castShadow=!isTouch;
   }
   const fabric = new THREE.MeshStandardMaterial({color:0x6b3c2e,roughness:1,side:THREE.DoubleSide});
+  // one narrow panel dead centre made every window look half shut: hang a pair of
+  // side curtains and a brass rod instead.
   for(const [x,z,ry] of [[-7,7.78,0],[-1.6,7.78,0],[7,7.78,0],[-9.78,4,Math.PI/2]]){
-    const curtain=detail(new THREE.PlaneGeometry(.72,1.08),fabric,x,1.65,z);
-    curtain.rotation.y=ry; curtain.position.y=1.65;
-    for(let k=0;k<4;k++) detail(new THREE.BoxGeometry(.025,.95,.035),bronzeTrim,x-.25+k*.16,1.65,z+.025);
+    for(const sd of [-1,1]){
+      const cx = x + (ry ? 0 : sd*.64), cz = z + (ry ? sd*.64 : 0);
+      const curtain=detail(new THREE.PlaneGeometry(.52,1.2),fabric,cx,1.62,cz);
+      curtain.rotation.y=ry+sd*.14;
+      for(let k=0;k<3;k++){
+        const fx = ry ? cx : cx-.15+k*.15, fz = ry ? cz-.15+k*.15 : cz+.025;
+        detail(new THREE.BoxGeometry(ry?.035:.025,.98,ry?.025:.035),bronzeTrim,fx,1.62,fz);
+      }
+    }
+    const rod=detail(new THREE.CylinderGeometry(.022,.022,1.72,6),bronzeTrim,x,2.31,z);
+    rod.rotation.z=Math.PI/2; if(ry) rod.rotation.y=Math.PI/2;
   }
   // Tabletop pottery, scattered scrolls and a hanging lamp create scale and domestic detail.
   const clay=new THREE.MeshStandardMaterial({color:0x8a4d2d,roughness:.9});
