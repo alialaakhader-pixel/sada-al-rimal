@@ -3688,6 +3688,32 @@ function dressTomb() {
   ceilingCornice(146, 9, 212, 9, 0, -1);
   ceilingCornice(146, 4, 146, 9, 1, 0);
   ceilingCornice(212, 4, 212, 9, -1, 0);
+  // the two rooms south of the halls: furnished and lit, so they are rooms and
+  // not painted empty boxes
+  {
+    egyptCoffin(179.6, 8.2, Math.PI);
+    urn(178.3, 4.95); urn(187.7, 5.15, 1.15); urn(180.6, 5.0, .82); urn(186.4, 8.5, .9);
+    brazier(183.4, 6.5); brazier(186.9, 4.9); urn(181.4, 8.5, .95); urn(184.9, 4.85, .8);
+    torch(177.7, 8.6); torch(188.4, 8.6);
+    reliefPanel(183.5, 1.5, 8.74, Math.PI, 1.5, 2.2, hieroSceneTex());
+    egyptCoffin(196.4, 8.2, Math.PI);
+    urn(193.1, 5.0); urn(209.9, 5.2, 1.1); urn(211.3, 8.5, .9); urn(192.2, 8.4, .85);
+    brazier(197.6, 5.6); brazier(205.6, 5.6); brazier(209.4, 4.9); egyptCoffin(207.2, 8.2, Math.PI); urn(199.4, 8.5, .95); urn(204.9, 4.85, .8); urn(206.6, 4.9, .9);
+    torch(192.0, 8.6); torch(211.0, 8.6);
+    reliefPanel(201.2, 1.5, 8.74, Math.PI, 1.6, 2.2, hieroSceneTex());
+    // a cartouche on a stand, small enough to carry
+    const cart = new THREE.Group();
+    const stoneM = new THREE.MeshStandardMaterial({ color: 0x6f6656, roughness: .95 });
+    const goldM = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: .7, roughness: .3, emissive: 0x2a1c05 });
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(.2, .27, .92, 10), stoneM); ped.position.y = .46; ped.castShadow = !isTouch; cart.add(ped);
+    const plq = new THREE.Mesh(new THREE.CapsuleGeometry(.15, .34, 4, 10), goldM); plq.position.y = 1.16; plq.scale.z = .3; cart.add(plq);
+    cart.position.set(203.6, 0, 6.3); scene.add(cart);
+    thing(203.6, 6.3, 'خد الخرطوش', () => {
+      if (!cart.visible) { sub('مكانه فاضي، خدت اللي فيه خلاص.', 3500); return; }
+      cart.visible = false; S.money += 180; hudRPG(); sfxPickup();
+      sub('خرطوش دهب صغير. ١٨٠ جنيه.', 4500);
+    }, null, () => S.ch === 3);
+  }
   // something worth walking into the coffin room for
   {
     let tombLooted = false;
