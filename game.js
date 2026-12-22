@@ -627,6 +627,20 @@ const walls = []; // AABBs {minX,maxX,minZ,maxZ, id}
 let LV = 0, level = 0; const FH = 3.2;
 const WALL_H = 3, T = 0.25;
 const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: .24, roughness: .97 });
+// Painted plaster for the house: the interior walls were using the desert stone
+// block texture, which made a family home read like a ruin.
+const plasterTex = canvasTex(256, 256, (x, w, h) => {
+  x.fillStyle = '#d8c8ad'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) {
+    const g = x.createRadialGradient(Math.random() * w, Math.random() * h, 2, Math.random() * w, Math.random() * h, 26 + Math.random() * 46);
+    g.addColorStop(0, 'rgba(255,246,228,.20)'); g.addColorStop(1, 'rgba(150,128,100,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  }
+  x.globalAlpha = .10; x.strokeStyle = '#8d7a5e'; x.lineWidth = 2;
+  for (let i = 0; i < 16; i++) { const px = Math.random() * w; x.beginPath(); x.moveTo(px, 0); x.bezierCurveTo(px + 8, h * .35, px - 7, h * .7, px + 3, h); x.stroke(); }
+  x.globalAlpha = 1; noise(x, w, h, 2600, .07);
+}, [2, 1]);
+const plasterMat = new THREE.MeshStandardMaterial({ map: plasterTex, bumpMap: plasterTex, bumpScale: .06, roughness: .98, color: 0xffffff });
 const doorFrameMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
 function wall(x1, z1, x2, z2, id) {
   const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, w = Math.abs(x2 - x1) + (x1 === x2 ? T : 0), d = Math.abs(z2 - z1) + (z1 === z2 ? T : 0);
@@ -648,6 +662,12 @@ wall(10, -2, 10, 8 - 16 + 6 + 0 === 0 ? -2 : -2.001);  // tiny filler
 // storeroom behind kitchen (x 10..15, z -8..-2), secret door in kitchen east wall z -6.2..-4.6
 wall(10, -2, 15, -2); wall(15, -2, 15, -8); wall(10, -8, 15, -8);
 wall(10, -4.6, 10, -2); wall(10, -8, 10, -6.2);
+// every wall built so far is a house interior wall: paint it instead of leaving it stone
+walls.forEach(w => { if (w.mesh && w.id === undefined) {
+  const m = plasterMat.clone(); m.map = plasterTex.clone();
+  m.map.repeat.set(Math.max(1, (w.maxX - w.minX) / 2.4), Math.max(1, (w.maxZ - w.minZ) / 2.4));
+  m.map.needsUpdate = true; m.bumpMap = m.map; w.mesh.material = m;
+} });
 const secret = wall(10, -6.2, 10, -4.6, 'secret');
 secret.mesh.material = new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 });
 const stoneKey = { open: false };
@@ -739,10 +759,12 @@ addDoor(-6.2, 0, 1.4, -Math.PI / 2 * .95); addDoor(3.6, 0, 1.4, Math.PI / 2 * .9
     x.fillStyle = '#7a2a22'; x.fillRect(0, 0, w, h);
     x.fillStyle = '#2b3f5c'; x.fillRect(8, 8, w - 16, 30); x.fillRect(8, h - 38, w - 16, 30);
     x.fillStyle = '#e8d6b0'; x.fillRect(8, 40, w - 16, 7); x.fillRect(8, h - 47, w - 16, 7);
-    x.strokeStyle = '#e8d6b0'; x.lineWidth = 4; x.beginPath();
-    for (let i = 0; i <= 18; i++) { const px = 14 + i * (w - 28) / 18; x.lineTo(px, 62 + (i % 2 ? 20 : 0)); }
-    x.stroke();
-    x.beginPath(); for (let i = 0; i <= 18; i++) { const px = 14 + i * (w - 28) / 18; x.lineTo(px, h - 62 - (i % 2 ? 20 : 0)); } x.stroke();
+    x.fillStyle = '#2b3f5c'; x.fillRect(0, 0, w, 14); x.fillRect(0, h - 14, w, 14); x.fillRect(0, 0, 14, h); x.fillRect(w - 14, 0, 14, h);
+    for (const cy of [82, h - 82]) {
+      x.fillStyle = '#2b3f5c';
+      for (let i = 0; i < 13; i++) { const px = 46 + i * (w - 92) / 12;
+        x.beginPath(); x.moveTo(px, cy - 10); x.lineTo(px + 8, cy); x.lineTo(px, cy + 10); x.lineTo(px - 8, cy); x.closePath(); x.fill(); }
+    }
     const cx = w / 2, cy = h / 2;
     [[150, '#e8d6b0'], [116, '#2b3f5c'], [78, '#c58b3a'], [42, '#7a2a22']].forEach(([r, c]) => {
       x.fillStyle = c; x.beginPath(); x.moveTo(cx, cy - r * .72); x.lineTo(cx + r * 1.35, cy); x.lineTo(cx, cy + r * .72); x.lineTo(cx - r * 1.35, cy); x.closePath(); x.fill();
@@ -782,6 +804,10 @@ addDoor(-6.2, 0, 1.4, -Math.PI / 2 * .95); addDoor(3.6, 0, 1.4, Math.PI / 2 * .9
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(.14, .34, .3, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0x9a7434, metalness: .6, roughness: .45, side: THREE.DoubleSide })); shade.position.y = 2.3; lg.add(shade);
     const bulb2 = new THREE.Mesh(new THREE.SphereGeometry(.075, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); bulb2.position.y = 2.16; lg.add(bulb2);
     const lampL = new THREE.PointLight(0xffc070, isTouch ? 1.7 : 2.8, 8.5, 1.8); lampL.position.set(1.7, 2.1, 4.6); scene.add(lampL); window.__c1lamp = lampL;
+    const fill = new THREE.SpotLight(0xffd9a8, isTouch ? 1.1 : 1.6, 11, .95, .85, 1.4);
+    fill.position.set(2.2, 2.92, 4.4); fill.target.position.set(2.2, 0, 4.4);
+    fill.castShadow = !isTouch; fill.shadow.mapSize.set(1024, 1024); fill.shadow.bias = -.0006; fill.shadow.normalBias = .03; fill.shadow.radius = 4;
+    scene.add(fill, fill.target);
   }
 }
 // furniture (box props, with collision)
@@ -798,12 +824,25 @@ function tableProp(x, z, w, h, d, mat) {
   top.castShadow = top.receiveShadow = !isTouch; scene.add(top);
   const legMat = mat.clone();
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(legW, h - topT, legW), legMat);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(legW * .42, legW * .30, h - topT, 10), legMat);
     leg.position.set(x + sx * (w / 2 - legW), baseY + (h - topT) / 2, z + sz * (d / 2 - legW));
     leg.castShadow = leg.receiveShadow = !isTouch; scene.add(leg);
   }
   walls.push({ minX:x-w/2, maxX:x+w/2, minZ:z-d/2, maxZ:z+d/2, id:'table', lvl:LV });
   return top;
+}
+// Soft contact shadow: a dark radial gradient on the floor, so furniture sits in
+// the light instead of floating on a flat, evenly lit floor.
+let contactTex = null;
+function contactShadow(x, z, w, d, op = .5, y = 0) {
+  if (!contactTex) contactTex = canvasTex(128, 128, (c, ww, hh) => {
+    const gr = c.createRadialGradient(ww / 2, hh / 2, 2, ww / 2, hh / 2, ww / 2);
+    gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(.5, 'rgba(0,0,0,.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = gr; c.fillRect(0, 0, ww, hh);
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: op, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, .018 + LV * FH + y, z); m.renderOrder = 2; scene.add(m);
+  return m;
 }
 // woven fabric for upholstery: linen weave instead of flat colour
 const fabricTex = (base, line, rep = [3, 3]) => canvasTex(128, 128, (x, w, h) => {
@@ -942,6 +981,39 @@ tableProp(2.4, 6.5, 1.75, .92, .82, wood);
   });
   const rug2 = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.4), new THREE.MeshStandardMaterial({ map: rugT, roughness: 1 }));
   rug2.rotation.x = -Math.PI / 2; rug2.position.set(-7.0, .06, 5.2); scene.add(rug2);
+}
+// ground the house furniture: soft contact shadows so nothing floats on the floor
+[[5.4, 2.2, 3.0, 1.6, .55], [-1.9, 3.0, 1.5, 1.4, .5], [-1.8, 7.2, 1.1, 1.9, .45],
+ [2.4, 6.5, 2.2, 1.3, .45], [.25, 3.25, 1.4, 1.4, .4], [-5.2, 7.3, 2.4, 1.2, .5],
+ [-9.05, 2.2, 1.1, 2.6, .45], [-8.45, 6.35, 3.0, 1.9, .5]
+].forEach(([x, z, w, d, op]) => contactShadow(x, z, w, d, op));
+// cushions, a table runner with a bowl, and a framed photograph: the room reads lived in
+{
+  const cushM = new THREE.MeshStandardMaterial({ color: 0x8a6a4e, map: seatFabricTex, roughness: 1 });
+  const cushM2 = new THREE.MeshStandardMaterial({ color: 0x7a2a26, roughness: 1 });
+  [[-0.62, 0.02, cushM], [0.58, -0.02, cushM2]].forEach(([dx, dz, m]) => {
+    const c = new THREE.Mesh(new THREE.SphereGeometry(.19, 14, 10), m);
+    c.scale.set(1.35, .78, 1.15); c.position.set(5.4 + dx, .70, 2.2 + dz); c.castShadow = !isTouch; scene.add(c);
+  });
+  const runner = new THREE.Mesh(new THREE.PlaneGeometry(1.55, .42), new THREE.MeshStandardMaterial({ color: 0x2b3f5c, roughness: 1 }));
+  runner.rotation.x = -Math.PI / 2; runner.position.set(2.4, .925, 6.5); scene.add(runner);
+  const bowl = new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.1,.01],[.19,.06],[.23,.13],[.24,.19],[.22,.2]].map(q => new THREE.Vector2(q[0], q[1])), 18),
+    new THREE.MeshStandardMaterial({ color: 0x8a6a3a, metalness: .55, roughness: .42 }));
+  bowl.position.set(2.4, .925, 6.5); bowl.castShadow = !isTouch; scene.add(bowl);
+  // framed photograph: a sepia desert shot, so the wall has a human detail
+  const photoTex = canvasTex(256, 192, (x, w, h) => {
+    const sky = x.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#c9a86a'); sky.addColorStop(1, '#e8d6b0');
+    x.fillStyle = sky; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#b08a4a'; x.beginPath(); x.moveTo(0, h * .62); x.quadraticCurveTo(w * .3, h * .44, w * .62, h * .60); x.quadraticCurveTo(w * .85, h * .70, w, h * .58); x.lineTo(w, h); x.lineTo(0, h); x.fill();
+    x.fillStyle = '#5b4227';
+    x.fillRect(w * .18, h * .42, 3, h * .3); x.beginPath(); x.moveTo(w * .185, h * .44); x.lineTo(w * .13, h * .52); x.lineTo(w * .24, h * .52); x.fill();
+    x.fillRect(w * .30, h * .47, 3, h * .25); x.beginPath(); x.moveTo(w * .305, h * .49); x.lineTo(w * .25, h * .56); x.lineTo(w * .36, h * .56); x.fill();
+    noise(x, w, h, 900, .1);
+  });
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(1.05, .8, .05), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x5b3d24, roughness: .8 }));
+  fr.position.set(6.6, 1.72, .15); fr.castShadow = !isTouch; scene.add(fr);
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(.9, .66), new THREE.MeshStandardMaterial({ map: photoTex, roughness: .85 }));
+  pic.position.set(6.6, 1.72, .185); scene.add(pic);
 }
 
 // father room
@@ -2758,6 +2830,10 @@ function frame(now) {
       sp.position.y = b * .42 + .1 + w * .05;
       sp.material.opacity = o * (.82 + w2 * .16);
     }); }
+  for (const sp of liveFlames) { const u = sp.userData, w1 = Math.sin(t * 7.7 + u.ph), w2 = Math.sin(t * 17.9 + u.ph * 1.7);
+    sp.scale.set(u.b * .58 * (1 + w2 * .13), u.b * 1.25 * (1 + w1 * .22), 1);
+    sp.position.y = u.b * .58 + w1 * .05 * u.b;
+    sp.material.opacity = u.o * (.80 + w2 * .18); }
   if (started && !uiOpen) {
     S.hunger=Math.max(0,S.hunger-rdt*(S.ch<=2?.035:.012)); if(S.hunger<=0) S.hp=Math.max(1,S.hp-rdt*.7); if(!runHeld && S.energy<100) S.energy=Math.min(100,S.energy+rdt*.9);
     let fx = 0, fz = 0;
@@ -3101,12 +3177,44 @@ function cw(x1, z1, x2, z2, h = 3.4, noCam = false) {
   if (!noCam) wallMeshes.push(m);
   return m;
 }
+// Real fire: the braziers and torches were a stretched glowing sphere, which read
+// as an egg. Layered additive sprites drawn as a teardrop flicker instead.
+let catFlameTexCache = null;
+function catFlameTex() {
+  if (catFlameTexCache) return catFlameTexCache;
+  catFlameTexCache = canvasTex(64, 128, (x, w, h) => {
+    const gr = x.createRadialGradient(w / 2, h * .72, 2, w / 2, h * .72, w * .70);
+    gr.addColorStop(0, 'rgba(255,250,226,1)');
+    gr.addColorStop(.24, 'rgba(255,208,112,.96)');
+    gr.addColorStop(.52, 'rgba(255,126,30,.62)');
+    gr.addColorStop(1, 'rgba(180,40,0,0)');
+    x.fillStyle = gr;
+    x.beginPath(); x.moveTo(w / 2, 2);
+    x.bezierCurveTo(w * .80, h * .32, w * .98, h * .60, w * .78, h * .84);
+    x.bezierCurveTo(w * .66, h * .99, w * .34, h * .99, w * .22, h * .84);
+    x.bezierCurveTo(w * .02, h * .60, w * .20, h * .32, w / 2, 2);
+    x.closePath(); x.fill();
+  });
+  return catFlameTexCache;
+}
+const liveFlames = [];
+function fireGroup(scale) {
+  const g = new THREE.Group(), tex = catFlameTex();
+  [[1, .95, 0], [.60, .8, -.05], [.40, .7, .05]].forEach(([k, op, ox], i) => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: i ? 0xfff0c8 : 0xffffff, blending: THREE.AdditiveBlending, transparent: true, opacity: op, depthWrite: false, fog: false }));
+    const b = scale * k;
+    sp.scale.set(b * .58, b * 1.25, 1); sp.position.set(ox * scale, b * .58, 0);
+    sp.userData = { b, o: op, ph: Math.random() * 6.3 };
+    g.add(sp); liveFlames.push(sp);
+  });
+  return g;
+}
 function torch(x, z, y = 2.3) {
   const g = new THREE.Group();
   const stick = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, .5, 6), woodDark); stick.position.y = -.25;
-  const flame = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffbb66, emissive: 0xff7722, emissiveIntensity: 3 })); flame.scale.y = 1.5;
+  const flame = fireGroup(.34); flame.position.y = .06;
   g.add(stick, flame); g.position.set(x, y, z); scene.add(g);
-  catLights.push({ pos: new THREE.Vector3(x, y + .15, z), flame, base: 7.5 });
+  catLights.push({ pos: new THREE.Vector3(x, y + .15, z), flame: null, base: 7.5 });
 }
 // Real downloaded trap models (tevy, CC0-1.0). Each loads once, then clones into
 // every trap of that kind, fitted to the collider footprint.
@@ -3274,7 +3382,7 @@ function catTick(dt) {
     const near = catLights.slice().sort((a, b) => a.d - b.d); catPool.forEach((l, i) => { l.userData.src = near[i] || null; });
     for (const k of catCull) { const m = models[k]; if (m) m.visible = Math.hypot(m.position.x - px, m.position.z - pz) < 30; } }
   catPool.forEach(l => { const o = l.userData.src; if (!o) { l.intensity = 0; return; } const f = .85 + Math.sin(t * 9 + o.pos.x) * .1 + Math.sin(t * 23 + o.pos.z) * .05; l.position.copy(o.pos); l.intensity = o.base * f; });
-  for (const o of catLights) { const f = .85 + Math.sin(t * 9 + o.pos.x) * .1; o.flame.material.emissiveIntensity = 2.6 * f; }
+  for (const o of catLights) { const f = .85 + Math.sin(t * 9 + o.pos.x) * .1; if (o.flame) o.flame.material.emissiveIntensity = 2.6 * f; }
 }
 // Braziers, side sarcophagi and stelae: the catacombs walls were bare boxes, and a
 // mummy needs something to be seen against. Braziers feed the existing light pool.
@@ -3285,10 +3393,10 @@ function brazier(x, z, y = 0) {
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(.085, .13, .82, 8), stone); stem.position.y = .47; g.add(stem);
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.36, .2, .3, 10), stone); bowl.position.y = .99; g.add(bowl);
   const coals = new THREE.Mesh(new THREE.CylinderGeometry(.31, .31, .08, 10), new THREE.MeshStandardMaterial({ color: 0x331a0c, emissive: 0xff5a12, emissiveIntensity: 1.5, roughness: 1 })); coals.position.y = 1.1; g.add(coals);
-  const flame = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffbb66, emissive: 0xff7722, emissiveIntensity: 3 })); flame.scale.y = 1.8; flame.position.y = 1.3; g.add(flame);
+  const flame = fireGroup(.60); flame.position.y = 1.13; g.add(flame);
   g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; });
   g.position.set(x, y, z); scene.add(g);
-  catLights.push({ pos: new THREE.Vector3(x, 1.45, z), flame, base: 8.5 });
+  catLights.push({ pos: new THREE.Vector3(x, 1.45, z), flame: null, base: 8.5 });
   return g;
 }
 // Hieroglyph painting: canvas paths that read as Egyptian signs (eye, ankh,
