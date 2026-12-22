@@ -1015,6 +1015,31 @@ tableProp(2.4, 6.5, 1.75, .92, .82, wood);
   const pic = new THREE.Mesh(new THREE.PlaneGeometry(.9, .66), new THREE.MeshStandardMaterial({ map: photoTex, roughness: .85 }));
   pic.position.set(6.6, 1.72, .185); scene.add(pic);
 }
+// Painted ceiling: the room was open to the dark roof beams, so the top of every
+// frame went black. A plaster soffit with the beams under it reads as a room.
+{
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(19.5, 15.5), plasterMat.clone());
+  ceil.material.map = plasterTex.clone(); ceil.material.map.repeat.set(6, 5); ceil.material.map.needsUpdate = true;
+  ceil.material.color = new THREE.Color(0xcfc3ab); ceil.material.bumpMap = ceil.material.map;
+  ceil.material.emissive = new THREE.Color(0x3b3327); ceil.material.emissiveIntensity = 1;
+  ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 2.965, 0); ceil.receiveShadow = !isTouch; scene.add(ceil);
+}
+// paint any house wall still wearing the desert stone texture
+{
+  // sweep: any house wall still wearing the desert stone texture gets painted plaster
+  scene.traverse(o => {
+    if (!o.isMesh || !o.material || !o.material.map || !o.material.map.image) return;
+    const p2 = o.getWorldPosition(new THREE.Vector3());
+    if (Math.abs(p2.x) > 10.4 || Math.abs(p2.z) > 8.4 || p2.y > 3.3) return;
+    const im2 = o.material.map.image, prm2 = o.geometry.parameters || {};
+    const isWallish = o.geometry.type === 'BoxGeometry' && (im2.width === 512 || im2.width === 256) && (prm2.height || 0) >= 2.4 &&
+      o.material.color && o.material.color.getHexString() === 'ffffff';
+    if (o.material.map.image !== wallTex.image && !isWallish) return;
+    const m = plasterMat.clone(); m.map = plasterTex.clone();
+    m.map.repeat.set(2, 1); m.map.needsUpdate = true; m.bumpMap = m.map; o.material = m;
+  });
+
+}
 
 // father room
 // father's room: desk with the tape recorder, a full bookcase, a divan
@@ -2199,11 +2224,15 @@ const chairs=[];
 function makeChair(x,z,ry=0){
  const g=new THREE.Group(),woodC=new THREE.MeshStandardMaterial({color:0x563820,map:woodTex,roughness:.8}),fabric=new THREE.MeshStandardMaterial({color:0x8a6a4e,map:seatFabricTex,roughness:1});
  const add=(geo,mat,px,py,pz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(px,py,pz);m.castShadow=m.receiveShadow=!isTouch;g.add(m);return m;};
- const seatM=add(new THREE.BoxGeometry(.72,.12,.72),fabric,0,.52,0);camBlockers.push(seatM);
- for(const sx of [-1,1])for(const sz of [-1,1])add(new THREE.BoxGeometry(.085,.5,.085),woodC,sx*.29,.25,sz*.29);
- for(const sy of [.70,.94,1.16])add(new THREE.BoxGeometry(.56,.085,.07),woodC,0,sy,-.31);
- for(const sx of [-1,1])add(new THREE.BoxGeometry(.07,.62,.08),woodC,sx*.29,.93,-.31);
- add(new THREE.BoxGeometry(.64,.09,.09),woodC,0,1.26,-.31);
+ // turned timber legs: a lathe profile so the chair is not four square posts
+ const legProf=[[.045,0],[.058,.035],[.040,.11],[.054,.17],[.036,.25],[.050,.33],[.038,.43],[.044,.5]].map(q=>new THREE.Vector2(q[0],q[1]));
+ for(const sx of [-1,1])for(const sz of [-1,1])add(new THREE.LatheGeometry(legProf,10),woodC,sx*.29,0,sz*.29);
+ add(new THREE.BoxGeometry(.70,.07,.70),woodC,0,.49,0);
+ const seatM=add(new THREE.BoxGeometry(.66,.085,.64),fabric,0,.565,.02);camBlockers.push(seatM);
+ // back stiles rake back, three shaped slats follow the rake
+ for(const sx of [-1,1]){const st=add(new THREE.CylinderGeometry(.034,.046,.80,8),woodC,sx*.29,1.0,-.30);st.rotation.x=.09;}
+ for(const [sy,dz] of [[.74,.005],[.93,.02],[1.11,.035]]){const sl=add(new THREE.BoxGeometry(.56,.07,.045),woodC,0,sy,-.30-dz);sl.rotation.x=.09;}
+ add(new THREE.BoxGeometry(.63,.075,.055),woodC,0,1.235,-.365).rotation.x=.09;
  g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
  walls.push({minX:x-.39,maxX:x+.39,minZ:z-.39,maxZ:z+.39,id:'chair',lvl:0});
  const item={x,z,ry,g};chairs.push(item);
@@ -3142,6 +3171,11 @@ function decorHouse() {
 const CB = { x0: 146, x1: 212, z0: -9, z1: 9 };
 let catBuilt = false, catDoor = null;
 const catSpikes = [], catBlades = [], catLights = [], catPlates = [], catPool = [], catCull = ['catC1', 'catC2', 'catC3', 'catC4', 'catPil1', 'catPil2'];
+// one shadow-casting spot that rides the nearest brazier: a real, flickering shadow
+// on the floor instead of a painted-on patch.
+const catSpot = new THREE.SpotLight(0xff8a3a, 0, 9.5, 1.05, .92, 1.5);
+catSpot.castShadow = !isTouch; catSpot.shadow.mapSize.set(512, 512); catSpot.shadow.bias = -.0009; catSpot.shadow.normalBias = .03; catSpot.shadow.radius = 3;
+catSpot.position.set(0, 3, 0); scene.add(catSpot, catSpot.target);
 window.__catSpikes = catSpikes;
 let catPoolT = 0;
 const CAT_ORDER = [2, 0, 3, 1]; // III, I, IV, II
@@ -3381,6 +3415,12 @@ function catTick(dt) {
     for (const o of catLights) o.d = Math.hypot(o.pos.x - px, o.pos.z - pz);
     const near = catLights.slice().sort((a, b) => a.d - b.d); catPool.forEach((l, i) => { l.userData.src = near[i] || null; });
     for (const k of catCull) { const m = models[k]; if (m) m.visible = Math.hypot(m.position.x - px, m.position.z - pz) < 30; } }
+  if (catSpot && catPool[0]) { const o = catPool[0].userData.src;
+    if (o) { const wob = Math.sin(t * 6.3) * .12;
+      catSpot.position.set(o.pos.x + wob, o.pos.y + 2.4, o.pos.z + Math.cos(t * 5.1) * .12);
+      catSpot.target.position.set(o.pos.x, 0, o.pos.z); catSpot.target.updateMatrixWorld();
+      catSpot.intensity = 4.2 * (.86 + Math.sin(t * 11.3) * .1 + Math.sin(t * 23.7) * .06); }
+    else catSpot.intensity = 0; }
   catPool.forEach(l => { const o = l.userData.src; if (!o) { l.intensity = 0; return; } const f = .85 + Math.sin(t * 9 + o.pos.x) * .1 + Math.sin(t * 23 + o.pos.z) * .05; l.position.copy(o.pos); l.intensity = o.base * f; });
   for (const o of catLights) { const f = .85 + Math.sin(t * 9 + o.pos.x) * .1; if (o.flame) o.flame.material.emissiveIntensity = 2.6 * f; }
 }
@@ -3392,7 +3432,11 @@ function brazier(x, z, y = 0) {
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(.32, .36, .12, 10), stone); foot.position.y = .06; g.add(foot);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(.085, .13, .82, 8), stone); stem.position.y = .47; g.add(stem);
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.36, .2, .3, 10), stone); bowl.position.y = .99; g.add(bowl);
-  const coals = new THREE.Mesh(new THREE.CylinderGeometry(.31, .31, .08, 10), new THREE.MeshStandardMaterial({ color: 0x331a0c, emissive: 0xff5a12, emissiveIntensity: 1.5, roughness: 1 })); coals.position.y = 1.1; g.add(coals);
+  const coals = new THREE.Mesh(new THREE.CylinderGeometry(.30, .30, .07, 16), new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 1 })); coals.position.y = 1.1; g.add(coals);
+  const emberM = new THREE.MeshStandardMaterial({ color: 0xff8a30, emissive: 0xff5a12, emissiveIntensity: 1.05, roughness: 1 });
+  for (let i = 0; i < 12; i++) { const ea = i * 2.1 + Math.random(), er = Math.random() * .23;
+    const em = new THREE.Mesh(new THREE.SphereGeometry(.026 + Math.random() * .022, 6, 5), emberM);
+    em.position.set(Math.cos(ea) * er, 1.13 + Math.random() * .015, Math.sin(ea) * er); g.add(em); }
   const flame = fireGroup(.60); flame.position.y = 1.13; g.add(flame);
   g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; });
   g.position.set(x, y, z); scene.add(g);
