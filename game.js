@@ -690,7 +690,32 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
   par(0, 8.15, 20.6, .25); par(0, -8.15, 20.6, .25); par(-10.15, 0, .25, 16.3); par(10.15, 0, .25, 16.3);
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(20.8, .45, 16.8), new THREE.MeshStandardMaterial({ color: 0x8a7556, roughness: 1 })); plinth.position.set(0, .22, 0); plinth.material.side = THREE.BackSide; scene.add(plinth);
   const glass = new THREE.MeshStandardMaterial({ color: 0x223344, emissive: 0xffb060, emissiveIntensity: .8, roughness: .2, metalness: .3 });
-  const win = (x, z, ry, y = 1.7) => { const g = new THREE.Group(); const f = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, .12), doorFrameMat); const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, .14), glass); const c1 = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.1, .16), doorFrameMat), c2 = new THREE.Mesh(new THREE.BoxGeometry(1.4, .06, .16), doorFrameMat); g.add(f, p, c1, c2); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); };
+  const dayTex = canvasTex(128, 96, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#fdf8e6'); g.addColorStop(.55, '#ffeec4'); g.addColorStop(1, '#efcf9c');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(255,255,255,.45)'; x.beginPath(); x.ellipse(w * .66, h * .26, w * .2, h * .12, 0, 0, 6.3); x.fill();
+    x.fillStyle = 'rgba(205,168,112,.5)'; x.beginPath(); x.moveTo(0, h); x.lineTo(0, h * .74); x.quadraticCurveTo(w * .32, h * .6, w * .58, h * .76); x.quadraticCurveTo(w * .82, h * .9, w, h * .72); x.lineTo(w, h); x.fill();
+    noise(x, w, h, 320, .05);
+  });
+  const win = (x, z, ry, y = 1.7) => {
+    const g = new THREE.Group();
+    // outside face: frame, dark glass, muntins
+    const f = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.4, .1), doorFrameMat); f.position.z = .15; f.castShadow = !isTouch;
+    const p = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.12, .1), glass); p.position.z = .17;
+    const c1 = new THREE.Mesh(new THREE.BoxGeometry(.07, 1.12, .13), doorFrameMat), c2 = new THREE.Mesh(new THREE.BoxGeometry(1.42, .07, .13), doorFrameMat);
+    c1.position.z = .19; c2.position.z = .19;
+    g.add(f, p, c1, c2);
+    // inside face: a lit pane with its own surround, so the room has daylight
+    const fi = new THREE.Mesh(new THREE.BoxGeometry(1.72, 1.42, .09), doorFrameMat); fi.position.z = -.16;
+    const pi = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.08), new THREE.MeshBasicMaterial({ map: dayTex })); pi.position.z = -.13; pi.rotation.y = Math.PI;
+    const mi1 = new THREE.Mesh(new THREE.BoxGeometry(.07, 1.08, .05), doorFrameMat); mi1.position.set(0, 0, -.115);
+    const mi2 = new THREE.Mesh(new THREE.BoxGeometry(1.36, .07, .05), doorFrameMat); mi2.position.set(0, 0, -.115);
+    g.add(fi, pi, mi1, mi2);
+    // sill on the room side
+    const si = new THREE.Mesh(new THREE.BoxGeometry(1.86, .07, .26), doorFrameMat); si.position.set(0, -.76, -.1); si.castShadow = !isTouch; g.add(si);
+    g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
+  };
   win(-7, 8.02, 0); win(-1.6, 8.02, 0); win(7, 8.02, 0); win(-10.02, 4, Math.PI / 2); win(-10.02, -4, Math.PI / 2); win(5, -8.02, 0); win(-7, 8.02, 0, 4.9); win(-1.6, 8.02, 0, 4.9); win(7, 8.02, 0, 4.9); win(-10.02, 4, Math.PI / 2, 4.9); win(-10.02, -3, Math.PI / 2, 4.9); win(10.02, -2, Math.PI / 2, 4.9); win(10.02, 5, Math.PI / 2, 4.9);
   const aw = new THREE.Mesh(new THREE.BoxGeometry(3.6, .12, 1.8), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 })); aw.position.set(2, 2.7, 8.9); aw.rotation.x = .12; aw.castShadow = !isTouch; scene.add(aw);
   [[.7, 8.9], [3.3, 8.9]].forEach(([x, z]) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 2.7, 8), doorFrameMat); p.position.set(x, 1.35, z); p.castShadow = !isTouch; scene.add(p); });
@@ -751,6 +776,21 @@ function addDoor(hx, hz, len, openAngle) {
   autoDoors.push({ piv, col, cx: hx + len / 2, cz: hz, t: 0, target: 0, openAngle });
 }
 addDoor(-6.2, 0, 1.4, -Math.PI / 2 * .95); addDoor(3.6, 0, 1.4, Math.PI / 2 * .95);
+// doorways that ran along z had no leaf at all: a bare hole in the wall
+function addDoorZ(hx, hz, len, dir, openAngle) {
+  const piv = new THREE.Group(); piv.position.set(hx, 0, hz); scene.add(piv);
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(.08, 2.5, len), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6f4a2c, roughness: .72 }));
+  leaf.position.set(0, 1.25, dir * len / 2); leaf.castShadow = !isTouch; piv.add(leaf);
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(.03, 1.0, len * .58), new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7d5330, roughness: .7 }));
+  panel.position.set(dir * .05, 1.62, dir * len / 2); piv.add(panel);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), new THREE.MeshStandardMaterial({ color: 0xc9a25a, metalness: .9, roughness: .3 }));
+  knob.position.set(dir * .07, 1.05, dir * (len - .12)); piv.add(knob);
+  const col = { minX: hx - .06, maxX: hx + .06, minZ: Math.min(hz, hz + dir * len), maxZ: Math.max(hz, hz + dir * len), id: 'door' };
+  walls.push(col);
+  autoDoors.push({ piv, col, cx: hx, cz: hz + dir * len / 2, t: 0, target: 0, openAngle });
+}
+addDoorZ(-3, 3.8, 1.6, 1, -Math.PI / 2 * .95);
+addDoorZ(-1, -3.2, 1.4, -1, Math.PI / 2 * .95);
 // front door frame + rug
 {
   const d = new THREE.Mesh(new THREE.BoxGeometry(2.8, .2, .3), doorFrameMat); d.position.set(2, 2.5, 8); scene.add(d);
