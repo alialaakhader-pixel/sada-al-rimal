@@ -972,12 +972,17 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           { let sm = null; root.traverse(n => { if (!sm && n.isSkinnedMesh) sm = n; });
             if (sm) { root.updateMatrixWorld(true); sm.getWorldPosition(anchor); root.worldToLocal(anchor); } }
           if (o.robe) {
-            const rm = new THREE.MeshStandardMaterial({ color: o.robe, roughness: .97, side: THREE.DoubleSide });
-            // a lathed profile: neck, shoulders, loose waist, wide hem
-            const prof = [[.115, 1.47], [.2, 1.435], [.27, 1.38], [.285, 1.24], [.26, 1.06], [.29, .78], [.35, .42], [.42, .03]];
-            const pts = prof.map(([r, y]) => new THREE.Vector2(r, y));
-            const robe = new THREE.Mesh(new THREE.LatheGeometry(pts, 18), rm);
-            robe.position.set(anchor.x, anchor.y, anchor.z); robe.castShadow = !isTouch; root.add(robe);
+            const rm = new THREE.MeshStandardMaterial({ color: o.robe, roughness: .97, side: THREE.BackSide });
+            const rm2 = new THREE.MeshStandardMaterial({ color: o.robe, roughness: .97, side: THREE.DoubleSide });
+            const prof = [[.115, 1.47], [.2, 1.435], [.27, 1.38], [.285, 1.24], [.26, 1.06], [.29, .78], [.35, .42], [.42, .05]];
+            const robe = new THREE.Mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 18), rm);
+            const hem = new THREE.Mesh(new THREE.CircleGeometry(.42, 18), rm2);
+            hem.rotation.x = Math.PI / 2; hem.position.y = .05;
+            const rg = new THREE.Group(); rg.add(robe); rg.add(hem);
+            rg.position.set(anchor.x, anchor.y, anchor.z);
+            if (o.sit) rg.scale.set(1.5, .74, 1.5);
+            robe.castShadow = !isTouch;
+            root.add(rg); o._robe = rg;
           }
           if (o.tarha) {
             const tm = new THREE.MeshStandardMaterial({ color: o.tarha, roughness: .97, side: THREE.DoubleSide });
@@ -995,9 +1000,11 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           }
           if (o.sit) {
             const seat = o.seat == null ? .5 : o.seat;
-            root.position.y = seat - .93 * sc - anchor.y * sc;
-            for (const k of ['LeftUpLeg', 'RightUpLeg']) if (bones[k]) bones[k].rotation.x -= .5;
-            for (const k of ['LeftLeg', 'RightLeg']) if (bones[k]) bones[k].rotation.x += .55;
+            const drop = .52 * (o.h || 1.72) - seat;
+            root.position.y -= drop;
+            if (o._robe) o._robe.position.y += drop;
+            for (const k of ['LeftUpLeg', 'RightUpLeg']) if (bones[k]) bones[k].rotation.x -= 1.1;
+            for (const k of ['LeftLeg', 'RightLeg']) if (bones[k]) bones[k].rotation.x += 1.15;
             if (bones.LeftArm) bones.LeftArm.rotation.x -= .35;
             if (bones.RightArm) bones.RightArm.rotation.x -= .35;
             if (mixer) { mixer.stopAllAction(); mixer = null; }
