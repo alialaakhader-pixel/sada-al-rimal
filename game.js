@@ -1020,11 +1020,6 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           return root;
         };
 
-        // four villagers, all in Egyptian dress
-        mk(-2.3, 33.4, .9, { h: 1.76, tint: 0x8a6a4a, cloth: 0xe6ddc4, paused: true, t: .6 });
-        mk(-3.05, 33.9, -2.2, { h: 1.63, tint: 0x6a4a2e, cloth: 0xb9ab90, paused: true, t: 1.4 });
-        mk(1.25, 24.2, Math.PI, { h: 1.58, tint: 0x8a6f52, cloth: 0x2f2b36, tarha: 0x2b2733, face: 0xb08a66, paused: true, t: .4 });
-        mk(3.34, 23.7, -Math.PI / 2, { sit: true, seat: .51, tint: 0x8a6a4a, cloth: 0xefe7d2, h: 1.7 });
       },
       buildWalker: gltf => {
         if (window.__walkerDone) return; window.__walkerDone = 1;
@@ -1061,12 +1056,66 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
       { const ld2 = new GLTFLoader(); ld2.setMeshoptDecoder(MeshoptDecoder);
         try { ld2.setKTX2Loader(ktx2Loader); } catch (e) {}
         ld2.load('assets/char/Karim_man.glb', g => window.__streetNPC.build(g), undefined, e => console.warn('street npc load failed', e && e.message)); }
-      { const ld3 = new GLTFLoader(); ld3.setMeshoptDecoder(MeshoptDecoder);
-        try { ld3.setKTX2Loader(ktx2Loader); } catch (e) {}
-        ld3.load('assets/char/casual_walker_lod1.glb', g => window.__streetNPC.buildWalker(g), undefined, e => console.warn('walker load failed', e && e.message)); }
+
       const clk = new THREE.Clock();
       const tick = () => { const dt = Math.min(.05, clk.getDelta()); for (const n of npcMixers) if (n.speed) n.mixer.update(dt * n.speed); requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
+    }
+    // low-poly villagers: simple bodies in a clear galabeya, in the street's own style
+    {
+      const clothM = c => new THREE.MeshStandardMaterial({ color: c, roughness: .95, flatShading: true });
+      const skinM = new THREE.MeshStandardMaterial({ color: 0x9a7350, roughness: .9, flatShading: true });
+      const darkM = new THREE.MeshStandardMaterial({ color: 0x2c2620, roughness: .95, flatShading: true });
+      const head = (g, k, o) => {
+        const add = (m, px, py, pz) => { m.position.set(px * k, py * k, pz * k); m.castShadow = !isTouch; g.add(m); return m; };
+        add(new THREE.Mesh(new THREE.CylinderGeometry(.062, .075, .1, 7), skinM), 0, 1.27, 0);
+        add(new THREE.Mesh(new THREE.SphereGeometry(.115, 10, 8), skinM), 0, 1.4, 0);
+        for (const ex of [-.045, .045]) add(new THREE.Mesh(new THREE.SphereGeometry(.016, 5, 4), darkM), ex, 1.41, .1);
+        if (o.tarha) {
+          const t = add(new THREE.Mesh(new THREE.SphereGeometry(.138, 10, 8), clothM(o.tarha)), 0, 1.415, -.008); t.scale.set(1.02, 1.06, 1.06);
+          add(new THREE.Mesh(new THREE.CylinderGeometry(.1, .18, .4, 10, 1, true), clothM(o.tarha)), 0, 1.18, 0);
+        } else {
+          const hair = add(new THREE.Mesh(new THREE.SphereGeometry(.119, 10, 6), darkM), 0, 1.445, -.014); hair.scale.set(1, .6, 1);
+        }
+      };
+      const standing = (x, z, ry, o) => {
+        const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+        const k = (o.h || 1.72) / 1.72, cm = clothM(o.c);
+        const add = (m, px, py, pz) => { m.position.set(px * k, py * k, pz * k); m.castShadow = !isTouch; g.add(m); return m; };
+        add(new THREE.Mesh(new THREE.CylinderGeometry(.2, .29, 1.16, 8, 1, true), cm), 0, .63, 0);
+        const yoke = add(new THREE.Mesh(new THREE.SphereGeometry(.225, 8, 6), cm), 0, 1.2, 0); yoke.scale.set(1, .55, .85);
+        for (const sx of [-1, 1]) {
+          const sl = add(new THREE.Mesh(new THREE.CylinderGeometry(.082, .068, .54, 7), cm), sx * .235, .95, .01); sl.rotation.z = sx * .14;
+          add(new THREE.Mesh(new THREE.SphereGeometry(.048, 6, 5), skinM), sx * .275, .66, .02);
+        }
+        head(g, k, o);
+        for (const sx of [-1, 1]) add(new THREE.Mesh(new THREE.BoxGeometry(.115, .07, .23), darkM), sx * .1, .035, .04);
+        return g;
+      };
+      const seated = (x, z, ry, o) => {
+        const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+        const k = (o.h || 1.7) / 1.72, cm = clothM(o.c);
+        const add = (m, px, py, pz) => { m.position.set(px * k, py * k, pz * k); m.castShadow = !isTouch; g.add(m); return m; };
+        add(new THREE.Mesh(new THREE.CylinderGeometry(.24, .33, .54, 8, 1, true), cm), 0, .27, .02);
+        add(new THREE.Mesh(new THREE.CylinderGeometry(.2, .24, .52, 8, 1, true), cm), 0, .8, 0);
+        const yoke = add(new THREE.Mesh(new THREE.SphereGeometry(.225, 8, 6), cm), 0, 1.05, 0); yoke.scale.set(1, .55, .85);
+        for (const sx of [-1, 1]) {
+          const sl = add(new THREE.Mesh(new THREE.CylinderGeometry(.082, .068, .5, 7), cm), sx * .235, .82, .02); sl.rotation.z = sx * .14;
+          add(new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 5), skinM), sx * .28, .56, .04);
+          const th = add(new THREE.Mesh(new THREE.CylinderGeometry(.1, .09, .4, 7), cm), sx * .12, .52, .22); th.rotation.x = Math.PI / 2;
+          add(new THREE.Mesh(new THREE.CylinderGeometry(.078, .07, .4, 7), cm), sx * .12, .3, .42);
+          add(new THREE.Mesh(new THREE.BoxGeometry(.11, .07, .2), darkM), sx * .12, .035, .46);
+        }
+        head(g, k * .95, o);
+        return g;
+      };
+      standing(-2.3, 33.4, .9, { c: 0xe6ddc4 });
+      standing(-3.05, 33.9, -2.2, { c: 0x9fb0bd });
+      standing(1.25, 24.2, Math.PI, { c: 0x2f2b36, tarha: 0x2b2733, h: 1.6 });
+      standing(2.55, 19.4, -1.25, { c: 0xd8cbb0 });
+      standing(-1.4, 21.3, .45, { c: 0xb9a98c, h: 1.66 });
+      standing(3.0, 36.2, 2.2, { c: 0xe2d7bd, h: 1.78 });
+      seated(3.34, 23.7, -Math.PI / 2, { c: 0xefe7d2 });
     }
     // two-wheeled cart with a donkey
     {
