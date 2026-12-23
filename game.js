@@ -938,56 +938,86 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
   }
   // street life: people, a cart and a donkey, washing on the line
   {
-    const skinM = new THREE.MeshStandardMaterial({ color: 0x9c6b45, roughness: .85 });
-    const cloth = c => new THREE.MeshStandardMaterial({ color: c, roughness: .95 });
-    const shoeM = new THREE.MeshStandardMaterial({ color: 0x3a2f22, roughness: .9 });
-    const person = (x, z, ry, o) => {
-      o = o || {};
-      const robe = o.robe || 0xc6b998, scarf = o.scarf || 0xd6cbae, sit = !!o.sit, tr = o.trouser || 0x6d6250;
-      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
-      const put = (m, px, py, pz) => { m.position.set(px, py, pz); m.castShadow = !isTouch; g.add(m); return m; };
-      put(new THREE.Mesh(new THREE.CylinderGeometry(.17, sit ? .235 : .27, sit ? .9 : 1.0, 10), cloth(robe)), 0, sit ? .95 : .99, sit ? -.06 : 0);
-      for (const sx of [-1, 1]) {
-        const a = put(new THREE.Mesh(new THREE.CylinderGeometry(.055, .05, .58, 8), cloth(robe)), sx * .22, sit ? 1.06 : 1.17, .02);
-        a.rotation.z = sx * .17; a.rotation.x = sit ? -.12 : .04;
-      }
-      const hy = sit ? 1.5 : 1.58;
-      put(new THREE.Mesh(new THREE.SphereGeometry(.1, 12, 10), skinM), 0, hy, .022);
-      const hood = put(new THREE.Mesh(new THREE.SphereGeometry(.118, 14, 12, Math.PI / 2 + .72, Math.PI * 2 - 1.44), cloth(scarf)), 0, hy + .012, -.008);
-      hood.scale.set(1.03, 1.1, 1.05);
-      put(new THREE.Mesh(new THREE.CylinderGeometry(.1, .15, .18, 10), cloth(scarf)), 0, hy - .13, -.015);
-      if (!sit) {
-        for (const sx of [-1, 1]) {
-          put(new THREE.Mesh(new THREE.CylinderGeometry(.07, .06, .52, 8), cloth(tr)), sx * .1, .26, 0);
-          put(new THREE.Mesh(new THREE.BoxGeometry(.11, .07, .24), shoeM), sx * .1, .035, .05);
-        }
-      } else {
-        for (const sx of [-1, 1]) {
-          put(new THREE.Mesh(new THREE.BoxGeometry(.15, .16, .46), cloth(tr)), sx * .1, .5, .2);
-          put(new THREE.Mesh(new THREE.BoxGeometry(.13, .46, .15), cloth(tr)), sx * .1, .26, .4);
-          put(new THREE.Mesh(new THREE.BoxGeometry(.12, .07, .26), shoeM), sx * .1, .035, .48);
-        }
-      }
-      const sh = new THREE.Mesh(new THREE.CircleGeometry(.45, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .2, depthWrite: false }));
-      sh.rotation.x = -Math.PI / 2; sh.position.set(0, .04, 0); g.add(sh);
-      return g;
-    };
-    // two men on the bench, facing the lane
-    person(3.35, 19.45, -Math.PI / 2, { robe: 0xb8ab8c, scarf: 0xc0b492, sit: true, trouser: 0x5b5142 });
-    person(3.35, 20.55, -Math.PI / 2, { robe: 0x6f767e, scarf: 0xb3a888, sit: true, trouser: 0x4a4438 });
-    // woman walking with a sack on her head
-    const w1 = person(1.15, 24.2, Math.PI, { robe: 0x2e2a35, scarf: 0x2e2a35, trouser: 0x2e2a35 });
-    const sackM2 = new THREE.MeshStandardMaterial({ color: 0xb9a583, roughness: 1 });
-    // sack carried at her side, under the arm
-    const sack2 = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), sackM2);
-    sack2.scale.set(.9, 1.05, .8); sack2.position.set(.34, .92, .04); sack2.castShadow = !isTouch; w1.add(sack2);
-    const knot = new THREE.Mesh(new THREE.CylinderGeometry(.06, .09, .1, 8), sackM2);
-    knot.position.set(.34, 1.14, .04); w1.add(knot);
-    // a man leaning by the wall and a kid running
-    person(-2.15, 31.5, .9, { robe: 0xa89a78, scarf: 0xc4b795 });
-    const kid = person(.9, 35.4, 2.4, { robe: 0x8d6f52, scarf: 0xcdbf9f, trouser: 0x5a4a34 });
-    kid.scale.setScalar(.7);
-    person(-2.3, 25.6, -.5, { robe: 0x6d7280, scarf: 0xcabfa4 });
+    // street people: real rigged humans cloned from the same man rig Karim uses
+    const npcMixers = [];
+    {
+      window.__streetNPC = { build: gltf => {
+        if (window.__npcDone) return; window.__npcDone = 1;
+        const walkClip = gltf.animations.find(a => /walk/i.test(a.name)) || gltf.animations[0];
+        gltf.scene.updateMatrixWorld(true);
+        const srcBox = new THREE.Box3().setFromObject(gltf.scene);
+        const srcH = srcBox.getSize(new THREE.Vector3()).y || 1.8;
+        const mk = (x, z, ry, o) => {
+          o = o || {};
+          const root = skClone(gltf.scene);
+          const sc = (o.h || 1.72) / srcH;
+          root.scale.setScalar(sc);
+          root.rotation.y = ry;
+          const ctr = srcBox.getCenter(new THREE.Vector3());
+          root.position.set(x - ctr.x * sc, -srcBox.min.y * sc, z - ctr.z * sc);
+          scene.add(root);
+          try {
+            root.traverse(n => {
+              if (!n.isMesh) return;
+              n.castShadow = !isTouch; n.frustumCulled = false;
+              const tint = m => { const c = m.clone(); if (o.tint && c.color) c.color.setHex(o.tint); return c; };
+              n.material = Array.isArray(n.material) ? n.material.map(tint) : tint(n.material);
+            });
+          } catch (err) { console.warn('npc tint failed', err.message); }
+          root.updateMatrixWorld(true);
+          const bones = {}; root.traverse(n => { if (n.isBone) bones[n.name] = n; });
+          // galabeya skirt over the body so the clothes read Egyptian, not modern
+          if (o.robe) {
+            const gm = new THREE.Mesh(new THREE.CylinderGeometry(.2, .35, .92, 14, 1, true), new THREE.MeshStandardMaterial({ color: o.robe, roughness: .97, side: THREE.DoubleSide }));
+            gm.position.y = .5; gm.castShadow = !isTouch; root.add(gm);
+          }
+          if (o.tarha) {
+            const tm = new THREE.MeshStandardMaterial({ color: o.tarha, roughness: .97, side: THREE.DoubleSide });
+            let hy = 1.58;
+            if (bones.Head) { root.updateMatrixWorld(true); const hp = new THREE.Vector3(); bones.Head.getWorldPosition(hp); hy = (hp.y - root.position.y) / sc + .06; }
+            const hd = new THREE.Mesh(new THREE.SphereGeometry(.155, 14, 12), tm);
+            hd.position.set(0, hy, -.03); hd.scale.set(1.04, 1.1, 1.06); hd.castShadow = !isTouch; root.add(hd);
+            const dr = new THREE.Mesh(new THREE.CylinderGeometry(.15, .24, .38, 14, 1, true), tm);
+            dr.position.set(0, hy - .26, -.03); root.add(dr);
+          }
+          let mixer = null;
+          if (walkClip) {
+            mixer = new THREE.AnimationMixer(root);
+            const act = mixer.clipAction(walkClip); act.play(); act.time = o.t || 0;
+            if (o.paused) { act.paused = true; mixer.update(0); }
+            npcMixers.push({ mixer, speed: o.paused ? 0 : (o.speed || 1) });
+          }
+          if (o.sit) {
+            const seat = o.seat == null ? .5 : o.seat;
+            const hp = new THREE.Vector3();
+            if (bones.Hips) { bones.Hips.getWorldPosition(hp); root.position.y += seat - hp.y; }
+            for (const k of ['LeftUpLeg', 'RightUpLeg']) if (bones[k]) bones[k].rotation.x -= 1.5;
+            for (const k of ['LeftLeg', 'RightLeg']) if (bones[k]) bones[k].rotation.x += 1.45;
+            if (bones.LeftArm) bones.LeftArm.rotation.x -= .35;
+            if (bones.RightArm) bones.RightArm.rotation.x -= .35;
+            if (mixer) { mixer.stopAllAction(); mixer = null; }
+          }
+          return root;
+        };
+        // two men on the bench
+        mk(3.34, 19.45, -Math.PI / 2, { sit: true, seat: .51, tint: 0x8a7a62, robe: 0xdad2bb, h: 1.74 });
+        mk(3.34, 20.6, -Math.PI / 2, { sit: true, seat: .51, tint: 0x6f6a60, robe: 0x8d94a0, h: 1.7 });
+        // woman walking with a sack, and a man walking the other way
+        mk(1.15, 24.2, Math.PI, { h: 1.63, tint: 0x8a6f52, robe: 0x2f2b36, tarha: 0x2f2b36, speed: .9 });
+        mk(-1.05, 33.6, .35, { h: 1.72, tint: 0x9a8a6e, robe: 0xd6cdb4, speed: .8 });
+        // standing pair talking by the wall
+        mk(-2.15, 31.5, .9, { h: 1.75, tint: 0x9a8a6e, robe: 0xbfb39a, paused: true, t: .6 });
+        mk(-2.6, 32.1, -2.2, { h: 1.68, tint: 0x6d7280, robe: 0x6d7280, paused: true, t: 1.4 });
+        // a boy running
+        mk(.9, 35.4, 2.4, { h: 1.15, tint: 0x9c7b56, robe: 0x9c7b56, speed: 1.35 });
+      } };
+      { const ld2 = new GLTFLoader(); ld2.setMeshoptDecoder(MeshoptDecoder);
+        try { ld2.setKTX2Loader(ktx2Loader); } catch (e) {}
+        ld2.load('assets/char/Karim_man.glb', g => window.__streetNPC.build(g), undefined, e => console.warn('street npc load failed', e && e.message)); }
+      const clk = new THREE.Clock();
+      const tick = () => { const dt = Math.min(.05, clk.getDelta()); for (const n of npcMixers) if (n.speed) n.mixer.update(dt * n.speed); requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }
     // two-wheeled cart with a donkey
     {
       const cart = new THREE.Group(); cart.position.set(-1.35, 0, 27.6); cart.rotation.y = .1; scene.add(cart);
@@ -1932,6 +1962,7 @@ function loadKareem(i) {
 // the old Adventurer Boy available for comparison frames.
 const HERO_MODEL = /[?&]hero=boy/.test(location.search) ? 'assets/char/Adventurer.glb' : 'assets/char/Karim_man.glb';
 loader.load(HERO_MODEL, gltf => {
+  try { if (window.__streetNPC) window.__streetNPC.build(gltf); } catch (e) { console.warn('street npc failed', e && e.message); }
   if (heroPriority >= 3) return;
   try {
     heroPriority = 3;
