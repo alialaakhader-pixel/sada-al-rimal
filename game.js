@@ -971,29 +971,29 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           let anchor = new THREE.Vector3();
           { let sm = null; root.traverse(n => { if (!sm && n.isSkinnedMesh) sm = n; });
             if (sm) { root.updateMatrixWorld(true); sm.getWorldPosition(anchor); root.worldToLocal(anchor); } }
-          if (o.robe) {
-            const rm = new THREE.MeshStandardMaterial({ color: o.robe, roughness: .97, side: THREE.BackSide });
-            const rm2 = new THREE.MeshStandardMaterial({ color: o.robe, roughness: .97, side: THREE.DoubleSide });
-            const prof = [[.115, 1.47], [.21, 1.44], [.31, 1.375], [.3, 1.24], [.26, 1.06], [.29, .78], [.35, .42], [.42, .05]];
-            const robe = new THREE.Mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 18), rm);
-            const hem = new THREE.Mesh(new THREE.CircleGeometry(.42, 18), rm2);
-            hem.rotation.x = Math.PI / 2; hem.position.y = .03;
-            const rg = new THREE.Group(); rg.add(robe); rg.add(hem);
-            for (const sx of [-1, 1]) {
-              const sl = new THREE.Mesh(new THREE.CylinderGeometry(.105, .088, .4, 10, 1, true), rm2);
-              sl.position.set(sx * .3, 1.16, 0); sl.rotation.z = sx * .1; rg.add(sl);
-            }
-            rg.position.set(anchor.x, anchor.y, anchor.z);
-            if (o.sit) rg.scale.set(1.05, .74, 1.05);
-            robe.castShadow = !isTouch;
-            root.add(rg); o._robe = rg;
+          if (o.cloth) {
+            try {
+              renderer.localClippingEnabled = true;
+              const drop0 = o.sit ? (.52 * (o.h || 1.72) - (o.seat == null ? .51 : o.seat)) : 0;
+              const neckY = root.position.y + 1.5 * sc - drop0;
+              const below = new THREE.Plane(new THREE.Vector3(0, -1, 0), neckY);
+              const above = new THREE.Plane(new THREE.Vector3(0, 1, 0), -neckY);
+              root.traverse(n => { if (!n.isMesh) return;
+                n.material = new THREE.MeshStandardMaterial({ color: o.cloth, roughness: .96, side: THREE.DoubleSide, clippingPlanes: [below] }); });
+              const head = skClone(gltf.scene);
+              head.scale.copy(root.scale); head.position.copy(root.position); head.rotation.copy(root.rotation);
+              head.traverse(n => { if (!n.isMesh) return; const m = n.material.clone(); m.clippingPlanes = [above]; m.side = THREE.DoubleSide; m.clipShadows = false; n.material = m; n.castShadow = !isTouch; n.frustumCulled = false; });
+              scene.add(head); o._head = head;
+            } catch (e) { console.warn('cloth failed', e.message); }
           }
           if (o.tarha) {
             const tm = new THREE.MeshStandardMaterial({ color: o.tarha, roughness: .97, side: THREE.DoubleSide });
-            const hd = new THREE.Mesh(new THREE.SphereGeometry(.145, 14, 12), tm);
-            hd.scale.set(1.02, 1.06, 1.02); hd.position.set(anchor.x, anchor.y + 1.585, anchor.z + .035); hd.castShadow = !isTouch; root.add(hd);
-            const dr = new THREE.Mesh(new THREE.CylinderGeometry(.15, .25, .42, 14, 1, true), tm);
-            dr.position.set(anchor.x, anchor.y + 1.33, anchor.z + .02); root.add(dr);
+            const hd = new THREE.Mesh(new THREE.SphereGeometry(.175, 16, 14), tm);
+            hd.scale.set(1.02, 1.08, 1.12); hd.position.set(anchor.x, anchor.y + 1.6, anchor.z + .03); hd.castShadow = !isTouch; root.add(hd);
+            const dr = new THREE.Mesh(new THREE.CylinderGeometry(.15, .26, .5, 16, 1, true), tm);
+            dr.position.set(anchor.x, anchor.y + 1.29, anchor.z + .03); root.add(dr);
+            const face = new THREE.Mesh(new THREE.SphereGeometry(.1, 14, 12), new THREE.MeshStandardMaterial({ color: o.face || 0x9a7a5c, roughness: .9 }));
+            face.scale.set(1, 1.2, .62); face.position.set(anchor.x, anchor.y + 1.58, anchor.z + .17); root.add(face);
           }
           let mixer = null;
           if (walkClip) {
@@ -1006,7 +1006,11 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
             const seat = o.seat == null ? .5 : o.seat;
             const drop = .52 * (o.h || 1.72) - seat;
             root.position.y -= drop;
-            if (o._robe) o._robe.position.y += drop;
+            if (o._head) { o._head.position.y -= drop; const cb = {}; o._head.traverse(n => { if (n.isBone) cb[n.name] = n; });
+              for (const k of ['LeftUpLeg', 'RightUpLeg']) if (cb[k]) cb[k].rotation.x -= 1.1;
+              for (const k of ['LeftLeg', 'RightLeg']) if (cb[k]) cb[k].rotation.x += 1.15;
+              if (cb.LeftArm) cb.LeftArm.rotation.x -= .3;
+              if (cb.RightArm) cb.RightArm.rotation.x -= .3; }
             for (const k of ['LeftUpLeg', 'RightUpLeg']) if (bones[k]) bones[k].rotation.x -= 1.1;
             for (const k of ['LeftLeg', 'RightLeg']) if (bones[k]) bones[k].rotation.x += 1.15;
             if (bones.LeftArm) bones.LeftArm.rotation.x -= .35;
@@ -1016,8 +1020,11 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           return root;
         };
 
-        // a woman walking with a sack
-        mk(1.25, 24.2, Math.PI, { h: 1.58, tint: 0x8a6f52, robe: 0x2f2b36, tarha: 0x2f2b36, speed: .9 });
+        // four villagers, all in Egyptian dress
+        mk(-2.3, 33.4, .9, { h: 1.76, tint: 0x8a6a4a, cloth: 0xe6ddc4, paused: true, t: .6 });
+        mk(-3.05, 33.9, -2.2, { h: 1.63, tint: 0x6a4a2e, cloth: 0xb9ab90, paused: true, t: 1.4 });
+        mk(1.25, 24.2, Math.PI, { h: 1.58, tint: 0x8a6f52, cloth: 0x2f2b36, tarha: 0x2b2733, face: 0xb08a66, paused: true, t: .4 });
+        mk(3.34, 23.7, -Math.PI / 2, { sit: true, seat: .51, tint: 0x8a6a4a, cloth: 0xefe7d2, h: 1.7 });
       },
       buildWalker: gltf => {
         if (window.__walkerDone) return; window.__walkerDone = 1;
@@ -1050,12 +1057,6 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           }
           return root;
         };
-        mk2(-1.85, 26.2, Math.PI, { h: 1.78, tint: 0xe8cbaa, speed: .95, t: .4 });
-        mk2(.75, 31.0, Math.PI, { h: 1.7, tint: 0xd0a884, speed: .8, t: 1.2 });
-        mk2(1.9, 34.6, 0, { h: 1.82, tint: 0xf0d8bb, speed: 1.0, t: 2.0 });
-        mk2(-1.35, 22.4, .2, { h: 1.74, tint: 0xdcbb95, speed: .85, t: .9 });
-        mk2(.35, 37.6, Math.PI, { h: 1.66, tint: 0xc9a37e, speed: .75, t: 1.7 });
-        mk2(3.34, 24.1, -Math.PI / 2, { h: 1.74, tint: 0xd9b795, sit: true, seat: .51 });
       } };
       { const ld2 = new GLTFLoader(); ld2.setMeshoptDecoder(MeshoptDecoder);
         try { ld2.setKTX2Loader(ktx2Loader); } catch (e) {}
