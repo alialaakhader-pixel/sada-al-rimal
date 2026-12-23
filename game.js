@@ -719,6 +719,131 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
   win(-7, 8.02, 0); win(-1.6, 8.02, 0); win(7, 8.02, 0); win(-10.02, 4, Math.PI / 2); win(-10.02, -4, Math.PI / 2); win(5, -8.02, 0); win(-7, 8.02, 0, 4.9); win(-1.6, 8.02, 0, 4.9); win(7, 8.02, 0, 4.9); win(-10.02, 4, Math.PI / 2, 4.9); win(-10.02, -3, Math.PI / 2, 4.9); win(10.02, -2, Math.PI / 2, 4.9); win(10.02, 5, Math.PI / 2, 4.9);
   const aw = new THREE.Mesh(new THREE.BoxGeometry(3.6, .12, 1.8), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .8 })); aw.position.set(2, 2.7, 8.9); aw.rotation.x = .12; aw.castShadow = !isTouch; scene.add(aw);
   [[.7, 8.9], [3.3, 8.9]].forEach(([x, z]) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 2.7, 8), doorFrameMat); p.position.set(x, 1.35, z); p.castShadow = !isTouch; scene.add(p); });
+  // Packed-earth street in front of the house: the ground outside was bare sand
+  // with nothing to read as a road.
+  {
+    const st = canvasTex(512, 512, (x, w, h) => {
+      x.fillStyle = '#c3a97a'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 2800; i++) { const r = Math.random();
+        x.fillStyle = `rgba(${r < .5 ? '118,96,68' : '238,222,190'},${.04 + Math.random() * .10})`;
+        x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 3); }
+      for (const rz of [w * .34, w * .63]) {
+        for (const [lw, al] of [[20, .14], [9, .28]]) {
+          x.strokeStyle = `rgba(96,74,50,${al})`; x.lineWidth = lw; x.beginPath();
+          for (let px = 0; px <= w; px += 16) { const py = rz + Math.sin(px * .019) * 5; px ? x.lineTo(px, py) : x.moveTo(px, py); }
+          x.stroke();
+        }
+      }
+      for (let i = 0; i < 200; i++) { const px = Math.random() * w, py = Math.random() * h, sz = 1 + Math.random() * 2.4;
+        const t2 = 96 + Math.random() * 52 | 0;
+        x.fillStyle = `rgba(${t2 + 14},${t2 + 2},${t2 - 16},.75)`;
+        x.beginPath(); x.ellipse(px, py, sz, sz * .7, Math.random() * 3, 0, 6.3); x.fill(); }
+      const g2 = x.createRadialGradient(w / 2, h / 2, w * .10, w / 2, h / 2, w * .44);
+      g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(.7, 'rgba(0,0,0,.55)'); g2.addColorStop(1, 'rgba(0,0,0,1)');
+      x.globalCompositeOperation = 'destination-out'; x.fillStyle = g2; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'source-over';
+    });
+    const street = new THREE.Mesh(new THREE.PlaneGeometry(30, 20), new THREE.MeshStandardMaterial({ map: st, transparent: true, roughness: .96, depthWrite: false }));
+    street.rotation.x = -Math.PI / 2; street.position.set(2, .03, 16); street.receiveShadow = !isTouch; street.renderOrder = 1; scene.add(street);
+  }
+  // Roadside clutter so the street outside the door is not empty sand.
+  {
+    const clayM = new THREE.MeshStandardMaterial({ color: 0xa5653c, roughness: .9 });
+    const clayM2 = new THREE.MeshStandardMaterial({ color: 0x8a5233, roughness: .92 });
+    const crateM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7a5a34, roughness: .88 });
+    const sackM = new THREE.MeshStandardMaterial({ color: 0xa89572, roughness: 1 });
+    const stoneM2 = new THREE.MeshStandardMaterial({ color: 0x9c8a6c, roughness: 1, bumpMap: wallTex, bumpScale: .5 });
+    const jar = (x, z, sc, m) => {
+      const g = new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.13,.01],[.22,.10],[.26,.24],[.22,.40],[.13,.50],[.11,.56]].map(q => new THREE.Vector2(q[0], q[1])), 16), m);
+      g.position.set(x, 0, z); g.scale.setScalar(sc); g.castShadow = !isTouch; scene.add(g);
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(.115 * sc, .022 * sc, 6, 16), m);
+      lip.rotation.x = Math.PI / 2; lip.position.set(x, .56 * sc, z); scene.add(lip);
+    };
+    jar(4.5, 12.6, 1.0, clayM); jar(5.25, 13.1, .78, clayM2); jar(-1.6, 15.4, .9, clayM2);
+    // crate stack
+    [[-1.2, 12.9, 0], [-1.2, 12.9, .52], [-1.9, 13.4, 0]].forEach(([x, z, y], i) => {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(.52, .46, .52), crateM);
+      c.position.set(x, .23 + y, z); c.rotation.y = i * .4; c.castShadow = c.receiveShadow = !isTouch; scene.add(c);
+      for (const sgn of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.54, .06, .06), new THREE.MeshStandardMaterial({ color: 0x4a3620, roughness: .9 })); b.position.set(x, .23 + y + sgn * .17, z); b.rotation.y = i * .4; scene.add(b); }
+    });
+    // sacks and a low stone bench
+    [[-2.5, 12.4], [-2.1, 11.9]].forEach(([x, z], i) => {
+      const sa = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 10), sackM);
+      sa.scale.set(1, .78, .82); sa.position.set(x, .24, z); sa.rotation.y = i; sa.castShadow = !isTouch; scene.add(sa);
+    });
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.9, .18, .46), stoneM2);
+    bench.position.set(7.2, .42, 21.5); bench.castShadow = bench.receiveShadow = !isTouch; scene.add(bench);
+    for (const sx of [-.7, .7]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(.22, .36, .4), stoneM2); lg.position.set(7.2 + sx, .18, 21.5); lg.castShadow = !isTouch; scene.add(lg); }
+  }
+  // Neighbour houses lining the street around Karim's house.
+  {
+    const nPlaster = new THREE.MeshStandardMaterial({ map: plasterTex, bumpMap: plasterTex, bumpScale: .08, roughness: .98, color: 0xf2e6cf });
+    const nPlaster2 = new THREE.MeshStandardMaterial({ map: plasterTex, bumpMap: plasterTex, bumpScale: .1, roughness: .98, color: 0xe8d6b4 });
+    const nWood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6437, roughness: .85 });
+    const nDark = new THREE.MeshStandardMaterial({ color: 0x1b1410, roughness: 1 });
+    const nWinGlass = new THREE.MeshStandardMaterial({ color: 0x2b3a48, roughness: .35, metalness: .25, emissive: 0x140d08, emissiveIntensity: 1 });
+    const nStone = new THREE.MeshStandardMaterial({ color: 0x9d8b6b, roughness: 1, bumpMap: wallTex, bumpScale: .6 });
+    const box = (m, x, y, z, w, h, d, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = !isTouch; scene.add(o); return o; };
+    const nHouse = (cx, cz, w, d, h, side, mat) => {
+      const t = .32, fx = cx + side * (w / 2 - t / 2);
+      // back and side walls
+      box(mat, cx - side * (w / 2 - t / 2), h / 2, cz, t, h, d);
+      box(mat, cx, h / 2, cz - d / 2 + t / 2, w, h, t);
+      box(mat, cx, h / 2, cz + d / 2 - t / 2, w, h, t);
+      // front wall with a door gap
+      const gap = 1.5, seg = (d - gap) / 2;
+      box(mat, fx, h / 2, cz - gap / 2 - seg / 2, t, h, seg);
+      box(mat, fx, h / 2, cz + gap / 2 + seg / 2, t, h, seg);
+      box(mat, fx, h - .45, cz, t, .9, gap); // lintel
+      // roof slab and parapet
+      box(nStone, cx, h + .11, cz, w + .5, .22, d + .5);
+      box(nStone, cx, h + .48, cz - d / 2 - .18, w + .5, .5, .3);
+      box(nStone, cx, h + .48, cz + d / 2 + .18, w + .5, .5, .3);
+      box(nStone, cx - side * (w / 2 + .18), h + .48, cz, .3, .5, d + .5);
+      box(nStone, cx + side * (w / 2 + .18), h + .48, cz, .3, .5, d + .5);
+      // doorway: dark recess, wooden leaf, frame, steps
+      box(nDark, fx - side * .12, 1.05, cz, .1, 2.1, gap - .12);
+      box(nWood, fx + side * .04, 1.02, cz, .1, 2.04, gap - .3, 0).rotation.y = 0;
+      box(nWood, fx + side * .12, 1.12, cz - gap / 2 + .07, .12, 2.24, .12);
+      box(nWood, fx + side * .12, 1.12, cz + gap / 2 - .07, .12, 2.24, .12);
+      box(nWood, fx + side * .12, 2.2, cz, .14, .14, gap);
+      box(nStone, fx + side * .38, .09, cz, .75, .18, gap + .3);
+      box(nStone, fx + side * .58, .04, cz, .35, .1, gap + .1);
+      // base plinth band
+      box(nStone, cx, .28, cz, w + .28, .56, d + .28);
+      // two lit windows on the front
+      for (const wz of [cz - d / 4 - .2, cz + d / 4 + .2]) {
+        const ww = 1.35, wh = 1.05, wy = 1.68;
+        box(nDark, fx + side * .04, wy, wz, .1, wh, ww);
+        box(nWinGlass, fx + side * .1, wy, wz, .06, wh - .16, ww - .16);
+        box(nWood, fx + side * .14, wy, wz - ww / 2 + .07, .14, wh + .2, .14);
+        box(nWood, fx + side * .14, wy, wz + ww / 2 - .07, .14, wh + .2, .14);
+        box(nWood, fx + side * .14, wy + wh / 2 - .07, wz, .14, .14, ww);
+        box(nWood, fx + side * .14, wy - wh / 2 + .07, wz, .14, .14, ww);
+        box(nWood, fx + side * .16, wy, wz, .1, wh - .1, .09);
+        box(nWood, fx + side * .16, wy, wz, .1, .09, ww - .1);
+        // shutters
+        box(nWood, fx + side * .18, wy, wz - ww / 2 - .34, .1, wh + .1, .62);
+        box(nWood, fx + side * .18, wy, wz + ww / 2 + .34, .1, wh + .1, .62);
+        box(nStone, fx + side * .2, wy - wh / 2 - .1, wz, .34, .12, ww + .5);
+      }
+      // small lantern beside the door
+      box(nDark, fx + side * .1, 2.3, cz - gap / 2 - .35, .16, .26, .16);
+      const lg2 = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffcf8a, emissive: 0xffa040, emissiveIntensity: 1.1, roughness: .5 }));
+      lg2.position.set(fx + side * .1, 2.3, cz - gap / 2 - .35); scene.add(lg2);
+      // awning over the door
+      const aw = box(nWood, fx + side * .5, 2.42, cz, 1.05, .07, gap + .7);
+      aw.rotation.z = side * .1;
+      const shTex = canvasTex(128, 128, (x, ww, hh) => { const g = x.createRadialGradient(ww / 2, hh / 2, 4, ww / 2, hh / 2, ww / 2); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.55, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, ww, hh); });
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(w + 2.2, d + 2.2), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }));
+      sh.rotation.x = -Math.PI / 2; sh.position.set(cx, .05, cz); sh.renderOrder = 2; scene.add(sh);
+    };
+    nHouse(-16, 13.5, 7, 9, 3.7, 1, nPlaster);
+    nHouse(-16, 25, 7.4, 10, 3.25, 1, nPlaster2);
+    nHouse(16, 14.5, 7, 9, 3.4, -1, nPlaster2);
+    nHouse(16, 26.5, 7.4, 10.5, 3.9, -1, nPlaster);
+    nHouse(-16.5, 37, 7, 11, 3.5, 1, nPlaster);
+    nHouse(16.5, 39, 7, 11, 3.3, -1, nPlaster2);
+  }
   // palms
   const trunkM = new THREE.MeshStandardMaterial({ color: 0x6a4b2a, roughness: 1 }), leafM = new THREE.MeshStandardMaterial({ color: 0x3e5a2a, roughness: .9, side: THREE.DoubleSide });
   // real desert trees instead of flat green planes
