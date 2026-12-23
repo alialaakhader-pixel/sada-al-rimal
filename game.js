@@ -1070,29 +1070,53 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
     }
     // two-wheeled cart with a donkey
     {
-      const cart = new THREE.Group(); cart.position.set(-1.35, 0, 27.6); cart.rotation.y = .1; scene.add(cart);
-      const woodM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9a7444, roughness: .85 });
-      const add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = !isTouch; cart.add(m); return m; };
-      add(new THREE.Mesh(new THREE.BoxGeometry(1.45, .12, 2.25), woodM), 0, .82, 0);
-      for (const sx of [-.72, .72]) add(new THREE.Mesh(new THREE.BoxGeometry(.1, .34, 2.25), woodM), sx, 1.0, 0);
-      add(new THREE.Mesh(new THREE.BoxGeometry(1.45, .34, .1), woodM), 0, 1.0, -1.08);
-      for (const sx of [-.82, .82]) {
-        const wh = new THREE.Group(); wh.position.set(sx, .6, .1); wh.rotation.y = Math.PI / 2; cart.add(wh);
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(.58, .075, 8, 18), woodM); rim.castShadow = !isTouch; wh.add(rim);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .16, 10), woodM); hub.rotation.x = Math.PI / 2; wh.add(hub);
-        for (let i = 0; i < 8; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.1, .05), woodM); sp.rotation.z = i * Math.PI / 8; wh.add(sp); }
+      const cart = new THREE.Group(); cart.position.set(-1.5, 0, 28.2); cart.rotation.y = .08; scene.add(cart);
+      const woodM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9a7444, roughness: .88 });
+      const woodD = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6d4f30, roughness: .9 });
+      const add = (m, x, y, z, rx) => { m.position.set(x, y, z); if (rx) m.rotation.x = rx; m.castShadow = !isTouch; m.receiveShadow = !isTouch; cart.add(m); return m; };
+      // bed: deck, low side boards, head and tail boards
+      add(new THREE.Mesh(new THREE.BoxGeometry(1.5, .1, 2.4), woodM), 0, .82, 0);
+      for (const sx of [-.73, .73]) add(new THREE.Mesh(new THREE.BoxGeometry(.07, .34, 2.4), woodM), sx, .98, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(1.5, .34, .07), woodM), 0, .98, -1.17);
+      add(new THREE.Mesh(new THREE.BoxGeometry(1.5, .22, .07), woodM), 0, .92, 1.17);
+      // frame under the deck and the axle
+      for (const sx of [-.45, .45]) add(new THREE.Mesh(new THREE.BoxGeometry(.1, .1, 2.2), woodD), sx, .72, 0);
+      const ax = add(new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, 1.72, 8), woodD), 0, .62, .12); ax.rotation.z = Math.PI / 2;
+      // wheels: rim, hub and ten spokes each
+      for (const sx of [-.84, .84]) {
+        const wh = new THREE.Group(); wh.position.set(sx, .62, .12); cart.add(wh);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(.6, .062, 8, 20), woodM); rim.castShadow = !isTouch; wh.add(rim);
+        const fell = new THREE.Mesh(new THREE.TorusGeometry(.555, .028, 6, 20), woodD); wh.add(fell);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .2, 10), woodD); hub.rotation.x = Math.PI / 2; wh.add(hub);
+        for (let i = 0; i < 10; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.045, 1.1, .045), woodM); sp.rotation.z = i * Math.PI / 10; sp.castShadow = !isTouch; wh.add(sp); }
       }
-      for (const sx of [-.55, .55]) { const sh2 = add(new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1.9, 8), woodM), sx, .95, 1.9); sh2.rotation.x = Math.PI / 2 - .12; }
-      // donkey
-      const dk = new THREE.Group(); dk.position.set(0, 0, 3.3); cart.add(dk);
-      const hideM = new THREE.MeshStandardMaterial({ color: 0x7c6a55, roughness: .95 });
+      // shafts running forward to the donkey
+      for (const sx of [-.5, .5]) { const sh2 = add(new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, 3.0, 8), woodM), sx, .86, 1.2); sh2.rotation.x = Math.PI / 2 - .05; }
+      // a couple of sacks on the bed
+      for (const [sx, sz] of [[-.28, -.45], [.3, -.1]]) {
+        const sa = new THREE.Mesh(new THREE.SphereGeometry(.28, 10, 8), new THREE.MeshStandardMaterial({ color: 0xbfa77e, roughness: 1, flatShading: true }));
+        sa.scale.set(1, .78, .9); sa.position.set(sx, 1.05, sz); sa.castShadow = !isTouch; cart.add(sa);
+      }
+      // donkey: body, neck, head, ears, legs, tail
+      const dk = new THREE.Group(); dk.position.set(0, 0, 3.5); cart.add(dk);
+      const hideM = new THREE.MeshStandardMaterial({ color: 0x8a7660, roughness: .96, flatShading: true });
+      const darkM = new THREE.MeshStandardMaterial({ color: 0x3b3229, roughness: .95, flatShading: true });
       const dadd = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = !isTouch; dk.add(m); return m; };
-      dadd(new THREE.Mesh(new THREE.BoxGeometry(.52, .58, 1.2), hideM), 0, .95, 0);
-      for (const [lx, lz] of [[-.19, .42], [.19, .42], [-.19, -.42], [.19, -.42]]) dadd(new THREE.Mesh(new THREE.CylinderGeometry(.065, .055, .82, 7), hideM), lx, .42, lz);
-      const nk = dadd(new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, .8, 8), hideM), 0, 1.32, .62); nk.rotation.x = -.5;
-      dadd(new THREE.Mesh(new THREE.BoxGeometry(.2, .24, .46), hideM), 0, 1.62, .96);
-      for (const ex of [-.08, .08]) { const er = dadd(new THREE.Mesh(new THREE.ConeGeometry(.05, .22, 6), hideM), ex, 1.82, .9); er.rotation.x = -.2; }
-      const tl2 = dadd(new THREE.Mesh(new THREE.CylinderGeometry(.03, .015, .5, 6), hideM), 0, 1.0, -.72); tl2.rotation.x = .5;
+      const body = dadd(new THREE.Mesh(new THREE.SphereGeometry(.4, 12, 10), hideM), 0, .82, 0); body.scale.set(.95, .92, 1.55);
+      const chest = dadd(new THREE.Mesh(new THREE.SphereGeometry(.34, 10, 8), hideM), 0, .84, .42); chest.scale.set(1, 1.05, .95);
+      const rump = dadd(new THREE.Mesh(new THREE.SphereGeometry(.34, 10, 8), hideM), 0, .84, -.44); rump.scale.set(1, 1.02, .95);
+      const nk = dadd(new THREE.Mesh(new THREE.CylinderGeometry(.15, .22, .78, 8), hideM), 0, 1.15, .66); nk.rotation.x = -.42;
+      const hd = dadd(new THREE.Mesh(new THREE.BoxGeometry(.17, .2, .38), hideM), 0, 1.47, .98); hd.rotation.x = .1;
+      const mz = dadd(new THREE.Mesh(new THREE.BoxGeometry(.125, .13, .17), hideM), 0, 1.42, 1.19); mz.rotation.x = .08;
+      dadd(new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 6), darkM), 0, 1.42, 1.28);
+      for (const ex of [-.075, .075]) { const er = dadd(new THREE.Mesh(new THREE.ConeGeometry(.045, .22, 6), hideM), ex, 1.62, .9); er.rotation.x = -.18; er.rotation.z = ex > 0 ? -.12 : .12; }
+      for (const ex of [-.085, .085]) dadd(new THREE.Mesh(new THREE.SphereGeometry(.028, 6, 6), darkM), ex, 1.47, 1.11);
+      for (const [lx, lz] of [[-.17, .42], [.17, .42], [-.17, -.4], [.17, -.4]]) {
+        dadd(new THREE.Mesh(new THREE.CylinderGeometry(.072, .055, .8, 7), hideM), lx, .4, lz);
+        dadd(new THREE.Mesh(new THREE.CylinderGeometry(.07, .075, .09, 7), darkM), lx, .05, lz);
+      }
+      const tl2 = dadd(new THREE.Mesh(new THREE.CylinderGeometry(.035, .02, .46, 6), hideM), 0, .82, -.86); tl2.rotation.x = .55;
+      dadd(new THREE.Mesh(new THREE.SphereGeometry(.06, 6, 6), darkM), 0, .62, -.98);
     }
     // washing lines
     const lineM = new THREE.MeshStandardMaterial({ color: 0x8a7a5e, roughness: 1 });
