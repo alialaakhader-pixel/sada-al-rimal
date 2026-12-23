@@ -974,22 +974,26 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           if (o.robe) {
             const rm = new THREE.MeshStandardMaterial({ color: o.robe, roughness: .97, side: THREE.BackSide });
             const rm2 = new THREE.MeshStandardMaterial({ color: o.robe, roughness: .97, side: THREE.DoubleSide });
-            const prof = [[.115, 1.47], [.2, 1.435], [.27, 1.38], [.285, 1.24], [.26, 1.06], [.29, .78], [.35, .42], [.42, .05]];
+            const prof = [[.115, 1.47], [.21, 1.44], [.31, 1.375], [.3, 1.24], [.26, 1.06], [.29, .78], [.35, .42], [.42, .05]];
             const robe = new THREE.Mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 18), rm);
             const hem = new THREE.Mesh(new THREE.CircleGeometry(.42, 18), rm2);
-            hem.rotation.x = Math.PI / 2; hem.position.y = .05;
+            hem.rotation.x = Math.PI / 2; hem.position.y = .03;
             const rg = new THREE.Group(); rg.add(robe); rg.add(hem);
+            for (const sx of [-1, 1]) {
+              const sl = new THREE.Mesh(new THREE.CylinderGeometry(.105, .088, .4, 10, 1, true), rm2);
+              sl.position.set(sx * .3, 1.16, 0); sl.rotation.z = sx * .1; rg.add(sl);
+            }
             rg.position.set(anchor.x, anchor.y, anchor.z);
-            if (o.sit) rg.scale.set(1.5, .74, 1.5);
+            if (o.sit) rg.scale.set(1.05, .74, 1.05);
             robe.castShadow = !isTouch;
             root.add(rg); o._robe = rg;
           }
           if (o.tarha) {
             const tm = new THREE.MeshStandardMaterial({ color: o.tarha, roughness: .97, side: THREE.DoubleSide });
-            const hd = new THREE.Mesh(new THREE.SphereGeometry(.16, 14, 12), tm);
-            hd.scale.set(1.04, 1.1, 1.06); hd.position.set(anchor.x, anchor.y + 1.56, anchor.z - .02); hd.castShadow = !isTouch; root.add(hd);
+            const hd = new THREE.Mesh(new THREE.SphereGeometry(.145, 14, 12), tm);
+            hd.scale.set(1.02, 1.06, 1.02); hd.position.set(anchor.x, anchor.y + 1.585, anchor.z + .035); hd.castShadow = !isTouch; root.add(hd);
             const dr = new THREE.Mesh(new THREE.CylinderGeometry(.15, .25, .42, 14, 1, true), tm);
-            dr.position.set(anchor.x, anchor.y + 1.33, anchor.z - .02); root.add(dr);
+            dr.position.set(anchor.x, anchor.y + 1.33, anchor.z + .02); root.add(dr);
           }
           let mixer = null;
           if (walkClip) {
@@ -1011,21 +1015,54 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           }
           return root;
         };
-        // two men on the bench
-        mk(3.34, 23.05, -Math.PI / 2, { sit: true, seat: .51, tint: 0x7d5f42, robe: 0xe3dcc6, h: 1.72 });
-        mk(3.34, 23.95, -Math.PI / 2, { sit: true, seat: .51, tint: 0x5e452e, robe: 0x8a8f96, h: 1.66 });
-        // woman walking with a sack, and a man walking the other way
+
+        // a woman walking with a sack
         mk(1.25, 24.2, Math.PI, { h: 1.58, tint: 0x8a6f52, robe: 0x2f2b36, tarha: 0x2f2b36, speed: .9 });
-        mk(-2.4, 29.6, .35, { h: 1.8, tint: 0x9a7a56, robe: 0xcfc3a6, speed: .8 });
-        // standing pair talking by the wall
-        mk(-2.3, 33.4, .9, { h: 1.76, tint: 0x86663f, robe: 0xb9ab90, paused: true, t: .6 });
-        mk(-3.1, 33.9, -2.2, { h: 1.63, tint: 0x6a4a2e, robe: 0x5f6470, paused: true, t: 1.4 });
-        // a boy running
-        mk(1.1, 36.2, 2.4, { h: 1.12, tint: 0x9c7b56, robe: 0x9c8a6a, speed: 1.35 });
+      },
+      buildWalker: gltf => {
+        if (window.__walkerDone) return; window.__walkerDone = 1;
+        const clip = gltf.animations.find(a => /walk/i.test(a.name)) || gltf.animations[0];
+        gltf.scene.updateMatrixWorld(true);
+        const bb = new THREE.Box3().setFromObject(gltf.scene);
+        const hh = bb.getSize(new THREE.Vector3()).y || 1.8;
+        const ctr = bb.getCenter(new THREE.Vector3());
+        const mk2 = (x, z, ry, o) => {
+          const root = skClone(gltf.scene);
+          const sc = (o.h || 1.75) / hh;
+          root.scale.setScalar(sc); root.rotation.y = ry;
+          root.position.set(x - ctr.x * sc, -bb.min.y * sc, z - ctr.z * sc);
+          scene.add(root);
+          root.traverse(n => { if (!n.isMesh) return; n.castShadow = !isTouch; n.frustumCulled = false;
+            const t = m => { const c = m.clone(); if (o.tint && c.color) c.color.setHex(o.tint); return c; };
+            n.material = Array.isArray(n.material) ? n.material.map(t) : t(n.material); });
+          let mx = null;
+          if (clip) { mx = new THREE.AnimationMixer(root); const a = mx.clipAction(clip); a.play(); a.time = o.t || 0;
+            npcMixers.push({ mixer: mx, speed: o.speed || 1 }); }
+          if (o.sit) {
+            const seat = o.seat == null ? .51 : o.seat;
+            root.position.y -= .52 * (o.h || 1.75) - seat;
+            const bn = {}; root.traverse(n => { if (n.isBone) bn[n.name] = n; });
+            for (const k of ['thigh_L', 'thigh_R']) if (bn[k]) bn[k].rotation.x -= 1.15;
+            for (const k of ['calf_L', 'calf_R']) if (bn[k]) bn[k].rotation.x += 1.2;
+            if (bn.upperarm_L) bn.upperarm_L.rotation.x -= .35;
+            if (bn.upperarm_R) bn.upperarm_R.rotation.x -= .35;
+            if (mx) { mx.stopAllAction(); mx = null; }
+          }
+          return root;
+        };
+        mk2(-1.85, 26.2, Math.PI, { h: 1.78, tint: 0xe8cbaa, speed: .95, t: .4 });
+        mk2(.75, 31.0, Math.PI, { h: 1.7, tint: 0xd0a884, speed: .8, t: 1.2 });
+        mk2(1.9, 34.6, 0, { h: 1.82, tint: 0xf0d8bb, speed: 1.0, t: 2.0 });
+        mk2(-1.35, 22.4, .2, { h: 1.74, tint: 0xdcbb95, speed: .85, t: .9 });
+        mk2(.35, 37.6, Math.PI, { h: 1.66, tint: 0xc9a37e, speed: .75, t: 1.7 });
+        mk2(3.34, 24.1, -Math.PI / 2, { h: 1.74, tint: 0xd9b795, sit: true, seat: .51 });
       } };
       { const ld2 = new GLTFLoader(); ld2.setMeshoptDecoder(MeshoptDecoder);
         try { ld2.setKTX2Loader(ktx2Loader); } catch (e) {}
         ld2.load('assets/char/Karim_man.glb', g => window.__streetNPC.build(g), undefined, e => console.warn('street npc load failed', e && e.message)); }
+      { const ld3 = new GLTFLoader(); ld3.setMeshoptDecoder(MeshoptDecoder);
+        try { ld3.setKTX2Loader(ktx2Loader); } catch (e) {}
+        ld3.load('assets/char/casual_walker_lod1.glb', g => window.__streetNPC.buildWalker(g), undefined, e => console.warn('walker load failed', e && e.message)); }
       const clk = new THREE.Clock();
       const tick = () => { const dt = Math.min(.05, clk.getDelta()); for (const n of npcMixers) if (n.speed) n.mixer.update(dt * n.speed); requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
@@ -6086,4 +6123,4 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { objective, dangerLevel, fearLevel: () => +fearV.toFixed(2), vibe: (ms) => vibe(ms), vibeOn: () => S.vibe !== false, panOf: (x, z) => { const r = panDist(x, z); return { pan: +r.pan.toFixed(2), d: +r.d.toFixed(1) }; }, buildCrow, get crow() { return crow; }, spawnGuardian, guardians, guardianSeen, whisperName, hbLevel: () => hbLevel, scareApparition, scareTick, saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; } };
+window.__game = { objective, dangerLevel, fearLevel: () => +fearV.toFixed(2), vibe: (ms) => vibe(ms), vibeOn: () => S.vibe !== false, panOf: (x, z) => { const r = panDist(x, z); return { pan: +r.pan.toFixed(2), d: +r.d.toFixed(1) }; }, buildCrow, get crow() { return crow; }, spawnGuardian, guardians, guardianSeen, whisperName, hbLevel: () => hbLevel, scareApparition, scareTick, saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; }, hideHero: v => { if (heroVisualRoot) heroVisualRoot.visible = !v; } };
