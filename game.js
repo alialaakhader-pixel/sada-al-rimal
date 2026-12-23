@@ -820,8 +820,8 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
       sa.scale.set(1, .78, .82); sa.position.set(x, .24, z); sa.rotation.y = i; sa.castShadow = !isTouch; scene.add(sa);
     });
     const bench = new THREE.Mesh(new THREE.BoxGeometry(.46, .18, 2.0), stoneM2);
-    bench.position.set(3.35, .42, 20); bench.castShadow = bench.receiveShadow = !isTouch; scene.add(bench);
-    for (const sz of [-.75, .75]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(.4, .36, .22), stoneM2); lg.position.set(3.35, .18, 20 + sz); lg.castShadow = !isTouch; scene.add(lg); }
+    bench.position.set(3.35, .42, 23.5); bench.castShadow = bench.receiveShadow = !isTouch; scene.add(bench);
+    for (const sz of [-.75, .75]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(.4, .36, .22), stoneM2); lg.position.set(3.35, .18, 23.5 + sz); lg.castShadow = !isTouch; scene.add(lg); }
   }
   // Neighbour houses lining the street around Karim's house.
   {
@@ -966,6 +966,26 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           } catch (err) { console.warn('npc tint failed', err.message); }
           root.updateMatrixWorld(true);
           const bones = {}; root.traverse(n => { if (n.isBone) bones[n.name] = n; });
+          // the skinned body renders offset from the raw bone positions, so the
+          // robe and tarha hang off the mesh node's own anchor instead
+          let anchor = new THREE.Vector3();
+          { let sm = null; root.traverse(n => { if (!sm && n.isSkinnedMesh) sm = n; });
+            if (sm) { root.updateMatrixWorld(true); sm.getWorldPosition(anchor); root.worldToLocal(anchor); } }
+          if (o.robe) {
+            const rm = new THREE.MeshStandardMaterial({ color: o.robe, roughness: .97, side: THREE.DoubleSide });
+            // a lathed profile: neck, shoulders, loose waist, wide hem
+            const prof = [[.115, 1.47], [.2, 1.435], [.27, 1.38], [.285, 1.24], [.26, 1.06], [.29, .78], [.35, .42], [.42, .03]];
+            const pts = prof.map(([r, y]) => new THREE.Vector2(r, y));
+            const robe = new THREE.Mesh(new THREE.LatheGeometry(pts, 18), rm);
+            robe.position.set(anchor.x, anchor.y, anchor.z); robe.castShadow = !isTouch; root.add(robe);
+          }
+          if (o.tarha) {
+            const tm = new THREE.MeshStandardMaterial({ color: o.tarha, roughness: .97, side: THREE.DoubleSide });
+            const hd = new THREE.Mesh(new THREE.SphereGeometry(.16, 14, 12), tm);
+            hd.scale.set(1.04, 1.1, 1.06); hd.position.set(anchor.x, anchor.y + 1.56, anchor.z - .02); hd.castShadow = !isTouch; root.add(hd);
+            const dr = new THREE.Mesh(new THREE.CylinderGeometry(.15, .25, .42, 14, 1, true), tm);
+            dr.position.set(anchor.x, anchor.y + 1.33, anchor.z - .02); root.add(dr);
+          }
           let mixer = null;
           if (walkClip) {
             mixer = new THREE.AnimationMixer(root);
@@ -975,10 +995,9 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           }
           if (o.sit) {
             const seat = o.seat == null ? .5 : o.seat;
-            const hp = new THREE.Vector3();
-            if (bones.Hips) { bones.Hips.getWorldPosition(hp); root.position.y += seat - hp.y; }
-            for (const k of ['LeftUpLeg', 'RightUpLeg']) if (bones[k]) bones[k].rotation.x -= 1.5;
-            for (const k of ['LeftLeg', 'RightLeg']) if (bones[k]) bones[k].rotation.x += 1.45;
+            root.position.y = seat - .93 * sc - anchor.y * sc;
+            for (const k of ['LeftUpLeg', 'RightUpLeg']) if (bones[k]) bones[k].rotation.x -= .5;
+            for (const k of ['LeftLeg', 'RightLeg']) if (bones[k]) bones[k].rotation.x += .55;
             if (bones.LeftArm) bones.LeftArm.rotation.x -= .35;
             if (bones.RightArm) bones.RightArm.rotation.x -= .35;
             if (mixer) { mixer.stopAllAction(); mixer = null; }
@@ -986,16 +1005,16 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           return root;
         };
         // two men on the bench
-        mk(3.34, 19.45, -Math.PI / 2, { sit: true, seat: .51, tint: 0x8a7a62, robe: 0xdad2bb, h: 1.74 });
-        mk(3.34, 20.6, -Math.PI / 2, { sit: true, seat: .51, tint: 0x6f6a60, robe: 0x8d94a0, h: 1.7 });
+        mk(3.34, 23.05, -Math.PI / 2, { sit: true, seat: .51, tint: 0x7d5f42, robe: 0xe3dcc6, h: 1.72 });
+        mk(3.34, 23.95, -Math.PI / 2, { sit: true, seat: .51, tint: 0x5e452e, robe: 0x8a8f96, h: 1.66 });
         // woman walking with a sack, and a man walking the other way
-        mk(1.15, 24.2, Math.PI, { h: 1.63, tint: 0x8a6f52, robe: 0x2f2b36, tarha: 0x2f2b36, speed: .9 });
-        mk(-1.05, 33.6, .35, { h: 1.72, tint: 0x9a8a6e, robe: 0xd6cdb4, speed: .8 });
+        mk(1.25, 24.2, Math.PI, { h: 1.58, tint: 0x8a6f52, robe: 0x2f2b36, tarha: 0x2f2b36, speed: .9 });
+        mk(-2.4, 29.6, .35, { h: 1.8, tint: 0x9a7a56, robe: 0xcfc3a6, speed: .8 });
         // standing pair talking by the wall
-        mk(-2.15, 31.5, .9, { h: 1.75, tint: 0x9a8a6e, robe: 0xbfb39a, paused: true, t: .6 });
-        mk(-2.6, 32.1, -2.2, { h: 1.68, tint: 0x6d7280, robe: 0x6d7280, paused: true, t: 1.4 });
+        mk(-2.3, 33.4, .9, { h: 1.76, tint: 0x86663f, robe: 0xb9ab90, paused: true, t: .6 });
+        mk(-3.1, 33.9, -2.2, { h: 1.63, tint: 0x6a4a2e, robe: 0x5f6470, paused: true, t: 1.4 });
         // a boy running
-        mk(.9, 35.4, 2.4, { h: 1.15, tint: 0x9c7b56, robe: 0x9c7b56, speed: 1.35 });
+        mk(1.1, 36.2, 2.4, { h: 1.12, tint: 0x9c7b56, robe: 0x9c8a6a, speed: 1.35 });
       } };
       { const ld2 = new GLTFLoader(); ld2.setMeshoptDecoder(MeshoptDecoder);
         try { ld2.setKTX2Loader(ktx2Loader); } catch (e) {}
