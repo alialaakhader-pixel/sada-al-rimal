@@ -969,16 +969,16 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
           // galabeya skirt over the body so the clothes read Egyptian, not modern
           if (o.robe) {
             const gm = new THREE.Mesh(new THREE.CylinderGeometry(.2, .35, .92, 14, 1, true), new THREE.MeshStandardMaterial({ color: o.robe, roughness: .97, side: THREE.DoubleSide }));
-            gm.position.y = .5; gm.castShadow = !isTouch; root.add(gm);
+            gm.position.set(ctr.x, .5, ctr.z); gm.castShadow = !isTouch; root.add(gm);
           }
           if (o.tarha) {
             const tm = new THREE.MeshStandardMaterial({ color: o.tarha, roughness: .97, side: THREE.DoubleSide });
             let hy = 1.58;
             if (bones.Head) { root.updateMatrixWorld(true); const hp = new THREE.Vector3(); bones.Head.getWorldPosition(hp); hy = (hp.y - root.position.y) / sc + .06; }
             const hd = new THREE.Mesh(new THREE.SphereGeometry(.155, 14, 12), tm);
-            hd.position.set(0, hy, -.03); hd.scale.set(1.04, 1.1, 1.06); hd.castShadow = !isTouch; root.add(hd);
+            hd.position.set(ctr.x, hy, ctr.z - .03); hd.scale.set(1.04, 1.1, 1.06); hd.castShadow = !isTouch; root.add(hd);
             const dr = new THREE.Mesh(new THREE.CylinderGeometry(.15, .24, .38, 14, 1, true), tm);
-            dr.position.set(0, hy - .26, -.03); root.add(dr);
+            dr.position.set(ctr.x, hy - .26, ctr.z - .03); root.add(dr);
           }
           let mixer = null;
           if (walkClip) {
