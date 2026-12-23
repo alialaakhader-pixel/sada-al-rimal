@@ -232,6 +232,19 @@ function setOutdoorSurface(v) {
     m.position.set(62 + Math.cos(a) * dist, hh * .32, 32 + Math.sin(a) * dist);
     m.rotation.y = Math.random() * 3; m.scale.z = .45 + Math.random() * .5; horizonRidges.add(m);
   }
+  const barkTex = canvasTex(64, 256, (x, w, h) => {
+    x.fillStyle = '#5b4630'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 46; i++) {
+      const yy = i * 5.6 + Math.random() * 2;
+      x.fillStyle = `rgba(${28 + Math.random() * 30 | 0},${20 + Math.random() * 22 | 0},${12 + Math.random() * 16 | 0},.55)`;
+      x.fillRect(0, yy, w, 2 + Math.random() * 2.4);
+      x.fillStyle = 'rgba(196,166,120,.16)'; x.fillRect(0, yy + 3, w, 1.2);
+    }
+    for (let i = 0; i < 200; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * .12})`; x.fillRect(Math.random() * w, Math.random() * h, 2, 1); }
+  });
+  barkTex.wrapS = barkTex.wrapT = THREE.RepeatWrapping; barkTex.repeat.set(1, 3);
+  const palmBark = new THREE.MeshStandardMaterial({ map: barkTex, bumpMap: barkTex, bumpScale: .12, color: 0xb9a488, roughness: 1 });
+  const palmBark2 = new THREE.MeshStandardMaterial({ map: barkTex, color: 0x8f7a5e, roughness: 1 });
   const palmTrunk = new THREE.MeshStandardMaterial({ color: 0x4a3a26, roughness: 1 });
   const palmLeaf = new THREE.MeshStandardMaterial({ color: 0x33452c, roughness: .85, side: THREE.DoubleSide });
   const palmLeaf2 = new THREE.MeshStandardMaterial({ color: 0x465a34, roughness: .8, side: THREE.DoubleSide });
@@ -239,12 +252,22 @@ function setOutdoorSurface(v) {
     const a = Math.random() * Math.PI * 2, dist = 46 + Math.random() * 46;
     const g = new THREE.Group(); g.position.set(62 + Math.cos(a) * dist, 0, 32 + Math.sin(a) * dist); g.rotation.y = Math.random() * 3;
     const ph = 15 + Math.random() * 6;
-    // tapered trunk, slightly leaning
-    const seg = 5, lean = (Math.random() - .5) * .5;
-    for (let k = 0; k < seg; k++) {
-      const r0 = .46 - k * .06, r1 = .46 - (k + 1) * .06;
-      const t = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(.1, r1), Math.max(.12, r0), ph / seg + .05, 7), palmTrunk);
-      t.position.set(Math.sin(lean) * (k * ph / seg), ph / seg * (k + .5), 0); t.rotation.z = -lean * .25; t.castShadow = true; g.add(t);
+    // one bent, tapering trunk with bark rings instead of stacked cylinders
+    const lean = (Math.random() - .5) * .7;
+    const trunkGeo = new THREE.CylinderGeometry(.17, .42, ph, 10, 18);
+    const tp = trunkGeo.attributes.position;
+    for (let i = 0; i < tp.count; i++) {
+      const tt = (tp.getY(i) + ph / 2) / ph;
+      tp.setX(i, tp.getX(i) + lean * tt * tt * ph * .34);
+      tp.setZ(i, tp.getZ(i) + Math.sin(tt * 2.6) * .1);
+    }
+    trunkGeo.computeVertexNormals();
+    const trunk = new THREE.Mesh(trunkGeo, palmBark);
+    trunk.position.y = ph / 2; trunk.castShadow = true; g.add(trunk);
+    for (let k = 0; k < 5; k++) {
+      const cr = new THREE.Mesh(new THREE.CylinderGeometry(.3 - k * .03, .34 - k * .03, .16, 9), palmBark2);
+      cr.position.set(lean * Math.pow(.8 + k * .04, 2) * ph * .34, ph * (.78 + k * .045), 0);
+      cr.castShadow = true; g.add(cr);
     }
     const crownY = ph + .1, crownX = Math.sin(lean) * ph * .25;
     // fronds: tapered blades that arc out and droop, so the moon catches them
@@ -742,8 +765,34 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
       g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(.7, 'rgba(0,0,0,.55)'); g2.addColorStop(1, 'rgba(0,0,0,1)');
       x.globalCompositeOperation = 'destination-out'; x.fillStyle = g2; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'source-over';
     });
-    const street = new THREE.Mesh(new THREE.PlaneGeometry(30, 20), new THREE.MeshStandardMaterial({ map: st, transparent: true, roughness: .96, depthWrite: false }));
-    street.rotation.x = -Math.PI / 2; street.position.set(2, .03, 16); street.receiveShadow = !isTouch; street.renderOrder = 1; scene.add(street);
+    const street = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 48), new THREE.MeshStandardMaterial({ map: st, transparent: true, roughness: .96, depthWrite: false }));
+    street.rotation.x = -Math.PI / 2; street.position.set(0, .03, 31); street.receiveShadow = !isTouch; street.renderOrder = 1; scene.add(street);
+    // stone paving down the middle of the lane
+    const laneTex = canvasTex(256, 1024, (x, w, h) => {
+      x.fillStyle = '#6f6350'; x.fillRect(0, 0, w, h);
+      let yy = 0, row = 0;
+      while (yy < h) {
+        const rh = 30 + Math.random() * 22; let xx = -Math.random() * 40;
+        while (xx < w) {
+          const rw = 42 + Math.random() * 44, t = 122 + Math.random() * 34 | 0;
+          x.fillStyle = `rgb(${t},${t - 12},${t - 32})`;
+          x.fillRect(xx + 2, yy + 2, Math.min(rw, w - xx) - 4, rh - 4);
+          x.fillStyle = `rgba(255,246,220,${.05 + Math.random() * .07})`;
+          x.fillRect(xx + 4, yy + 3, Math.min(rw, w - xx) - 8, 2);
+          xx += rw;
+        }
+        yy += rh; row++;
+      }
+      noise(x, w, h, 2200, .07);
+    });
+    laneTex.wrapS = laneTex.wrapT = THREE.RepeatWrapping; laneTex.repeat.set(1, 6);
+    const lane = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 44), new THREE.MeshStandardMaterial({ map: laneTex, bumpMap: laneTex, bumpScale: .35, roughness: .95 }));
+    lane.rotation.x = -Math.PI / 2; lane.position.set(0, .05, 29); lane.receiveShadow = !isTouch; lane.renderOrder = 1; scene.add(lane);
+    // kerbs so the paved lane reads as a raised path, not a decal
+    for (const kx of [-2.42, 2.42]) {
+      const kb = new THREE.Mesh(new THREE.BoxGeometry(.22, .13, 44), new THREE.MeshStandardMaterial({ color: 0xa2916f, roughness: 1, bumpMap: wallTex, bumpScale: .4 }));
+      kb.position.set(kx, .06, 29); kb.castShadow = kb.receiveShadow = !isTouch; scene.add(kb);
+    }
   }
   // Roadside clutter so the street outside the door is not empty sand.
   {
@@ -770,20 +819,20 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
       const sa = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 10), sackM);
       sa.scale.set(1, .78, .82); sa.position.set(x, .24, z); sa.rotation.y = i; sa.castShadow = !isTouch; scene.add(sa);
     });
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.9, .18, .46), stoneM2);
-    bench.position.set(7.2, .42, 21.5); bench.castShadow = bench.receiveShadow = !isTouch; scene.add(bench);
-    for (const sx of [-.7, .7]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(.22, .36, .4), stoneM2); lg.position.set(7.2 + sx, .18, 21.5); lg.castShadow = !isTouch; scene.add(lg); }
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(.46, .18, 2.0), stoneM2);
+    bench.position.set(3.35, .42, 20); bench.castShadow = bench.receiveShadow = !isTouch; scene.add(bench);
+    for (const sz of [-.75, .75]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(.4, .36, .22), stoneM2); lg.position.set(3.35, .18, 20 + sz); lg.castShadow = !isTouch; scene.add(lg); }
   }
   // Neighbour houses lining the street around Karim's house.
   {
     const nPlaster = new THREE.MeshStandardMaterial({ map: plasterTex, bumpMap: plasterTex, bumpScale: .08, roughness: .98, color: 0xf2e6cf });
     const nPlaster2 = new THREE.MeshStandardMaterial({ map: plasterTex, bumpMap: plasterTex, bumpScale: .1, roughness: .98, color: 0xe8d6b4 });
-    const nWood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8a6437, roughness: .85 });
+    const nWood = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb98d55, roughness: .85, emissive: 0x1a1008, emissiveIntensity: 1 });
     const nDark = new THREE.MeshStandardMaterial({ color: 0x1b1410, roughness: 1 });
-    const nWinGlass = new THREE.MeshStandardMaterial({ color: 0x2b3a48, roughness: .35, metalness: .25, emissive: 0x140d08, emissiveIntensity: 1 });
+    const nWinGlass = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: .5, metalness: .1, emissive: 0xffa855, emissiveIntensity: .85 });
     const nStone = new THREE.MeshStandardMaterial({ color: 0x9d8b6b, roughness: 1, bumpMap: wallTex, bumpScale: .6 });
     const box = (m, x, y, z, w, h, d, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = !isTouch; scene.add(o); return o; };
-    const nHouse = (cx, cz, w, d, h, side, mat) => {
+    const nHouse = (cx, cz, w, d, h, side, mat, idx) => {
       const t = .32, fx = cx + side * (w / 2 - t / 2);
       // back and side walls
       box(mat, cx - side * (w / 2 - t / 2), h / 2, cz, t, h, d);
@@ -801,8 +850,13 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
       box(nStone, cx - side * (w / 2 + .18), h + .48, cz, .3, .5, d + .5);
       box(nStone, cx + side * (w / 2 + .18), h + .48, cz, .3, .5, d + .5);
       // doorway: dark recess, wooden leaf, frame, steps
-      box(nDark, fx - side * .12, 1.05, cz, .1, 2.1, gap - .12);
-      box(nWood, fx + side * .04, 1.02, cz, .1, 2.04, gap - .3, 0).rotation.y = 0;
+      box(nDark, fx - side * .46, 1.05, cz, .1, 2.1, gap - .12);
+      const room = new THREE.Mesh(new THREE.PlaneGeometry(gap - .2, 1.98), new THREE.MeshBasicMaterial({ color: 0xc98a45 }));
+      room.position.set(fx - side * .38, 1.02, cz); room.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(room);
+      const room2 = new THREE.Mesh(new THREE.PlaneGeometry(gap - .5, .5), new THREE.MeshBasicMaterial({ color: 0x5a3b22 }));
+      room2.position.set(fx - side * .37, .28, cz); room2.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(room2);
+      // one leaf swung open into the room
+      box(nWood, fx - side * .55, 1.02, cz - gap / 2 - .02, 1.0, 2.02, .07);
       box(nWood, fx + side * .12, 1.12, cz - gap / 2 + .07, .12, 2.24, .12);
       box(nWood, fx + side * .12, 1.12, cz + gap / 2 - .07, .12, 2.24, .12);
       box(nWood, fx + side * .12, 2.2, cz, .14, .14, gap);
@@ -813,18 +867,18 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
       // two lit windows on the front
       for (const wz of [cz - d / 4 - .2, cz + d / 4 + .2]) {
         const ww = 1.35, wh = 1.05, wy = 1.68;
-        box(nDark, fx + side * .04, wy, wz, .1, wh, ww);
-        box(nWinGlass, fx + side * .1, wy, wz, .06, wh - .16, ww - .16);
-        box(nWood, fx + side * .14, wy, wz - ww / 2 + .07, .14, wh + .2, .14);
-        box(nWood, fx + side * .14, wy, wz + ww / 2 - .07, .14, wh + .2, .14);
-        box(nWood, fx + side * .14, wy + wh / 2 - .07, wz, .14, .14, ww);
-        box(nWood, fx + side * .14, wy - wh / 2 + .07, wz, .14, .14, ww);
-        box(nWood, fx + side * .16, wy, wz, .1, wh - .1, .09);
-        box(nWood, fx + side * .16, wy, wz, .1, .09, ww - .1);
+        box(nDark, fx + side * .17, wy, wz, .08, wh, ww);
+        box(nWinGlass, fx + side * .2, wy, wz, .05, wh - .16, ww - .16);
+        box(nWood, fx + side * .23, wy, wz - ww / 2 + .07, .14, wh + .2, .14);
+        box(nWood, fx + side * .23, wy, wz + ww / 2 - .07, .14, wh + .2, .14);
+        box(nWood, fx + side * .23, wy + wh / 2 - .07, wz, .14, .14, ww);
+        box(nWood, fx + side * .23, wy - wh / 2 + .07, wz, .14, .14, ww);
+        box(nWood, fx + side * .25, wy, wz, .09, wh - .1, .08);
+        box(nWood, fx + side * .25, wy, wz, .09, .08, ww - .1);
         // shutters
-        box(nWood, fx + side * .18, wy, wz - ww / 2 - .34, .1, wh + .1, .62);
-        box(nWood, fx + side * .18, wy, wz + ww / 2 + .34, .1, wh + .1, .62);
-        box(nStone, fx + side * .2, wy - wh / 2 - .1, wz, .34, .12, ww + .5);
+        box(nWood, fx + side * .26, wy, wz - ww / 2 - .34, .1, wh + .1, .62);
+        box(nWood, fx + side * .26, wy, wz + ww / 2 + .34, .1, wh + .1, .62);
+        box(nStone, fx + side * .3, wy - wh / 2 - .1, wz, .34, .12, ww + .5);
       }
       // small lantern beside the door
       box(nDark, fx + side * .1, 2.3, cz - gap / 2 - .35, .16, .26, .16);
@@ -833,16 +887,145 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
       // awning over the door
       const aw = box(nWood, fx + side * .5, 2.42, cz, 1.05, .07, gap + .7);
       aw.rotation.z = side * .1;
+      // fabric awning on poles over the door
+      const stripe = canvasTex(64, 64, (x, w2, h2) => {
+        for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#e8dcc0' : '#b4614a'; x.fillRect(i * 8, 0, 8, h2); }
+        x.fillStyle = 'rgba(0,0,0,.12)'; for (let i = 0; i < 40; i++) x.fillRect(Math.random() * 64, Math.random() * 64, 1, 1);
+      });
+      const awn = new THREE.Mesh(new THREE.BoxGeometry(1.9, .06, gap + 1.0), new THREE.MeshStandardMaterial({ map: stripe, roughness: .9, side: THREE.DoubleSide, color: 0xfff2dd, emissive: 0x3a2a18, emissiveIntensity: .5 }));
+      awn.position.set(fx + side * .85, 2.62, cz); awn.rotation.z = side * .22; awn.castShadow = !isTouch; scene.add(awn);
+      for (const pz of [cz - gap / 2 - .4, cz + gap / 2 + .4]) {
+        box(nWood, fx + side * 1.62, 1.3, pz, .08, 2.6, .08);
+      }
+      // wooden balcony on the upper floor
+      if (idx % 2 === 0) {
+        const by = h - .9;
+        box(nStone, fx + side * .62, by, cz, 1.3, .12, 3.0);
+        box(nWood, fx + side * 1.24, by + .45, cz, .09, .9, 3.0);
+        for (const pz of [cz - 1.4, cz - .45, cz + .45, cz + 1.4]) box(nWood, fx + side * 1.24, by + .5, pz, .09, .95, .09);
+        box(nWood, fx + side * .62, by + .9, cz, 1.25, .09, 3.0);
+        for (const bz of [cz - 1.2, cz + 1.2]) { const br = box(nWood, fx + side * .5, by - .35, bz, .8, .1, .1); br.rotation.z = side * .6; }
+        box(nWood, fx + side * .05, by + .55, cz - 1.2, .1, 1.9, .95); // shutter door on the balcony
+      }
+      // outside stair up the side of one house
+      if (idx === 1 || idx === 3) {
+        const steps = 8, sx = cx + side * (w / 2 - .9);
+        for (let i = 0; i < steps; i++) {
+          const sy = .12 + i * .22;
+          box(nStone, sx, sy, cz + d / 2 - .5 - i * .34, 1.15, .22, .4);
+        }
+        box(nStone, sx, steps * .22, cz + d / 2 - .5 - steps * .34 + .6, 1.15, .12, 1.4);
+        box(nWood, sx, steps * .22 + .55, cz + d / 2 - .5 - steps * .34 + 1.1, 1.0, 1.1, .1);
+        for (let i = 0; i < steps; i += 2) box(nWood, sx - side * .55, .12 + i * .22 + .45, cz + d / 2 - .5 - i * .34, .07, .9, .07);
+      }
+      // protruding roof joists
+      for (let jz = -d / 2 + .8; jz < d / 2; jz += 1.5) {
+        const jb = box(nWood, fx + side * .18, h - .18, cz + jz, .55, .13, .13);
+        jb.castShadow = !isTouch;
+      }
+      // low mastaba seat against the wall
+      if (idx % 3 === 0) box(nStone, fx + side * .55, .2, cz + d / 2 - 1.6, 1.1, .4, 2.0);
       const shTex = canvasTex(128, 128, (x, ww, hh) => { const g = x.createRadialGradient(ww / 2, hh / 2, 4, ww / 2, hh / 2, ww / 2); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.55, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, ww, hh); });
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(w + 2.2, d + 2.2), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }));
       sh.rotation.x = -Math.PI / 2; sh.position.set(cx, .05, cz); sh.renderOrder = 2; scene.add(sh);
     };
-    nHouse(-16, 13.5, 7, 9, 3.7, 1, nPlaster);
-    nHouse(-16, 25, 7.4, 10, 3.25, 1, nPlaster2);
-    nHouse(16, 14.5, 7, 9, 3.4, -1, nPlaster2);
-    nHouse(16, 26.5, 7.4, 10.5, 3.9, -1, nPlaster);
-    nHouse(-16.5, 37, 7, 11, 3.5, 1, nPlaster);
-    nHouse(16.5, 39, 7, 11, 3.3, -1, nPlaster2);
+    nHouse(-8.6, 14.5, 7, 9, 3.7, 1, nPlaster, 0);
+    nHouse(-8.9, 26, 7.6, 10, 3.25, 1, nPlaster2, 1);
+    nHouse(8.6, 15.5, 7, 9, 3.4, -1, nPlaster2, 2);
+    nHouse(8.9, 27.5, 7.6, 10.5, 3.9, -1, nPlaster, 3);
+    nHouse(-9, 38.5, 7, 11, 3.5, 1, nPlaster, 4);
+    nHouse(9, 40, 7, 11, 3.3, -1, nPlaster2, 5);
+  }
+  // street life: people, a cart and a donkey, washing on the line
+  {
+    const skinM = new THREE.MeshStandardMaterial({ color: 0x9c6b45, roughness: .85 });
+    const cloth = c => new THREE.MeshStandardMaterial({ color: c, roughness: .95 });
+    const shoeM = new THREE.MeshStandardMaterial({ color: 0x3a2f22, roughness: .9 });
+    const person = (x, z, ry, o) => {
+      o = o || {};
+      const robe = o.robe || 0xc6b998, scarf = o.scarf || 0xd6cbae, sit = !!o.sit, tr = o.trouser || 0x6d6250;
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+      const put = (m, px, py, pz) => { m.position.set(px, py, pz); m.castShadow = !isTouch; g.add(m); return m; };
+      put(new THREE.Mesh(new THREE.CylinderGeometry(.17, sit ? .235 : .27, sit ? .9 : 1.0, 10), cloth(robe)), 0, sit ? .95 : .99, sit ? -.06 : 0);
+      for (const sx of [-1, 1]) {
+        const a = put(new THREE.Mesh(new THREE.CylinderGeometry(.055, .05, .58, 8), cloth(robe)), sx * .22, sit ? 1.06 : 1.17, .02);
+        a.rotation.z = sx * .17; a.rotation.x = sit ? -.12 : .04;
+      }
+      const hy = sit ? 1.5 : 1.58;
+      put(new THREE.Mesh(new THREE.SphereGeometry(.1, 12, 10), skinM), 0, hy, .022);
+      const hood = put(new THREE.Mesh(new THREE.SphereGeometry(.118, 14, 12, Math.PI / 2 + .72, Math.PI * 2 - 1.44), cloth(scarf)), 0, hy + .012, -.008);
+      hood.scale.set(1.03, 1.1, 1.05);
+      put(new THREE.Mesh(new THREE.CylinderGeometry(.1, .15, .18, 10), cloth(scarf)), 0, hy - .13, -.015);
+      if (!sit) {
+        for (const sx of [-1, 1]) {
+          put(new THREE.Mesh(new THREE.CylinderGeometry(.07, .06, .52, 8), cloth(tr)), sx * .1, .26, 0);
+          put(new THREE.Mesh(new THREE.BoxGeometry(.11, .07, .24), shoeM), sx * .1, .035, .05);
+        }
+      } else {
+        for (const sx of [-1, 1]) {
+          put(new THREE.Mesh(new THREE.BoxGeometry(.15, .16, .46), cloth(tr)), sx * .1, .5, .2);
+          put(new THREE.Mesh(new THREE.BoxGeometry(.13, .46, .15), cloth(tr)), sx * .1, .26, .4);
+          put(new THREE.Mesh(new THREE.BoxGeometry(.12, .07, .26), shoeM), sx * .1, .035, .48);
+        }
+      }
+      const sh = new THREE.Mesh(new THREE.CircleGeometry(.45, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .2, depthWrite: false }));
+      sh.rotation.x = -Math.PI / 2; sh.position.set(0, .04, 0); g.add(sh);
+      return g;
+    };
+    // two men on the bench, facing the lane
+    person(3.35, 19.45, -Math.PI / 2, { robe: 0xb8ab8c, scarf: 0xc0b492, sit: true, trouser: 0x5b5142 });
+    person(3.35, 20.55, -Math.PI / 2, { robe: 0x6f767e, scarf: 0xb3a888, sit: true, trouser: 0x4a4438 });
+    // woman walking with a sack on her head
+    const w1 = person(1.15, 24.2, Math.PI, { robe: 0x2e2a35, scarf: 0x2e2a35, trouser: 0x2e2a35 });
+    const sackM2 = new THREE.MeshStandardMaterial({ color: 0xb9a583, roughness: 1 });
+    // sack carried at her side, under the arm
+    const sack2 = new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), sackM2);
+    sack2.scale.set(.9, 1.05, .8); sack2.position.set(.34, .92, .04); sack2.castShadow = !isTouch; w1.add(sack2);
+    const knot = new THREE.Mesh(new THREE.CylinderGeometry(.06, .09, .1, 8), sackM2);
+    knot.position.set(.34, 1.14, .04); w1.add(knot);
+    // a man leaning by the wall and a kid running
+    person(-2.15, 31.5, .9, { robe: 0xa89a78, scarf: 0xc4b795 });
+    const kid = person(.9, 35.4, 2.4, { robe: 0x8d6f52, scarf: 0xcdbf9f, trouser: 0x5a4a34 });
+    kid.scale.setScalar(.7);
+    person(-2.3, 25.6, -.5, { robe: 0x6d7280, scarf: 0xcabfa4 });
+    // two-wheeled cart with a donkey
+    {
+      const cart = new THREE.Group(); cart.position.set(-1.35, 0, 27.6); cart.rotation.y = .1; scene.add(cart);
+      const woodM = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x9a7444, roughness: .85 });
+      const add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = !isTouch; cart.add(m); return m; };
+      add(new THREE.Mesh(new THREE.BoxGeometry(1.45, .12, 2.25), woodM), 0, .82, 0);
+      for (const sx of [-.72, .72]) add(new THREE.Mesh(new THREE.BoxGeometry(.1, .34, 2.25), woodM), sx, 1.0, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(1.45, .34, .1), woodM), 0, 1.0, -1.08);
+      for (const sx of [-.82, .82]) {
+        const wh = new THREE.Group(); wh.position.set(sx, .6, .1); wh.rotation.y = Math.PI / 2; cart.add(wh);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(.58, .075, 8, 18), woodM); rim.castShadow = !isTouch; wh.add(rim);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .16, 10), woodM); hub.rotation.x = Math.PI / 2; wh.add(hub);
+        for (let i = 0; i < 8; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.1, .05), woodM); sp.rotation.z = i * Math.PI / 8; wh.add(sp); }
+      }
+      for (const sx of [-.55, .55]) { const sh2 = add(new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1.9, 8), woodM), sx, .95, 1.9); sh2.rotation.x = Math.PI / 2 - .12; }
+      // donkey
+      const dk = new THREE.Group(); dk.position.set(0, 0, 3.3); cart.add(dk);
+      const hideM = new THREE.MeshStandardMaterial({ color: 0x7c6a55, roughness: .95 });
+      const dadd = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = !isTouch; dk.add(m); return m; };
+      dadd(new THREE.Mesh(new THREE.BoxGeometry(.52, .58, 1.2), hideM), 0, .95, 0);
+      for (const [lx, lz] of [[-.19, .42], [.19, .42], [-.19, -.42], [.19, -.42]]) dadd(new THREE.Mesh(new THREE.CylinderGeometry(.065, .055, .82, 7), hideM), lx, .42, lz);
+      const nk = dadd(new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, .8, 8), hideM), 0, 1.32, .62); nk.rotation.x = -.5;
+      dadd(new THREE.Mesh(new THREE.BoxGeometry(.2, .24, .46), hideM), 0, 1.62, .96);
+      for (const ex of [-.08, .08]) { const er = dadd(new THREE.Mesh(new THREE.ConeGeometry(.05, .22, 6), hideM), ex, 1.82, .9); er.rotation.x = -.2; }
+      const tl2 = dadd(new THREE.Mesh(new THREE.CylinderGeometry(.03, .015, .5, 6), hideM), 0, 1.0, -.72); tl2.rotation.x = .5;
+    }
+    // washing lines
+    const lineM = new THREE.MeshStandardMaterial({ color: 0x8a7a5e, roughness: 1 });
+    const sheet = (x, y, z, w, h, c, ry) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: c, roughness: .95, side: THREE.DoubleSide }));
+      m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = !isTouch; scene.add(m);
+    };
+    const cl1 = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 10.4, 6), lineM);
+    cl1.rotation.z = Math.PI / 2; cl1.position.set(0, 3.35, 33.5); scene.add(cl1);
+    [[-3.6, 0xd8cdb4], [-2.2, 0x9fb0b8], [-.9, 0xd8b48c], [.5, 0xe6e0cc], [2.4, 0xb09a86]].forEach(([lx, c], i) => sheet(lx, 3.0, 33.5 + (i % 2 ? .02 : -.02), .72, .78, c, .02));
+    const cl2 = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 5.6, 6), lineM);
+    cl2.rotation.x = Math.PI / 2; cl2.position.set(4.9, 3.0, 20.6); scene.add(cl2);
+    [[19.2, 0xd2c6ae], [20.4, 0x8d9aa2], [21.6, 0xd8b48c]].forEach(([lz, c]) => sheet(4.9, 2.62, lz, .7, .72, c, Math.PI / 2));
   }
   // palms
   const trunkM = new THREE.MeshStandardMaterial({ color: 0x6a4b2a, roughness: 1 }), leafM = new THREE.MeshStandardMaterial({ color: 0x3e5a2a, roughness: .9, side: THREE.DoubleSide });
