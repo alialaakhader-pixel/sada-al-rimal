@@ -2958,11 +2958,11 @@ function buildVillage() {
     gb(gSt, cx, .045, 47.62, 1.6, .09, .34);
     const gStripe = canvasTex(64, 64, (x, w2, h2) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#e8dcc0' : '#b4614a'; x.fillRect(i * 8, 0, 8, h2); } x.fillStyle = 'rgba(0,0,0,.1)'; for (let i = 0; i < 30; i++) x.fillRect(Math.random() * 64, Math.random() * 64, 1, 1); });
     const awn = new THREE.Mesh(new THREE.BoxGeometry(2.5, .07, 1.55), new THREE.MeshStandardMaterial({ map: gStripe, roughness: .9, side: THREE.DoubleSide, color: 0xfff2dd, emissive: 0x3a2a18, emissiveIntensity: .5 }));
-    awn.position.set(cx, 2.7, 47.7); awn.rotation.x = -.2; awn.castShadow = !isTouch; scene.add(awn);
+    awn.position.set(cx, 3.02, 47.7); awn.rotation.x = -.2; awn.castShadow = !isTouch; scene.add(awn);
     const val = new THREE.Mesh(new THREE.BoxGeometry(2.5, .3, .05), new THREE.MeshStandardMaterial({ map: gStripe, roughness: .9, side: THREE.DoubleSide, color: 0xfff2dd }));
-    val.position.set(cx, 2.48, 48.36); val.rotation.x = -.06; val.castShadow = !isTouch; scene.add(val);
-    for (const bx of [cx - 1.1, cx + 1.1]) { const br = gb(gWd, bx, 2.42, 47.9, .09, .09, 1.1); br.rotation.x = .32; }
-    for (const px2 of [cx - 1.15, cx + 1.15]) gb(gWd, px2, 1.34, 48.2, .08, 2.68, .08);
+    val.position.set(cx, 2.82, 48.36); val.rotation.x = -.06; val.castShadow = !isTouch; scene.add(val);
+    for (const bx of [cx - 1.1, cx + 1.1]) { const br = gb(gWd, bx, 2.78, 47.95, .09, .09, 1.15); br.rotation.x = .34; }
+    for (const px2 of [cx - 1.15, cx + 1.15]) gb(gWd, px2, 1.5, 48.2, .08, 3.0, .08);
     gb(gSt, cx + 2.7, .2, 47.55, 1.9, .4, .8);
     const lg3 = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffcf8a, emissive: 0xffa040, emissiveIntensity: 1.1 }));
     lg3.position.set(cx - 1.05, 2.35, 47.1); scene.add(lg3);
