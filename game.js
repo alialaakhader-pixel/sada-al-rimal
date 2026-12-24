@@ -2946,9 +2946,21 @@ function buildVillage() {
       gb(gWd, wx, 1.75, 47.1, 1.2, .1, .1);
       gb(gSt, wx, 1.16, 47.16, 1.7, .12, .3);
     }
+    for (const [wx2, s2] of [[68.02, -1], [75.98, 1]]) {
+      gb(gDk, wx2, 1.8, 44, .1, .95, 1.15);
+      gb(gGl, wx2 + s2 * .02, 1.8, 44, .06, .8, 1.0);
+      for (const sz2 of [-1, 1]) gb(gWd, wx2 + s2 * .05, 1.8, 44 + sz2 * .58, .1, 1.05, .42);
+      gb(gWd, wx2 + s2 * .05, 1.8, 44, .1, .85, .1);
+      gb(gWd, wx2 + s2 * .05, 1.8, 44, .1, .1, 1.1);
+      gb(gSt, wx2 + s2 * .1, 1.26, 44, .24, .12, 1.6);
+    }
     gb(gSt, cx, .09, 47.3, 1.9, .18, .6);
     gb(gSt, cx, .045, 47.62, 1.6, .09, .34);
-    const awn = gb(gWd, cx, 2.72, 47.6, 2.3, .08, 1.3); awn.rotation.x = -.16;
+    const gStripe = canvasTex(64, 64, (x, w2, h2) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#e8dcc0' : '#b4614a'; x.fillRect(i * 8, 0, 8, h2); } x.fillStyle = 'rgba(0,0,0,.1)'; for (let i = 0; i < 30; i++) x.fillRect(Math.random() * 64, Math.random() * 64, 1, 1); });
+    const awn = new THREE.Mesh(new THREE.BoxGeometry(2.5, .07, 1.35), new THREE.MeshStandardMaterial({ map: gStripe, roughness: .9, side: THREE.DoubleSide, color: 0xfff2dd, emissive: 0x3a2a18, emissiveIntensity: .5 }));
+    awn.position.set(cx, 2.76, 47.62); awn.rotation.x = -.17; awn.castShadow = !isTouch; scene.add(awn);
+    const val = new THREE.Mesh(new THREE.BoxGeometry(2.5, .22, .04), new THREE.MeshStandardMaterial({ map: gStripe, roughness: .9, side: THREE.DoubleSide, color: 0xfff2dd }));
+    val.position.set(cx, 2.6, 48.26); val.castShadow = !isTouch; scene.add(val);
     for (const px2 of [cx - 1.15, cx + 1.15]) gb(gWd, px2, 1.34, 48.2, .08, 2.68, .08);
     gb(gSt, cx + 2.7, .2, 47.55, 1.9, .4, .8);
     const lg3 = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffcf8a, emissive: 0xffa040, emissiveIntensity: 1.1 }));
@@ -3233,7 +3245,13 @@ function buildVillage() {
   [[46, 20], [74, 20], [46, 42]].forEach(([x, z]) => { const l = new THREE.PointLight(0x6688cc, 3, 9, 1.8); l.position.set(x, 2.2, z); scene.add(l); villageLights.push(l); });
   thing(72, 48.7, 'كلّم الحارس', talkGuard, null, () => !!(guardNPC && guardNPC.visible) && S.guardOpen && guardDoor && guardDoor.opening && !S.talked);
   // guard building door
-  { const piv = new THREE.Group(); piv.position.set(71.2, 0, 47); scene.add(piv); const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.5, .1), new THREE.MeshStandardMaterial({ map: woodTex, roughness: .7 })); leaf.position.set(.8, 1.25, 0); piv.add(leaf);
+  { const piv = new THREE.Group(); piv.position.set(71.2, 0, 47); scene.add(piv);
+    { const dA = new THREE.MeshStandardMaterial({ color: 0x6f4a2b, roughness: .8 }), dB = new THREE.MeshStandardMaterial({ color: 0x5c3c22, roughness: .82 }), ironM = new THREE.MeshStandardMaterial({ color: 0x3a3630, metalness: .7, roughness: .45 });
+      const leafG = new THREE.Group(); leafG.position.set(.8, 1.25, 0); piv.add(leafG);
+      for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.3, 2.44, .08), i % 2 ? dB : dA); b.position.set(-.62 + i * .31, 0, 0); b.castShadow = !isTouch; leafG.add(b); }
+      for (const y of [.74, -.74]) { const bt = new THREE.Mesh(new THREE.BoxGeometry(1.54, .17, .1), dB); bt.position.set(0, y, .05); bt.castShadow = !isTouch; leafG.add(bt); }
+      for (const [sx, sy] of [[-.62, .74], [.62, .74], [-.62, -.74], [.62, -.74], [0, .74], [0, -.74]]) { const st = new THREE.Mesh(new THREE.SphereGeometry(.032, 6, 6), ironM); st.position.set(sx, sy, .1); leafG.add(st); }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.06, .012, 5, 10), ironM); ring.position.set(.6, 0, .1); leafG.add(ring); }
     const col = { minX: 71.2, maxX: 72.8, minZ: 46.94, maxZ: 47.06, id: 'gdoor', lvl: 0 }; walls.push(col); guardDoor = { piv, col, t: 0, opening: false };
     thing(72, 46, 'افتح باب الحارس', () => { if (!S.guardOpen) { sub('الباب مقفول بقفل قديم. القرية لسه مظلمة.', 3500); sfxWrong(); return; } guardDoor.opening = true; col.open = true; sfxDoorOpen();
       if (guardNPC) { guardNPC.visible = true; guardNPC.position.set(72, 0, 48.7); }
