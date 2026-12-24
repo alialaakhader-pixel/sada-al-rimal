@@ -2913,7 +2913,48 @@ function buildVillage() {
   placeModel('assets/props/fallen-doric-column.glb', { size: 4.6, x: 44.5, y: 0, z: 33.4, ry: .9, name: 'vCol1' });
   placeModel('assets/props/unfinished-column-drum.glb', { size: 1.5, x: 52.4, y: 0, z: 35.8, ry: .4, name: 'vDrum1' });
   placeModel('assets/props/weathered-doric-column.glb', { size: 4.4, along: 'y', x: 69.6, y: 0, z: 26.4, ry: .5, name: 'vCol2' });
-  ruin(46, 20, 6, 5, 'adobe-house'); ruin(74, 20, 6, 5, 'village-house'); ruin(46, 42, 7, 5, 'adobe-house'); ruin(72, 44, 8, 6, 'adobe-house');
+  ruin(46, 20, 6, 5, 'adobe-house'); ruin(74, 20, 6, 5, 'village-house'); ruin(46, 42, 7, 5, 'adobe-house');
+  // the guard's house: built the same way as the street houses instead of a dropped-in box
+  {
+    const hb = [wall(68, 41, 76, 41), wall(68, 41, 68, 47), wall(76, 41, 76, 47), wall(68, 47, 71.2, 47), wall(72.8, 47, 76, 47)];
+    for (const b of hb) if (b && b.mesh) b.mesh.visible = false;
+    const gPl = new THREE.MeshStandardMaterial({ map: plasterTex, bumpMap: plasterTex, bumpScale: .09, roughness: .98, color: 0xefe2c8 });
+    const gSt = new THREE.MeshStandardMaterial({ color: 0x9d8b6b, roughness: 1, bumpMap: wallTex, bumpScale: .6 });
+    const gWd = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xa87d4a, roughness: .85 });
+    const gDk = new THREE.MeshStandardMaterial({ color: 0x1b1410, roughness: 1 });
+    const gGl = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: .5, emissive: 0xffa855, emissiveIntensity: .8 });
+    const gb = (m, x, y, z, w2, h2, d2) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, d2), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = !isTouch; scene.add(o); return o; };
+    const cx = 72, cz = 44, w = 8, d = 6, h = 3.5, t = .34, zf = 47;
+    gb(gPl, cx, h / 2, 41.17, w, h, t);
+    gb(gPl, 68.17, h / 2, cz, t, h, d);
+    gb(gPl, 75.83, h / 2, cz, t, h, d);
+    gb(gPl, 69.6, h / 2, 46.83, 3.2, h, t);
+    gb(gPl, 74.4, h / 2, 46.83, 3.2, h, t);
+    gb(gPl, cx, h - .45, 46.83, 1.6, .9, t);
+    gb(gSt, cx, h + .11, cz, w + .5, .22, d + .5);
+    gb(gSt, cx, h + .48, 47.18, w + .5, .5, .3);
+    gb(gSt, cx, h + .48, 40.82, w + .5, .5, .3);
+    gb(gSt, 67.82, h + .48, cz, .3, .5, d + .5);
+    gb(gSt, 76.18, h + .48, cz, .3, .5, d + .5);
+    gb(gSt, cx, .28, cz, w + .28, .56, d + .28);
+    gb(gDk, cx, 1.05, 46.5, 1.5, 2.1, .08);
+    for (const wx of [69.5, 74.5]) {
+      gb(gDk, wx, 1.75, 47.02, 1.3, 1.05, .1);
+      gb(gGl, wx, 1.75, 47.06, 1.12, .88, .06);
+      for (const sx of [-1, 1]) gb(gWd, wx + sx * .62, 1.75, 47.1, .5, 1.15, .1);
+      gb(gWd, wx, 1.75, 47.1, .1, .95, .1);
+      gb(gWd, wx, 1.75, 47.1, 1.2, .1, .1);
+      gb(gSt, wx, 1.16, 47.16, 1.7, .12, .3);
+    }
+    gb(gSt, cx, .09, 47.3, 1.9, .18, .6);
+    gb(gSt, cx, .045, 47.62, 1.6, .09, .34);
+    const awn = gb(gWd, cx, 2.72, 47.6, 2.3, .08, 1.3); awn.rotation.x = -.16;
+    for (const px2 of [cx - 1.15, cx + 1.15]) gb(gWd, px2, 1.34, 48.2, .08, 2.68, .08);
+    gb(gSt, cx + 2.7, .2, 47.55, 1.9, .4, .8);
+    const lg3 = new THREE.Mesh(new THREE.SphereGeometry(.1, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffcf8a, emissive: 0xffa040, emissiveIntensity: 1.1 }));
+    lg3.position.set(cx - 1.05, 2.35, 47.1); scene.add(lg3);
+    const gl = new THREE.PointLight(0xffa040, 3, 7, 2); gl.position.set(cx - 1.05, 2.3, 47.6); scene.add(gl);
+  }
   // well
   // The village well: the tevy well GLB comes out degenerate under meshopt, so the
   // built well stays until a usable model replaces it. It is never missing.
