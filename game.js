@@ -1083,13 +1083,17 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
       const arms = (b, k, o, cm) => {
         const slv = clothM(o.sleeve || new THREE.Color(o.c).multiplyScalar(.86).getHex()), out = [];
         for (const sx of [-1, 1]) {
-          const sh = new THREE.Group(); sh.position.set(sx * .238 * k, 1.2 * k, 0); b.add(sh);
-          const sl = new THREE.Mesh(new THREE.CylinderGeometry(.092, .076, .54, 7), slv);
-          sl.position.set(0, -.27 * k, .012 * k); sl.rotation.z = sx * .12; sl.castShadow = !isTouch; sh.add(sl);
-          const cu = new THREE.Mesh(new THREE.CylinderGeometry(.078, .073, .055, 7), slv);
-          cu.position.set(0, -.53 * k, .012 * k); cu.castShadow = !isTouch; sh.add(cu);
-          const hn = new THREE.Mesh(new THREE.SphereGeometry(.047, 6, 5), skinM);
-          hn.position.set(0, -.585 * k, .022 * k); hn.castShadow = !isTouch; sh.add(hn);
+          const sh = new THREE.Group(); sh.position.set(sx * .255 * k, 1.19 * k, 0); sh.scale.setScalar(k); b.add(sh);
+          sh.rotation.z = sx * .17;
+          const ua = new THREE.Mesh(new THREE.CylinderGeometry(.074, .064, .3, 8), slv);
+          ua.position.set(0, -.15, .01); ua.castShadow = !isTouch; sh.add(ua);
+          const el = new THREE.Group(); el.position.set(0, -.3, .01); el.rotation.x = .24; sh.add(el);
+          const fa = new THREE.Mesh(new THREE.CylinderGeometry(.066, .056, .28, 8), slv);
+          fa.position.set(0, -.14, 0); fa.castShadow = !isTouch; el.add(fa);
+          const cu = new THREE.Mesh(new THREE.CylinderGeometry(.06, .056, .05, 8), slv);
+          cu.position.set(0, -.27, 0); cu.castShadow = !isTouch; el.add(cu);
+          const hn = new THREE.Mesh(new THREE.SphereGeometry(.044, 6, 5), skinM);
+          hn.position.set(0, -.315, .012); hn.castShadow = !isTouch; el.add(hn);
           out.push(sh);
         }
         return out;
@@ -1224,15 +1228,15 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
       const darkM = new THREE.MeshStandardMaterial({ color: 0x3b3229, roughness: .95, flatShading: true });
       const leatherM = new THREE.MeshStandardMaterial({ color: 0x4b3a28, roughness: .95, flatShading: true });
       const dadd = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = !isTouch; dk.add(m); return m; };
-      const body = dadd(new THREE.Mesh(new THREE.SphereGeometry(.4, 12, 10), hideM), 0, .82, 0); body.scale.set(.95, .92, 1.55);
-      const chest = dadd(new THREE.Mesh(new THREE.SphereGeometry(.34, 10, 8), hideM), 0, .84, .42); chest.scale.set(1, 1.05, .95);
-      const rump = dadd(new THREE.Mesh(new THREE.SphereGeometry(.34, 10, 8), hideM), 0, .84, -.44); rump.scale.set(1, 1.02, .95);
-      const nk = dadd(new THREE.Mesh(new THREE.CylinderGeometry(.15, .22, .8, 8), hideM), 0, 1.13, .62); nk.rotation.x = .45;
-      const hd = dadd(new THREE.Mesh(new THREE.BoxGeometry(.15, .17, .33), hideM), 0, 1.47, .98); hd.rotation.x = .08;
-      const mz = dadd(new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .15), hideM), 0, 1.43, 1.17); mz.rotation.x = .06;
-      dadd(new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), darkM), 0, 1.43, 1.25);
-      for (const ex of [-.068, .068]) { const er = dadd(new THREE.Mesh(new THREE.ConeGeometry(.04, .19, 6), hideM), ex, 1.58, .9); er.rotation.x = -.16; er.rotation.z = ex > 0 ? -.1 : .1; }
-      for (const ex of [-.078, .078]) dadd(new THREE.Mesh(new THREE.SphereGeometry(.026, 6, 6), darkM), ex, 1.45, 1.09);
+      const body = dadd(new THREE.Mesh(new THREE.SphereGeometry(.4, 12, 10), hideM), 0, .82, 0); body.scale.set(.86, .92, 1.55);
+      const chest = dadd(new THREE.Mesh(new THREE.SphereGeometry(.34, 10, 8), hideM), 0, .84, .42); chest.scale.set(.8, 1.05, .95);
+      const rump = dadd(new THREE.Mesh(new THREE.SphereGeometry(.34, 10, 8), hideM), 0, .84, -.44); rump.scale.set(.88, 1.02, .95);
+      const nk = dadd(new THREE.Mesh(new THREE.CylinderGeometry(.125, .2, .95, 8), hideM), 0, 1.15, .58); nk.rotation.x = .52;
+      const hd = dadd(new THREE.Mesh(new THREE.BoxGeometry(.13, .15, .3), hideM), 0, 1.56, .98); hd.rotation.x = .12;
+      const mz = dadd(new THREE.Mesh(new THREE.BoxGeometry(.088, .088, .13), hideM), 0, 1.5, 1.15); mz.rotation.x = .1;
+      dadd(new THREE.Mesh(new THREE.SphereGeometry(.032, 8, 6), darkM), 0, 1.49, 1.22);
+      for (const ex of [-.06, .06]) { const er = dadd(new THREE.Mesh(new THREE.ConeGeometry(.036, .17, 6), hideM), ex, 1.66, .88); er.rotation.x = -.14; er.rotation.z = ex > 0 ? -.1 : .1; }
+      for (const ex of [-.066, .066]) dadd(new THREE.Mesh(new THREE.SphereGeometry(.024, 6, 6), darkM), ex, 1.57, 1.08);
       for (const [lx, lz] of [[-.17, .42], [.17, .42], [-.17, -.4], [.17, -.4]]) {
         dadd(new THREE.Mesh(new THREE.CylinderGeometry(.093, .073, .8, 7), hideM), lx, .4, lz);
         dadd(new THREE.Mesh(new THREE.CylinderGeometry(.088, .095, .1, 7), darkM), lx, .05, lz);
@@ -1240,11 +1244,11 @@ const roof2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, .3, 6.4), roofMat); roof
       const tl2 = dadd(new THREE.Mesh(new THREE.CylinderGeometry(.035, .02, .46, 6), hideM), 0, .82, -.86); tl2.rotation.x = .55;
       dadd(new THREE.Mesh(new THREE.SphereGeometry(.06, 6, 6), darkM), 0, .62, -.98);
       // harness: collar and girth on the donkey, halter straps, reins back to the shaft tips
-      const collar = dadd(new THREE.Mesh(new THREE.TorusGeometry(.26, .05, 6, 14), leatherM), 0, 1.1, .74); collar.rotation.x = -1.1;
-      const girth = dadd(new THREE.Mesh(new THREE.TorusGeometry(.4, .034, 6, 16), leatherM), 0, .82, .04); girth.scale.set(1, .94, 1);
-      dadd(new THREE.Mesh(new THREE.TorusGeometry(.085, .018, 6, 12), leatherM), 0, 1.43, 1.13);
-      for (const ex of [-.072, .072]) dadd(new THREE.Mesh(new THREE.BoxGeometry(.018, .12, .3), leatherM), ex, 1.46, 1.05);
-      for (const sx of [-1, 1]) rope([sx * .11, 1.42, 4.56], [sx * .5, .99, 3.86], .018);
+      const collar = dadd(new THREE.Mesh(new THREE.TorusGeometry(.24, .055, 6, 14), leatherM), 0, 1.05, .5); collar.rotation.x = -1.05;
+      const girth = dadd(new THREE.Mesh(new THREE.TorusGeometry(.37, .045, 6, 16), leatherM), 0, .82, .02); girth.scale.set(1, .98, 1);
+      dadd(new THREE.Mesh(new THREE.TorusGeometry(.072, .022, 6, 12), leatherM), 0, 1.5, 1.12);
+      for (const ex of [-.064, .064]) dadd(new THREE.Mesh(new THREE.BoxGeometry(.02, .1, .26), leatherM), ex, 1.53, 1.03);
+      for (const sx of [-1, 1]) rope([sx * .1, 1.45, 4.62], [sx * .5, .99, 3.86], .034);
     }
     // washing lines
     const lineM = new THREE.MeshStandardMaterial({ color: 0x8a7a5e, roughness: 1 });
