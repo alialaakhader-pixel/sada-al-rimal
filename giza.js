@@ -900,6 +900,9 @@ window.__giza = {
   fov: (v) => { camera.fov = v; camera.updateProjectionMatrix(); },
   hideUI: () => document.body.classList.add('hud'),
   shot: (w = 1600, h = 900) => {
+    camera.position.set(player.pos.x, player.pos.y + (player.crouch ? 1.15 : player.eye), player.pos.z);
+    camera.rotation.set(0, 0, 0);
+    camera.rotateY(player.yaw); camera.rotateX(player.pitch);
     const oldA = camera.aspect;
     camera.aspect = w / h; camera.updateProjectionMatrix();
     renderer.setPixelRatio(1); renderer.setSize(w, h, false);
