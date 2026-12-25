@@ -4679,8 +4679,10 @@ function buildCatacombs() {
   doorFrame(160, -1.5, 1.5); doorFrame(172, -1.5, 1.5); doorFrame(184, -1.5, 1.5); doorFrame(196, -1, 1);
   // entrance chamber decorations
   torch(148.6, -3.2); torch(148.6, 3.2);
-  placeModel('assets/cat/scene.glb', { size: 2.0, along: 'y', x: 152, y: 0, z: -2.6, ry: 0, solid: .55, name: 'catC1' });
-  placeModel('assets/cat/scene.glb', { size: 2.0, along: 'y', x: 152, y: 0, z: 2.6, ry: 0, solid: .55, name: 'catC2' });
+  // the old cat-scene prop dropped a black panel and a beam floating in the room:
+  // a carved sarcophagus against the wall and an amphora do the same job and stay put
+  placeModel('assets/props/carved-limestone-sarcophagus.glb', { size: 2.2, x: 153.2, y: 0, z: -3.15, ry: 0, solid: .6, name: 'catSarc' });
+  placeModel('assets/props/standing-amphora.glb', { size: 1.1, along: 'y', x: 154.2, y: 0, z: 2.9, ry: 0, solid: .4, name: 'catAmp' });
   urn(150, -1.6); urn(150, 1.6);
   thing(148.8, 0, 'اطلع من البير', exitCatacombs, null, () => S.ch === 3);
   // blade corridor
