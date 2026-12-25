@@ -94,44 +94,49 @@ function pyramidStoneTex() {
 }
 
 // one course of masonry per tile: each pyramid slab is exactly one course, so the
-// horizontal joint is the geometry step itself and this tile only carries the face.
+// horizontal joint is the geometry step itself and this tile carries the face.
 function courseTex(color) {
   const S = 256;
   return canvasTex(S, (g) => {
-    if (color) { g.fillStyle = '#cdc2a5'; g.fillRect(0, 0, S, S); }
+    if (color) { g.fillStyle = '#c9bda0'; g.fillRect(0, 0, S, S); }
     else { g.fillStyle = '#808080'; g.fillRect(0, 0, S, S); }
     let x = 0;
     while (x < S) {
-      const w = 34 + rnd() * 86;
+      const w = 30 + rnd() * 84;
       if (color) {
-        // pale warm limestone: one block differs from the next by a few percent only
-        const v = 0.982 + rnd() * 0.036;
-        g.fillStyle = 'rgb(' + Math.round(209 * v) + ',' + Math.round(198 * v) + ',' + Math.round(172 * v) + ')';
+        const v = 0.95 + rnd() * 0.10;
+        g.fillStyle = 'rgb(' + Math.round(205 * v) + ',' + Math.round(193 * v) + ',' + Math.round(166 * v) + ')';
         g.fillRect(x + 1, 0, w - 2, S);
-        // chiselled face: the top catches light, the bottom sits down into the joint
         const grd = g.createLinearGradient(0, 0, 0, S);
-        grd.addColorStop(0, 'rgba(255,250,236,.10)');
-        grd.addColorStop(0.5, 'rgba(0,0,0,0)');
-        grd.addColorStop(1, 'rgba(255,250,236,.02)');
+        grd.addColorStop(0, 'rgba(255,250,236,.12)');
+        grd.addColorStop(0.45, 'rgba(0,0,0,0)');
+        grd.addColorStop(1, 'rgba(255,250,236,.03)');
         g.fillStyle = grd; g.fillRect(x + 1, 0, w - 2, S);
       } else {
         g.fillStyle = '#8c8c8c'; g.fillRect(x + 1, 0, w - 2, S);
       }
-      // vertical joint: a hairline, never a drawn brick edge
-      g.fillStyle = color ? 'rgba(122,112,90,.26)' : 'rgba(58,58,58,.85)';
-      g.fillRect(x, 0, 1.1, S);
-      if (!color) { g.fillStyle = 'rgba(160,160,160,.28)'; g.fillRect(x + 1.1, 0, 2.0, S); }
+      // the joint between two blocks: a real gap, with a lit lip on its far side
+      if (color) {
+        const jg = g.createLinearGradient(x - 2, 0, x + 4, 0);
+        jg.addColorStop(0, 'rgba(110,98,76,0)');
+        jg.addColorStop(0.45, 'rgba(110,98,76,.42)');
+        jg.addColorStop(1, 'rgba(110,98,76,0)');
+        g.fillStyle = jg; g.fillRect(x - 2, 0, 6, S);
+      } else {
+        g.fillStyle = 'rgba(44,44,44,.85)'; g.fillRect(x, 0, 2.2, S);
+        g.fillStyle = 'rgba(170,170,170,.30)'; g.fillRect(x + 2.2, 0, 2.2, S);
+      }
       x += w;
     }
     if (color) {
-      // the shadow the course above throws on this one: the horizontal joint is what reads
-      const sh = g.createLinearGradient(0, S * 0.62, 0, S);
-      sh.addColorStop(0, 'rgba(52,44,32,0)');
-      sh.addColorStop(1, 'rgba(52,44,32,.34)');
-      g.fillStyle = sh; g.fillRect(0, S * 0.62, S, S * 0.38);
-      for (let i = 0; i < 2400; i++) {
-        const v = 160 + rnd() * 50 | 0;
-        g.fillStyle = 'rgba(' + v + ',' + (v - 8) + ',' + (v - 26) + ',0.06)';
+      // the shadow the course above throws down this face
+      const sh = g.createLinearGradient(0, S * 0.45, 0, S);
+      sh.addColorStop(0, 'rgba(48,40,28,0)');
+      sh.addColorStop(1, 'rgba(48,40,28,.42)');
+      g.fillStyle = sh; g.fillRect(0, S * 0.45, S, S * 0.55);
+      for (let i = 0; i < 2600; i++) {
+        const v = 150 + rnd() * 60 | 0;
+        g.fillStyle = 'rgba(' + v + ',' + (v - 8) + ',' + (v - 26) + ',0.07)';
         g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 3, 1 + rnd() * 3);
       }
     }
@@ -321,7 +326,7 @@ scene.fog = new THREE.FogExp2(0x5b6377, 0.00040);
 const camera = new THREE.PerspectiveCamera(43, innerWidth / innerHeight, 0.1, 6000);
 
 // ---------------------------------------------------------------- sky
-const MOON_DIR = new THREE.Vector3(-0.16, 0.60, 0.78).normalize();  // high in the south, over the viewer's shoulder
+const MOON_DIR = new THREE.Vector3(-0.52, 0.46, 0.72).normalize();  // low in the west-south-west: rakes across the faces
 const SUN_DIR = new THREE.Vector3(-0.93, 0.09, 0.36).normalize();    // just set, west
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
@@ -417,12 +422,12 @@ texGroundBump.repeat.set(430, 430);
 
 const texJoint = jointBumpTex();
 const texMasonry = masonryTex();
-const matLime = new THREE.MeshStandardMaterial({ map: texPyr, color: 0xf7efdc, roughness: 0.95, metalness: 0, vertexColors: true, bumpMap: texPyrBump, bumpScale: 0.35 });
+const matLime = new THREE.MeshStandardMaterial({ map: texPyr, color: 0xeee1c4, roughness: 0.95, metalness: 0, vertexColors: true, bumpMap: texPyrBump, bumpScale: 0.35 });
 const matCasing = new THREE.MeshStandardMaterial({ map: texPyr, color: 0xfdf7e8, roughness: 0.6, metalness: 0, bumpMap: texPyrBump, bumpScale: 0.12 });
 const matGranite = new THREE.MeshStandardMaterial({ map: texGran, color: 0xb08a7a, roughness: 0.82, metalness: 0 });
 const matDark = new THREE.MeshStandardMaterial({ color: 0x201a14, roughness: 1 });
 const matCut = new THREE.MeshStandardMaterial({ color: 0x3a3025, roughness: 1 });
-const matSphinx = new THREE.MeshStandardMaterial({ map: texSphinx, color: 0xd8caa8, roughness: 0.98, bumpMap: texJoint, bumpScale: 0.30, side: THREE.DoubleSide });
+const matSphinx = new THREE.MeshStandardMaterial({ map: texSphinx, color: 0xd5c7a4, roughness: 0.98, bumpMap: texJoint, bumpScale: 0.35, side: THREE.DoubleSide, flatShading: true });
 const matApron = new THREE.MeshStandardMaterial({ map: texLime, color: 0xa89b80, roughness: 1 });
 
 // ---------------------------------------------------------------- terrain
@@ -454,25 +459,45 @@ function buildTerrain() {
 }
 
 // ---------------------------------------------------------------- pyramids
+// one course of a pyramid face: a tapered quad ring, so the silhouette stays a straight
+// line while the face keeps the batter of the real monument
+function courseGeo(wBot, wTop, ch, uRep) {
+  const pos = [], uv = [], idx = [];
+  const hb = wBot * 0.5, ht = wTop * 0.5;
+  for (let f = 0; f < 4; f++) {
+    const rot = (x, z) => { for (let k = 0; k < f; k++) { const t = x; x = -z; z = t; } return [x, z]; };
+    const a = rot(hb, hb), b = rot(hb, -hb), c = rot(ht, -ht), d = rot(ht, ht);
+    const base = pos.length / 3;
+    pos.push(a[0], 0, a[1], b[0], 0, b[1], c[0], ch, c[1], d[0], ch, d[1]);
+    uv.push(0, 0, uRep, 0, uRep, 1, 0, 1);
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
 function pyramidGeoms(p, opts = {}) {
   const list = [];
-  // uneven courses: real pyramids do not run one identical band from base to crown
+  // courses from 0.4 m to 1.2 m, uneven all the way up
   const edges = [0];
-  for (let i = 1; i <= p.courses; i++) edges.push(edges[i - 1] + (p.h / p.courses) * (0.86 + 0.30 * vnoise(i * 2.3, 7.7)));
-  const top = edges[p.courses];
-  for (let i = 0; i < p.courses; i++) {
-    const y0 = edges[i] * (p.h / top), ch = (edges[i + 1] - edges[i]) * (p.h / top);
+  let y = 0;
+  while (y < p.h - 0.6) { y += 0.4 + rnd() * 0.8; edges.push(Math.min(y, p.h)); }
+  if (edges[edges.length - 1] < p.h) edges.push(p.h);
+  for (let i = 0; i < edges.length - 1; i++) {
+    const y0 = edges[i], ch = edges[i + 1] - edges[i];
     const wBot = p.base * (1 - y0 / p.h), wTop = p.base * (1 - (y0 + ch) / p.h);
-    const s = (wTop + wBot) / 2;
-    if (s < (p === SITE.khufu ? 12 : 3.6)) break;
-    const g = new THREE.BoxGeometry(s, ch * 1.02, s, 1, 1, 1);
+    if (wTop < (p === SITE.khufu ? 9 : 3.0)) break;
+    // this course stands proud of the one below it, or sits back from it: 5 to 30 cm
+    const off = (rnd() - 0.42) * 0.34;
+    const g = courseGeo(wBot + off * 2, wTop + off * 2, ch, wBot / 11.5);
     const uv = g.attributes.uv;
-    // every course gets its own joint spacing and phase, so no vertical joint repeats
-    const uScale = 0.85 + rnd() * 0.95, uOff = rnd() * 7;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (s / 12.5) * uScale + uOff, uv.getY(k));
-    g.translate(0, y0 + ch / 2, 0);
-    const shade = 0.965 + 0.035 * vnoise(i * 3.7, 11.2);
-    const c = new THREE.Color(shade, shade * (0.985 + 0.02 * vnoise(i * 1.3, 5.1)), shade * 0.95);
+    const uOff = rnd() * 7;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) + uOff, uv.getY(k));
+    g.translate(0, y0, 0);
+    const shade = 0.93 + 0.07 * vnoise(i * 3.7, 11.2);
+    const c = new THREE.Color(shade, shade * (0.99 + 0.015 * vnoise(i * 1.3, 5.1)), shade * 0.955);
     const cnt = g.attributes.position.count, arr = new Float32Array(cnt * 3);
     for (let k = 0; k < cnt; k++) { arr[k * 3] = c.r; arr[k * 3 + 1] = c.g; arr[k * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
@@ -482,9 +507,6 @@ function pyramidGeoms(p, opts = {}) {
 }
 function addPyramid(p) {
   const g = new THREE.Group(); g.position.set(p.x, p.plat, p.z);
-  // pavement apron
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(p.base * 1.09, 1.4, p.base * 1.09), matApron);
-  apron.position.y = -0.5; apron.receiveShadow = true; g.add(apron);
 
   let lime = pyramidGeoms(p);
   let casingFrom = 0;
@@ -632,31 +654,31 @@ function buildSphinx() {
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(84, 2.4, 23), new THREE.MeshStandardMaterial({ map: texSphinx, color: 0x9a8c70, roughness: 1, bumpMap: texJoint, bumpScale: 0.3 }));
   plinth.position.set(0, -0.6, 0); plinth.receiveShadow = true; g.add(plinth);
 
-  // body: flat-cropped rump, haunches, long back, breast. Narrower than the leg span so
-  // the forelegs read as legs, not as part of one loaf.
+  // body: haunches high and wide, the back dipping, the chest narrower and lifted
   put(loftX([
-    { x: -35.0, y0: 1.6, y1: 9.6, hw: 3.6, sq: 3.2 },
-    { x: -33.0, y0: 1.1, y1: 10.6, hw: 4.4, sq: 2.8 },
-    { x: -29.0, y0: 1.0, y1: 11.3, hw: 4.9, sq: 2.6 },
-    { x: -24.0, y0: 1.0, y1: 11.6, hw: 5.0, sq: 2.6 },
-    { x: -16.0, y0: 1.0, y1: 11.6, hw: 4.8, sq: 2.6 },
-    { x: -8.0, y0: 1.0, y1: 11.4, hw: 4.7, sq: 2.6 },
-    { x: 0.0, y0: 1.0, y1: 11.5, hw: 4.6, sq: 2.6 },
-    { x: 7.0, y0: 1.0, y1: 11.9, hw: 4.7, sq: 2.6 },
-    { x: 13.0, y0: 1.1, y1: 12.4, hw: 4.9, sq: 2.5 },
-    { x: 17.0, y0: 1.4, y1: 12.4, hw: 4.6, sq: 2.4 },
-    { x: 20.0, y0: 2.2, y1: 11.6, hw: 3.6, sq: 2.2 },
-  ], 30, 0.85), 0, 0, 0);
+    { x: -35.0, y0: 1.6, y1: 9.8, hw: 3.8, sq: 3.0 },
+    { x: -33.0, y0: 1.1, y1: 10.8, hw: 4.6, sq: 2.8 },
+    { x: -29.0, y0: 1.0, y1: 11.3, hw: 5.2, sq: 2.7 },
+    { x: -24.0, y0: 1.0, y1: 11.4, hw: 5.5, sq: 2.7 },
+    { x: -18.0, y0: 1.0, y1: 11.0, hw: 5.3, sq: 2.7 },
+    { x: -11.0, y0: 1.0, y1: 10.2, hw: 4.9, sq: 2.7 },
+    { x: -4.0, y0: 1.0, y1: 9.9, hw: 4.7, sq: 2.7 },
+    { x: 3.0, y0: 1.0, y1: 10.2, hw: 4.6, sq: 2.7 },
+    { x: 9.0, y0: 1.0, y1: 11.4, hw: 4.4, sq: 2.6 },
+    { x: 14.0, y0: 1.2, y1: 12.2, hw: 4.0, sq: 2.5 },
+    { x: 17.0, y0: 1.8, y1: 12.0, hw: 3.3, sq: 2.3 },
+  ], 18, 0.9), 0, 0, 0);
 
   // forelegs: outside the body line, the top edge stepping down from the breast to the paws
   for (const zz of [2.9, -2.9]) {
     put(loftX([
-      { x: 16.0, y0: 1.1, y1: 11.9, hw: 2.3, sq: 3.0 },
-      { x: 23.0, y0: 1.1, y1: 8.6, hw: 2.2, sq: 3.0 },
-      { x: 30.0, y0: 1.1, y1: 5.2, hw: 2.1, sq: 3.0 },
-      { x: 34.0, y0: 1.1, y1: 3.4, hw: 2.2, sq: 3.2 },
-      { x: 36.6, y0: 1.1, y1: 2.7, hw: 2.0, sq: 3.2 },
-    ], 20, 0.4), 0, 0, zz);
+      { x: 15.0, y0: 1.1, y1: 11.8, hw: 2.4, sq: 3.0 },
+      { x: 19.0, y0: 1.1, y1: 6.4, hw: 2.3, sq: 3.0 },
+      { x: 24.0, y0: 1.1, y1: 4.9, hw: 2.2, sq: 3.0 },
+      { x: 30.0, y0: 1.1, y1: 4.0, hw: 2.1, sq: 3.0 },
+      { x: 34.5, y0: 1.1, y1: 3.1, hw: 2.2, sq: 3.2 },
+      { x: 37.0, y0: 1.1, y1: 2.6, hw: 2.0, sq: 3.2 },
+    ], 14, 0.4), 0, 0, zz);
     for (let i = 0; i < 4; i++) {
       put(new THREE.BoxGeometry(1.6, 0.7, 0.62), 36.2, 1.75, zz + (i - 1.5) * 0.78);
     }
@@ -682,7 +704,7 @@ function buildSphinx() {
     { y: 11.0, cx: 8.4, hd: 4.0, hw: 3.7, sq: 2.6 },
     { y: 12.4, cx: 8.4, hd: 3.8, hw: 3.4, sq: 2.6 },
     { y: 13.6, cx: 8.4, hd: 3.6, hw: 3.1, sq: 2.6 },
-  ], 22, 0.35), 0, 0, 0);
+  ], 16, 0.35), 0, 0, 0);
 
   // the nemes: wings flare wide at the chin, the crown narrows and tips back
   put(loftY([
@@ -693,14 +715,14 @@ function buildSphinx() {
     { y: 18.4, cx: 8.7, hd: 3.2, hw: 2.5, sq: 2.6 },
     { y: 19.6, cx: 8.9, hd: 2.5, hw: 1.9, sq: 2.3 },
     { y: 20.0, cx: 9.1, hd: 1.7, hw: 1.2, sq: 2.0 },
-  ], 26, 0.4), 0, 0, 0);
+  ], 18, 0.4), 0, 0, 0);
 
   // the face inside the nemes frame
   put(loftX([
     { x: 11.8, y0: 13.5, y1: 18.3, hw: 1.75, sq: 2.6 },
     { x: 13.0, y0: 13.7, y1: 18.1, hw: 1.6, sq: 2.6 },
     { x: 13.8, y0: 14.2, y1: 17.5, hw: 1.25, sq: 2.4 },
-  ], 20, 0.28), 0, 0, 0);
+  ], 14, 0.28), 0, 0, 0);
   put(new THREE.BoxGeometry(0.7, 0.4, 3.0), 13.7, 17.2, 0);
   put(new THREE.BoxGeometry(0.8, 1.1, 1.0), 13.9, 16.1, 0);
   put(new THREE.BoxGeometry(0.45, 0.3, 2.0), 13.8, 15.2, 0);
@@ -795,7 +817,7 @@ scatterRocks();
   const N = 190, inst = new THREE.InstancedMesh(g, mat, N);
   inst.castShadow = inst.receiveShadow = true;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
-  const centres = [[-200, 60, 420], [-700, 400, 500], [200, -200, 380], [-1150, 220, 300], [-120, 700, 300]];
+  const centres = [[-320, 210, 240], [-700, 400, 500], [200, -200, 380], [-1150, 220, 300], [-120, 760, 300]];
   for (let i = 0; i < N; i++) {
     const c = centres[(rnd() * centres.length) | 0];
     const ang = rnd() * 6.283, r = Math.pow(rnd(), 0.55) * c[2];
