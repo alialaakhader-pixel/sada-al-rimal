@@ -3363,6 +3363,15 @@ function legOverlay(dt) {
     turn('calf_l', .95 * t); turn('calf_r', .75 * t);
     turn('foot_l', .3 * t); turn('foot_r', .26 * t);
   }
+  if (moving && acts.Walk) {
+    const fast = (window.__kareemWalkSpeed || 0) > 3.0;
+    const act = (fast && acts.Run && acts.Run.isRunning()) ? acts.Run : (acts.Walk.isRunning() ? acts.Walk : null);
+    if (act) {
+      const ph = (act.time / act.getClip().duration) * Math.PI * 2;
+      const amp = fast ? STRIDE_RUN : STRIDE_WALK;
+      turn('thigh_l', -amp * Math.sin(ph)); turn('thigh_r', amp * Math.sin(ph));
+    }
+  }
   if (moving) {
     const s = Math.sin(legPh);
     // The walk clip already bends the knees through the stride; the extra knee
@@ -3490,6 +3499,7 @@ function crawlOverlay(dt) {
   bump('thigh_r', s * .10 * (moving ? 1 : .05)); bump('calf_r', Math.max(0, -s) * .13 * (moving ? 1 : .05));
 }
 function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = !flashOn; sfxFlash(flashOn); $('fl').style.background = flashOn ? '#e8b85caa' : ''; }
+const STRIDE_WALK = .19, STRIDE_RUN = .40;
 const clock = new THREE.Clock(); let walkPhase = 0; let moveSpd = 0, turnRate = 0, bobPh = 0; const camPos = new THREE.Vector3(), camTmp = new THREE.Vector3(); let intro = 0;
 function frame(now) {
   requestAnimationFrame(frame);

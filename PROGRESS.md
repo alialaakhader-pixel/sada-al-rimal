@@ -36,3 +36,12 @@ Touch: left half drag = walk, right half drag = look, buttons for run / crouch /
 ## Next test
 Walk from the western viewpoint to Khufu's north face and back at 1.6 m/s, then run the same route,
 checking terrain seams, the pyramid collision edge and the Sphinx enclosure rim.
+
+## 2026-12-26 — movement pass (in progress)
+- Measured clip strides from the rig: Walk 0.771 m/step (1.541 m/s at 1x), Run 0.848 m/step (2.713 m/s at 1x).
+- Old code: run played at 1.0x while moving 5.0 m/s -> 46% foot sliding. Walk slid 4%.
+- Now: speed ramp (accel 14, decel 18 m/s^2), walk 4.0 / run 7.0 m/s, animation timeScale = speed / clip ground speed,
+  footsteps on stride/speed, camera bob (3.2 cm vertical, 2.2 cm lateral, step-locked) and turn tilt (max 9 rad/s turn).
+- Added a stride overlay (STRIDE_WALK .19 rad, STRIDE_RUN .40 rad) on the thigh hinge axes, phase-locked to the clip,
+  to lengthen the step toward 1.1 m / 1.6 m. NOT yet measured: the headless probe timed out before the rig loaded.
+- Open: contact sheet (6 side frames, 0.1 s apart) to prove the planted foot does not slide; then skills system; then the open world.
