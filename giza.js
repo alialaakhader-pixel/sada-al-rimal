@@ -899,6 +899,16 @@ window.__giza = {
   look: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   fov: (v) => { camera.fov = v; camera.updateProjectionMatrix(); },
   hideUI: () => document.body.classList.add('hud'),
+  shot: (w = 1600, h = 900) => {
+    const oldA = camera.aspect;
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+    renderer.render(scene, camera);
+    const d = renderer.domElement.toDataURL('image/png');
+    camera.aspect = oldA; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    return d;
+  },
   pose: () => ({ x: +player.pos.x.toFixed(1), y: +player.pos.y.toFixed(1), z: +player.pos.z.toFixed(1), yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) }),
   h: (x, z) => terrainH(x, z),
   cam: (x, y, z, yaw, pitch = 0, fov) => { started = false; $('title').classList.add('off'); camera.position.set(x, y, z); camera.rotation.set(0, 0, 0); camera.rotateY(yaw); camera.rotateX(pitch); if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } renderer.render(scene, camera); },
