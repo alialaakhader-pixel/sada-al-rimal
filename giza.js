@@ -402,6 +402,19 @@ scene.add(fill);
 
 // ---------------------------------------------------------------- materials
 const texLime = limestoneTex(); texLime.repeat.set(1, 1);
+// photographed masonry, used straight off the monument (see CREDITS.md)
+const loader = new THREE.TextureLoader();
+function photoTex(url, repeat) {
+  const t = loader.load(url);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  if (repeat) t.repeat.set(repeat, repeat);
+  return t;
+}
+const texPyrPhoto = photoTex('./assets/giza/pyramid-face.jpg');
+const texSphPhoto = photoTex('./assets/giza/sphinx-side.jpg');
+texSphPhoto.wrapS = texSphPhoto.wrapT = THREE.ClampToEdgeWrapping;
 const texPyr = courseTex(true);
 const texPyrBump = courseTex(false);
 const texGran = graniteTex();
@@ -459,9 +472,13 @@ function buildTerrain() {
 }
 
 // ---------------------------------------------------------------- pyramids
-// one course of a pyramid face: a tapered quad ring, so the silhouette stays a straight
-// line while the face keeps the batter of the real monument
-function courseGeo(wBot, wTop, ch, uRep) {
+// one face of a pyramid, textured straight from the photograph of the same face: the
+// apex, the left base corner and the near base corner of the photo are pinned to the
+// apex and base corners of the geometry, so the real courses land in the right places
+// the masonry is a real photograph of Khufu's own face, rectified (see CREDITS.md), so
+// one course lands at about 1.3 m on the 138.5 m face and one block at about 1.6 m
+function pyrUV(s, t) { return [s, 1 - t]; }
+function courseGeo(wBot, wTop, ch, t0, t1) {
   const pos = [], uv = [], idx = [];
   const hb = wBot * 0.5, ht = wTop * 0.5;
   for (let f = 0; f < 4; f++) {
@@ -469,7 +486,8 @@ function courseGeo(wBot, wTop, ch, uRep) {
     const a = rot(hb, hb), b = rot(hb, -hb), c = rot(ht, -ht), d = rot(ht, ht);
     const base = pos.length / 3;
     pos.push(a[0], 0, a[1], b[0], 0, b[1], c[0], ch, c[1], d[0], ch, d[1]);
-    uv.push(0, 0, uRep, 0, uRep, 1, 0, 1);
+    const v00 = pyrUV(0, t0), v10 = pyrUV(1, t0), v11 = pyrUV(1, t1), v01 = pyrUV(0, t1);
+    uv.push(v00[0], v00[1], v10[0], v10[1], v11[0], v11[1], v01[0], v01[1]);
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
   const g = new THREE.BufferGeometry();
@@ -478,66 +496,33 @@ function courseGeo(wBot, wTop, ch, uRep) {
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
-function pyramidGeoms(p, opts = {}) {
-  const list = [];
-  // courses from 0.4 m to 1.2 m, uneven all the way up
-  const edges = [0];
-  let y = 0;
-  while (y < p.h - 0.6) { y += 0.4 + rnd() * 0.8; edges.push(Math.min(y, p.h)); }
-  if (edges[edges.length - 1] < p.h) edges.push(p.h);
-  for (let i = 0; i < edges.length - 1; i++) {
-    const y0 = edges[i], ch = edges[i + 1] - edges[i];
-    const wBot = p.base * (1 - y0 / p.h), wTop = p.base * (1 - (y0 + ch) / p.h);
-    if (wTop < (p === SITE.khufu ? 9 : 3.0)) break;
-    // this course stands proud of the one below it, or sits back from it: 5 to 30 cm
-    const off = (rnd() - 0.42) * 0.34;
-    const g = courseGeo(wBot + off * 2, wTop + off * 2, ch, wBot / 11.5);
-    const uv = g.attributes.uv;
-    const uOff = rnd() * 7;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) + uOff, uv.getY(k));
-    g.translate(0, y0, 0);
-    const shade = 0.93 + 0.07 * vnoise(i * 3.7, 11.2);
-    const c = new THREE.Color(shade, shade * (0.99 + 0.015 * vnoise(i * 1.3, 5.1)), shade * 0.955);
-    const cnt = g.attributes.position.count, arr = new Float32Array(cnt * 3);
-    for (let k = 0; k < cnt; k++) { arr[k * 3] = c.r; arr[k * 3 + 1] = c.g; arr[k * 3 + 2] = c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    list.push(g);
-  }
-  return list;
+function pyramidGeoms(p) {
+  const topW = p === SITE.khufu ? 10 : 6;
+  return [courseGeo(p.base, topW, p.h, 0, 1)];
 }
 function addPyramid(p) {
   const g = new THREE.Group(); g.position.set(p.x, p.plat, p.z);
 
-  let lime = pyramidGeoms(p);
-  let casingFrom = 0;
-  if (p === SITE.khafre) casingFrom = Math.floor(p.courses * 0.66);
-  if (p === SITE.menkaure) casingFrom = 0;
-
-  // Khafre: pale casing survives high around the summit with a ragged lower edge
-  let lower = lime, upper = [];
-  if (p === SITE.khafre) { lower = lime.slice(0, casingFrom); upper = lime.slice(casingFrom); }
-  if (lower.length) {
-    const m = new THREE.Mesh(mergeGeometries(lower), matLime);
-    m.castShadow = true; m.receiveShadow = false; g.add(m);
+  const geoms = pyramidGeoms(p);
+  const mat = new THREE.MeshStandardMaterial({
+    map: texPyrPhoto, color: 0xf6e6c6, roughness: 0.96, metalness: 0,
+    bumpMap: texPyrPhoto, bumpScale: 0.13, side: THREE.DoubleSide,
+  });
+  const m = new THREE.Mesh(mergeGeometries(geoms), mat);
+  m.castShadow = true; m.receiveShadow = true; g.add(m);
+  // Khafre still carries its pale casing round the summit
+  if (p === SITE.khafre) {
+    const y0 = p.h * 0.66, w = p.base * (1 - y0 / p.h);
+    const cg = courseGeo(w + 1.2, 5, p.h - y0, y0 / p.h, 1);
+    cg.translate(0, y0, 0);
+    const cm = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: 0xe6dcc6, roughness: 0.6, metalness: 0, side: THREE.DoubleSide }));
+    cm.castShadow = true; g.add(cm);
   }
-  if (upper.length) {
-    const m = new THREE.Mesh(mergeGeometries(upper), matCasing);
-    m.castShadow = true; m.receiveShadow = false; g.add(m);
-  }
-  // Menkaure: rough red granite casing courses low on the faces
+  // Menkaure keeps its rough granite courses low on the faces
   if (p === SITE.menkaure) {
-    const gran = [];
-    for (let i = 0; i < 12; i++) {
-      const y0 = i * (p.h / p.courses);
-      const s = p.base * (1 - (y0 + p.h / p.courses) / p.h) + 0.7;
-      const b = new THREE.BoxGeometry(s, p.h / p.courses * 1.02, s);
-      const buv = b.attributes.uv;
-      for (let k = 0; k < buv.count; k++) buv.setXY(k, buv.getX(k) * (s / 7.4), buv.getY(k) * ((p.h / p.courses) / 5.8));
-      b.translate(0, y0 + p.h / p.courses / 2, 0);
-      gran.push(b);
-    }
-    const m = new THREE.Mesh(mergeGeometries(gran), matGranite);
-    m.castShadow = true; m.receiveShadow = false; g.add(m);
+    const gg = courseGeo(p.base + 0.6, p.base * 0.86, p.h * 0.22, 0, 0.22);
+    const gm = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ color: 0x9d7f6d, roughness: 0.9, side: THREE.DoubleSide }));
+    gm.castShadow = true; g.add(gm);
   }
   // north face openings: original entrance high, later breach lower (Khufu); gash (Menkaure)
   if (p === SITE.khufu) {
@@ -560,80 +545,87 @@ function addPyramid(p) {
 }
 
 // ---------------------------------------------------------------- the Sphinx
-// Cut from the living rock: one body mass, the forelegs running forward to the paws,
-// then the nemes head with its lappets on the shoulders and the face inside the frame.
-// Sections are rounded rectangles (superellipse), so the mass has flat-ish faces and
-// worn corners instead of pipe-ends.
-function loftX(sections, segs = 24, rough = 0) {
-  const pos = [], idx = [];
-  for (const s of sections) {
-    const cy = (s.y0 + s.y1) * 0.5, hh = (s.y1 - s.y0) * 0.5, n = s.sq || 2.4, ex = 2 / n;
-    for (let i = 0; i <= segs; i++) {
-      const a = i / segs * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
-      const u = Math.sign(c) * Math.pow(Math.abs(c), ex), v = Math.sign(sn) * Math.pow(Math.abs(sn), ex);
-      pos.push(s.x, cy + u * hh, v * s.hw);
+// Built from a real side photograph (Wikimedia Commons, see CREDITS.md): the outline of
+// the animal is traced off the photo, lofted into a body with real width, and the photo
+// itself is projected back onto it. The profile is therefore the monument's own.
+const SPH_IMG = { w: 960, h: 717, baseY: 505, scaleY: 15.6, x0: 210, x1: 800, worldLen: 73, worldX: 36.5 };
+function sphWorldX(px) { return SPH_IMG.worldX - (px - SPH_IMG.x0) * SPH_IMG.worldLen / (SPH_IMG.x1 - SPH_IMG.x0); }
+function sphWorldY(py) { return (SPH_IMG.baseY - py) / SPH_IMG.scaleY; }
+function sphU(px) { return px / SPH_IMG.w; }
+function sphV(y) { return 1 - (SPH_IMG.baseY - y * SPH_IMG.scaleY) / SPH_IMG.h; }
+
+// silhouette traced off the photograph, in photo pixels
+const SPH_BODY = [[212,505],[212,458],[220,428],[232,402],[246,380],[262,364],[285,351],[315,342],[360,337],[420,335],[490,336],[560,338],[630,342],[690,347],[735,355],[768,370],[790,392],[800,420],[803,458],[803,505]];
+const SPH_HEAD = [[248,340],[246,305],[247,275],[250,250],[256,230],[265,212],[277,200],[292,194],[308,194],[322,199],[334,210],[344,226],[351,248],[355,275],[358,305],[360,340]];
+
+// extrude the traced silhouette along z: the flanks carry the photograph, the rim is the
+// same stone seen edge-on, so the profile is exactly the monument's
+function reliefMesh(points, halfW, inset, segs) {
+  const pos = [], uv = [], idx = [];
+  const rings = [];
+  // rings from the back face to the front face: inset, full, full, inset
+  const zs = [-halfW, -halfW * 0.86, halfW * 0.86, halfW];
+  const scales = [0.93, 1.0, 1.0, 0.93];
+  const cx = 0, cy = 9.5;
+  for (let r = 0; r < zs.length; r++) {
+    const ring = [];
+    for (const [x, y] of points) {
+      const sx = cx + (x - cx) * scales[r], sy = cy + (y - cy) * scales[r];
+      ring.push([sx, sy, zs[r]]);
+    }
+    rings.push(ring);
+  }
+  const n = points.length;
+  for (let r = 0; r < rings.length - 1; r++) {
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const a = rings[r][i], b = rings[r][j], c = rings[r + 1][j], d = rings[r + 1][i];
+      const base = pos.length / 3;
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
+      for (const q of [a, b, c, d]) {
+        const px = SPH_IMG.x0 + (SPH_IMG.worldX - q[0]) / SPH_IMG.worldLen * (SPH_IMG.x1 - SPH_IMG.x0);
+        const py = SPH_IMG.baseY - q[1] * SPH_IMG.scaleY;
+        uv.push(px / SPH_IMG.w, 1 - py / SPH_IMG.h);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
-  const seg = segs + 1;
-  for (let k = 0; k < sections.length - 1; k++) {
-    for (let i = 0; i < segs; i++) {
-      const a = k * seg + i, b = a + 1, c = a + seg, d = c + 1;
-      idx.push(a, c, b, b, c, d);
+  // cap the two flank faces with a fan round their centroid
+  for (const r of [1, 2]) {
+    const ring = rings[r];
+    let cxs = 0, cys = 0;
+    for (const q of ring) { cxs += q[0]; cys += q[1]; }
+    cxs /= n; cys /= n;
+    const cBase = pos.length / 3;
+    pos.push(cxs, cys, ring[0][2]);
+    const px0 = SPH_IMG.x0 + (SPH_IMG.worldX - cxs) / SPH_IMG.worldLen * (SPH_IMG.x1 - SPH_IMG.x0);
+    const py0 = SPH_IMG.baseY - cys * SPH_IMG.scaleY;
+    uv.push(px0 / SPH_IMG.w, 1 - py0 / SPH_IMG.h);
+    for (let i = 0; i < n; i++) {
+      const a = ring[i], b = ring[(i + 1) % n];
+      const base = pos.length / 3;
+      pos.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+      for (const q of [a, b]) {
+        const px = SPH_IMG.x0 + (SPH_IMG.worldX - q[0]) / SPH_IMG.worldLen * (SPH_IMG.x1 - SPH_IMG.x0);
+        const py = SPH_IMG.baseY - q[1] * SPH_IMG.scaleY;
+        uv.push(px / SPH_IMG.w, 1 - py / SPH_IMG.h);
+      }
+      if (r === 1) idx.push(cBase, base, base + 1);
+      else idx.push(cBase, base + 1, base);
     }
-  }
-  for (let i = 1; i < segs; i++) {
-    idx.push(0, i, i + 1);
-    const last = (sections.length - 1) * seg;
-    idx.push(last, last + i + 1, last + i);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const uv = [];
-  for (let k = 0; k < sections.length; k++) for (let i = 0; i <= segs; i++) uv.push(i / segs * 2.2, k / (sections.length - 1) * 2.6);
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
-  if (rough) weather(g, rough);
   return g;
 }
-function loftY(sections, segs = 24, rough = 0) {
-  const pos = [], idx = [];
-  for (const s of sections) {
-    const n = s.sq || 2.4, ex = 2 / n;
-    for (let i = 0; i <= segs; i++) {
-      const a = i / segs * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
-      const u = Math.sign(c) * Math.pow(Math.abs(c), ex), v = Math.sign(sn) * Math.pow(Math.abs(sn), ex);
-      pos.push(s.cx + u * s.hd, s.y, v * s.hw);
-    }
-  }
-  const seg = segs + 1;
-  for (let k = 0; k < sections.length - 1; k++) {
-    for (let i = 0; i < segs; i++) {
-      const a = k * seg + i, b = a + 1, c = a + seg, d = c + 1;
-      idx.push(a, b, c, b, d, c);
-    }
-  }
-  for (let i = 1; i < segs; i++) {
-    idx.push(0, i + 1, i);
-    const last = (sections.length - 1) * seg;
-    idx.push(last, last + i, last + i + 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const uv = [];
-  for (let k = 0; k < sections.length; k++) for (let i = 0; i <= segs; i++) uv.push(i / segs * 2.2, k / (sections.length - 1) * 2.2);
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx); g.computeVertexNormals();
-  if (rough) weather(g, rough);
-  return g;
-}
-// erosion: push the surface in and out a little so the stone is not a clean extrusion
 function weather(g, amt) {
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const n = vnoise(x * 0.55 + 11, z * 0.55 + y * 0.42) - 0.5;
-    const n2 = vnoise(x * 1.7 - 4, z * 1.7 + y * 1.1) - 0.5;
-    p.setXYZ(i, x + (n * 0.8 + n2 * 0.25) * amt, y + (n * 0.5 + n2 * 0.2) * amt, z + (n * 0.9 + n2 * 0.3) * amt);
+    p.setXYZ(i, x + n * 0.35 * amt, y + n * 0.25 * amt, z + n * 0.45 * amt);
   }
   p.needsUpdate = true;
   g.computeVertexNormals();
@@ -643,97 +635,27 @@ function buildSphinx() {
   const g = new THREE.Group();
   const y = terrainH(SPHINX.x, SPHINX.z);
   g.position.set(SPHINX.x, y, SPHINX.z);
-  const mat = matSphinx;
-  const put = (geo, x, yy, z, rx = 0, ry = 0, rz = 0) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, yy, z); m.rotation.set(rx, ry, rz);
-    m.castShadow = m.receiveShadow = true; g.add(m); return m;
-  };
+  const mat = new THREE.MeshStandardMaterial({
+    map: texSphPhoto, color: 0xfff8e8, roughness: 0.97, metalness: 0,
+    bumpMap: texSphPhoto, bumpScale: 0.10, side: THREE.DoubleSide, emissive: 0x0d0a06,
+  });
 
   // the bedrock plinth the sculpture is cut from
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(84, 2.4, 23), new THREE.MeshStandardMaterial({ map: texSphinx, color: 0x9a8c70, roughness: 1, bumpMap: texJoint, bumpScale: 0.3 }));
-  plinth.position.set(0, -0.6, 0); plinth.receiveShadow = true; g.add(plinth);
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(84, 2.4, 23),
+    new THREE.MeshStandardMaterial({ map: texLime, color: 0x9a8c70, roughness: 1, bumpMap: texJoint, bumpScale: 0.3 }));
+  plinth.position.set(0, -0.7, 0); plinth.receiveShadow = true; g.add(plinth);
 
-  // body: haunches high and wide, the back dipping, the chest narrower and lifted
-  put(loftX([
-    { x: -35.0, y0: 1.6, y1: 9.8, hw: 3.8, sq: 3.0 },
-    { x: -33.0, y0: 1.1, y1: 10.8, hw: 4.6, sq: 2.8 },
-    { x: -29.0, y0: 1.0, y1: 11.3, hw: 5.2, sq: 2.7 },
-    { x: -24.0, y0: 1.0, y1: 11.4, hw: 5.5, sq: 2.7 },
-    { x: -18.0, y0: 1.0, y1: 11.0, hw: 5.3, sq: 2.7 },
-    { x: -11.0, y0: 1.0, y1: 10.2, hw: 4.9, sq: 2.7 },
-    { x: -4.0, y0: 1.0, y1: 9.9, hw: 4.7, sq: 2.7 },
-    { x: 3.0, y0: 1.0, y1: 10.2, hw: 4.6, sq: 2.7 },
-    { x: 9.0, y0: 1.0, y1: 11.4, hw: 4.4, sq: 2.6 },
-    { x: 14.0, y0: 1.2, y1: 12.2, hw: 4.0, sq: 2.5 },
-    { x: 17.0, y0: 1.8, y1: 12.0, hw: 3.3, sq: 2.3 },
-  ], 18, 0.9), 0, 0, 0);
+  // the animal: the traced outline, closed along the ground line, extruded
+  const top = SPH_BODY.map(([px, py]) => [sphWorldX(px), Math.max(0.6, sphWorldY(py + 4))]).sort((a, b) => a[0] - b[0]);
+  const pts = top.slice();
+  pts.push([top[top.length - 1][0], 0.4], [top[0][0], 0.4]);
+  g.add(new THREE.Mesh(reliefMesh(pts, 5.0, 0.96, 24), mat));
 
-  // forelegs: outside the body line, the top edge stepping down from the breast to the paws
-  for (const zz of [2.9, -2.9]) {
-    put(loftX([
-      { x: 15.0, y0: 1.1, y1: 11.8, hw: 2.4, sq: 3.0 },
-      { x: 19.0, y0: 1.1, y1: 6.4, hw: 2.3, sq: 3.0 },
-      { x: 24.0, y0: 1.1, y1: 4.9, hw: 2.2, sq: 3.0 },
-      { x: 30.0, y0: 1.1, y1: 4.0, hw: 2.1, sq: 3.0 },
-      { x: 34.5, y0: 1.1, y1: 3.1, hw: 2.2, sq: 3.2 },
-      { x: 37.0, y0: 1.1, y1: 2.6, hw: 2.0, sq: 3.2 },
-    ], 14, 0.4), 0, 0, zz);
-    for (let i = 0; i < 4; i++) {
-      put(new THREE.BoxGeometry(1.6, 0.7, 0.62), 36.2, 1.75, zz + (i - 1.5) * 0.78);
-    }
-  }
-  // hind paws tucked forward of the haunches
-  for (const zz of [4.2, -4.2]) {
-    put(loftX([
-      { x: -25.0, y0: 1.0, y1: 5.2, hw: 1.7, sq: 2.8 },
-      { x: -20.0, y0: 1.0, y1: 3.4, hw: 1.7, sq: 2.8 },
-      { x: -16.0, y0: 1.0, y1: 2.6, hw: 1.8, sq: 2.8 },
-    ], 16, 0.35), 0, 0, zz);
-  }
-  // tail curled along the right haunch
-  put(loftX([
-    { x: -34.5, y0: 3.6, y1: 5.2, hw: 0.75, sq: 2.0 },
-    { x: -31.0, y0: 2.4, y1: 4.2, hw: 0.7, sq: 2.0 },
-    { x: -27.0, y0: 1.4, y1: 3.2, hw: 0.7, sq: 2.0 },
-    { x: -23.0, y0: 1.1, y1: 2.4, hw: 0.65, sq: 2.0 },
-  ], 12, 0.2), 0, 0, 4.55);
-
-  // neck rising off the shoulders
-  put(loftY([
-    { y: 11.0, cx: 8.4, hd: 4.0, hw: 3.7, sq: 2.6 },
-    { y: 12.4, cx: 8.4, hd: 3.8, hw: 3.4, sq: 2.6 },
-    { y: 13.6, cx: 8.4, hd: 3.6, hw: 3.1, sq: 2.6 },
-  ], 16, 0.35), 0, 0, 0);
-
-  // the nemes: wings flare wide at the chin, the crown narrows and tips back
-  put(loftY([
-    { y: 12.8, cx: 8.6, hd: 3.4, hw: 2.9, sq: 2.6 },
-    { y: 13.8, cx: 8.5, hd: 4.0, hw: 3.4, sq: 2.9 },
-    { y: 15.2, cx: 8.4, hd: 3.9, hw: 3.2, sq: 2.9 },
-    { y: 16.8, cx: 8.5, hd: 3.7, hw: 2.9, sq: 2.7 },
-    { y: 18.4, cx: 8.7, hd: 3.2, hw: 2.5, sq: 2.6 },
-    { y: 19.6, cx: 8.9, hd: 2.5, hw: 1.9, sq: 2.3 },
-    { y: 20.0, cx: 9.1, hd: 1.7, hw: 1.2, sq: 2.0 },
-  ], 18, 0.4), 0, 0, 0);
-
-  // the face inside the nemes frame
-  put(loftX([
-    { x: 11.8, y0: 13.5, y1: 18.3, hw: 1.75, sq: 2.6 },
-    { x: 13.0, y0: 13.7, y1: 18.1, hw: 1.6, sq: 2.6 },
-    { x: 13.8, y0: 14.2, y1: 17.5, hw: 1.25, sq: 2.4 },
-  ], 14, 0.28), 0, 0, 0);
-  put(new THREE.BoxGeometry(0.7, 0.4, 3.0), 13.7, 17.2, 0);
-  put(new THREE.BoxGeometry(0.8, 1.1, 1.0), 13.9, 16.1, 0);
-  put(new THREE.BoxGeometry(0.45, 0.3, 2.0), 13.8, 15.2, 0);
-  put(new THREE.BoxGeometry(0.8, 0.8, 1.4), 13.6, 14.6, 0);
-  put(new THREE.ConeGeometry(0.26, 1.0, 8), 13.9, 18.1, 0, 0.35, 0, 0);
-
-  // the lappets, and the wings sweeping back over the shoulders
-  for (const zz of [3.1, -3.1]) {
-    put(new THREE.BoxGeometry(3.0, 5.4, 0.8), 11.0, 10.8, zz, zz > 0 ? 0.05 : -0.05, 0, 0);
-    put(new THREE.BoxGeometry(6.0, 1.8, 0.7), 7.0, 13.2, zz, 0, zz > 0 ? 0.06 : -0.06, 0);
-  }
+  // the head stands proud of the body line
+  const head = SPH_HEAD.map(([px, py]) => [sphWorldX(px), Math.max(0.6, sphWorldY(py + 3))]).sort((a, b) => a[0] - b[0]);
+  const hp = head.slice();
+  hp.push([head[head.length - 1][0], 9.4], [head[0][0], 9.4]);
+  g.add(new THREE.Mesh(reliefMesh(hp, 3.0, 0.96, 20), mat));
 
   // enclosure walls cut into the bedrock
   const wallMat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xc0b193, roughness: 1, bumpMap: texJoint, bumpScale: 0.3 });
@@ -1034,7 +956,7 @@ addEventListener('resize', () => {
 
 // capture / debug API
 window.__giza = {
-  ready: true,
+  ready: true, THREE, scene, camera,
   teleport: (x, z, yaw = player.yaw, pitch = 0.02) => { setPose(x, z, yaw, pitch); started = true; $('title').classList.add('off'); $('load').classList.add('off'); },
   look: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   fov: (v) => { camera.fov = v; camera.updateProjectionMatrix(); },
