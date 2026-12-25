@@ -477,16 +477,10 @@ function buildTerrain() {
 // one face of a pyramid, textured straight from the photograph of the same face: the
 // apex, the left base corner and the near base corner of the photo are pinned to the
 // apex and base corners of the geometry, so the real courses land in the right places
-// the masonry is a real photograph of Khufu's own face (Kheops-Pyramid.jpg, see CREDITS.md):
-// the apex, the near corner and the far base corner of the photo are pinned to the corners of
-// the modelled face, so the real courses land level and at real scale on a 230 m base
-const PYR_FACE = { w: 1420, h: 500, A: [737, 52], L: [686, 492], N: [1310, 492] };
-function pyrUV(s, t) {
-  const fx = PYR_FACE.L[0] + (PYR_FACE.N[0] - PYR_FACE.L[0]) * s;
-  const px = fx + (PYR_FACE.A[0] - fx) * t;
-  const py = PYR_FACE.L[1] + (PYR_FACE.A[1] - PYR_FACE.L[1]) * t;
-  return [px / PYR_FACE.w, 1 - py / PYR_FACE.h];
-}
+// the masonry is a seamless tile cut out of the middle of Khufu's own face (Kheops-Pyramid.jpg,
+// see CREDITS.md): 30 real courses, mirrored so it wraps, repeated so one course is ~1.5 m
+const PYR_TILE_U = 5.111, PYR_TILE_V = 6.739;
+function pyrUV(s, t) { return [s * PYR_TILE_U, (1 - t) * PYR_TILE_V]; }
 function courseGeo(wBot, wTop, ch, t0, t1) {
   // each face is a grid, not one quad: a single quad across a 230 m face makes the photo
   // smear along the base, because UVs interpolate linearly inside a triangle
@@ -664,9 +658,11 @@ function buildSphinx() {
   const g = new THREE.Group();
   const y = terrainH(SPHINX.x, SPHINX.z);
   g.position.set(SPHINX.x, y, SPHINX.z);
+  // light weathered limestone, not the photograph: the stone has to read as one mass
+  const stone = texLime.clone(); stone.needsUpdate = true; stone.repeat.set(7, 5);
   const mat = new THREE.MeshStandardMaterial({
-    map: texSphPhoto, color: 0xfff8e8, roughness: 0.97, metalness: 0,
-    bumpMap: texSphPhoto, bumpScale: 0.10, side: THREE.DoubleSide, emissive: 0x0d0a06,
+    map: stone, color: 0xdccdaa, roughness: 1, metalness: 0,
+    bumpMap: stone, bumpScale: 0.30, side: THREE.DoubleSide,
   });
 
   // the bedrock plinth the sculpture is cut from
