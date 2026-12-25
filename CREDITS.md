@@ -9,12 +9,11 @@ fetched from a remote asset service at runtime.
   at load time inside `giza.js`.
 ## Photographs shipped as textures
 
-- `assets/giza/pyramid-face.jpg` — derived from **File:Kheops-Pyramid.jpg**, Wikimedia Commons,
-  author: Nina (user "Nina-no"), licence **CC BY 2.5**
-  (https://creativecommons.org/licenses/by/2.5/), source
-  https://commons.wikimedia.org/wiki/File:Kheops-Pyramid.jpg
-  Derivative: the sunlit face cropped, perspective-rectified and colour-trimmed so the real courses
-  land level on the modelled face. Changes: crop, rectification, slight contrast lift.
+- `assets/giza/pyramid-face.jpg` — derived from **File:Great Pyramid of Giza.jpg**, Wikimedia
+  Commons, licence **CC BY-SA 3.0** (https://creativecommons.org/licenses/by-sa/3.0/), source
+  https://commons.wikimedia.org/wiki/File:Great_Pyramid_of_Giza.jpg
+  Derivative: the west face cropped to the masonry, perspective-rectified so the courses run level,
+  contrast lifted. Changes: crop, rectification, colour and contrast trim.
 - `assets/giza/sphinx-side.jpg` — derived from **File:Side photo of Sphinx.jpg**, Wikimedia Commons,
   author: Przemyslaw "Blueshade" Idzkiewicz, licence **CC BY-SA 3.0**
   (https://creativecommons.org/licenses/by-sa/3.0/), source

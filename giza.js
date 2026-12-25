@@ -315,7 +315,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.2;
+renderer.toneMappingExposure = 1.02;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -380,7 +380,7 @@ scene.add(new THREE.Mesh(new THREE.SphereGeometry(4200, 32, 20), skyMat));
 }
 
 // ---------------------------------------------------------------- lights
-const moon = new THREE.DirectionalLight(0xdfe6f6, 3.5);
+const moon = new THREE.DirectionalLight(0xe2e8f4, 2.5);
 moon.position.copy(MOON_DIR).multiplyScalar(600);
 moon.castShadow = true;
 moon.shadow.mapSize.set(2048, 2048);
@@ -477,27 +477,36 @@ function buildTerrain() {
 // one face of a pyramid, textured straight from the photograph of the same face: the
 // apex, the left base corner and the near base corner of the photo are pinned to the
 // apex and base corners of the geometry, so the real courses land in the right places
-// the masonry is a real photograph of Khufu's own sunlit face (see CREDITS.md): the apex,
-// the near corner and the far base corner of the photo are pinned to the corners of the
-// modelled face, so the real courses land level and at real scale on a 230 m base
-const PYR_FACE = { w: 1420, h: 545, A: [760, 34], L: [686, 536], N: [1310, 536] };
-function pyrUV(s, t) {
-  const fx = PYR_FACE.L[0] + (PYR_FACE.N[0] - PYR_FACE.L[0]) * s;
-  const px = fx + (PYR_FACE.A[0] - fx) * t;
-  const py = PYR_FACE.L[1] + (PYR_FACE.A[1] - PYR_FACE.L[1]) * t;
-  return [px / PYR_FACE.w, 1 - py / PYR_FACE.h];
-}
+// the masonry is a real photograph of Khufu's own face (see CREDITS.md), perspective
+// rectified so the courses run level and at true scale across a 230 m face
+function pyrUV(s, t) { return [s, 1 - t]; }
 function courseGeo(wBot, wTop, ch, t0, t1) {
+  // each face is a grid, not one quad: a single quad across a 230 m face makes the photo
+  // smear along the base, because UVs interpolate linearly inside a triangle
   const pos = [], uv = [], idx = [];
-  const hb = wBot * 0.5, ht = wTop * 0.5;
+  const hb = wBot * 0.5, ht = wTop * 0.5, NX = 12, NY = 16;
   for (let f = 0; f < 4; f++) {
     const rot = (x, z) => { for (let k = 0; k < f; k++) { const t = x; x = -z; z = t; } return [x, z]; };
     const a = rot(hb, hb), b = rot(hb, -hb), c = rot(ht, -ht), d = rot(ht, ht);
     const base = pos.length / 3;
-    pos.push(a[0], 0, a[1], b[0], 0, b[1], c[0], ch, c[1], d[0], ch, d[1]);
-    const v00 = pyrUV(0, t0), v10 = pyrUV(1, t0), v11 = pyrUV(1, t1), v01 = pyrUV(0, t1);
-    uv.push(v00[0], v00[1], v10[0], v10[1], v11[0], v11[1], v01[0], v01[1]);
-    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    for (let j = 0; j <= NY; j++) {
+      const t = j / NY;
+      const b0 = [a[0] + (b[0] - a[0]) * 0, a[1] + (b[1] - a[1]) * 0];
+      for (let i = 0; i <= NX; i++) {
+        const u = i / NX;
+        const bx = a[0] + (b[0] - a[0]) * u, bz = a[1] + (b[1] - a[1]) * u;
+        const tx = d[0] + (c[0] - d[0]) * u, tz = d[1] + (c[1] - d[1]) * u;
+        pos.push(bx + (tx - bx) * t, ch * t, bz + (tz - bz) * t);
+        const q = pyrUV(u, t0 + (t1 - t0) * t);
+        uv.push(q[0], q[1]);
+      }
+    }
+    for (let j = 0; j < NY; j++) {
+      for (let i = 0; i < NX; i++) {
+        const k = base + j * (NX + 1) + i;
+        idx.push(k, k + 1, k + NX + 2, k, k + NX + 2, k + NX + 1);
+      }
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -515,10 +524,14 @@ function addPyramid(p) {
   const geoms = pyramidGeoms(p);
   const mat = new THREE.MeshStandardMaterial({
     map: texPyrPhoto, color: 0xf6e6c6, roughness: 0.96, metalness: 0,
-    bumpMap: texPyrPhoto, bumpScale: 0.13, side: THREE.DoubleSide,
+    bumpMap: texPyrPhoto, bumpScale: 0.22, side: THREE.DoubleSide,
   });
   const m = new THREE.Mesh(mergeGeometries(geoms), mat);
   m.castShadow = true; m.receiveShadow = true; g.add(m);
+  const capW = p === SITE.khufu ? 10 : 6;
+  const cap = new THREE.Mesh(new THREE.PlaneGeometry(capW * 1.04, capW * 1.04),
+    new THREE.MeshStandardMaterial({ color: 0x9a8b70, roughness: 1, side: THREE.DoubleSide }));
+  cap.rotation.x = -Math.PI / 2; cap.position.y = p.h - 0.08; g.add(cap);
   // Khafre still carries its pale casing round the summit
   if (p === SITE.khafre) {
     const y0 = p.h * 0.66, w = p.base * (1 - y0 / p.h);
