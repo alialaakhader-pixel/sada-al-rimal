@@ -380,7 +380,7 @@ scene.add(new THREE.Mesh(new THREE.SphereGeometry(4200, 32, 20), skyMat));
 }
 
 // ---------------------------------------------------------------- lights
-const moon = new THREE.DirectionalLight(0xcfdcff, 2.9);
+const moon = new THREE.DirectionalLight(0xdfe6f6, 3.5);
 moon.position.copy(MOON_DIR).multiplyScalar(600);
 moon.castShadow = true;
 moon.shadow.mapSize.set(2048, 2048);
@@ -390,13 +390,13 @@ moon.shadow.camera.top = 260; moon.shadow.camera.bottom = -260;
 moon.shadow.bias = -0.00025; moon.shadow.normalBias = 2.4;
 scene.add(moon); scene.add(moon.target);
 
-const sunset = new THREE.DirectionalLight(0xffd2a6, 0.42);
+const sunset = new THREE.DirectionalLight(0xffd2a6, 0.30);
 sunset.position.copy(SUN_DIR).multiplyScalar(600);
 scene.add(sunset);
 
-scene.add(new THREE.HemisphereLight(0x48639a, 0x74624a, 1.15));
-scene.add(new THREE.AmbientLight(0x39456a, 0.55));
-const fill = new THREE.DirectionalLight(0x9db0d6, 1.05);
+scene.add(new THREE.HemisphereLight(0x3f5480, 0x8a6f4e, 0.85));
+scene.add(new THREE.AmbientLight(0x3f3d42, 0.44));
+const fill = new THREE.DirectionalLight(0xa8b6d6, 0.62);
 fill.position.set(0.72, 0.30, -0.42).multiplyScalar(600);
 scene.add(fill);
 
@@ -420,8 +420,9 @@ const texPyrBump = courseTex(false);
 const texGran = graniteTex();
 const texSphinx = sphinxTex();
 const texSand = sandTex(); texSand.repeat.set(120, 120);
-const texPave = pavementTex(true); texPave.repeat.set(60, 60);
-const texPaveBump = pavementTex(false); texPaveBump.repeat.set(60, 60);
+const texPave = pavementTex(true); texPave.repeat.set(26, 26);
+const texPaveBump = pavementTex(false); texPaveBump.repeat.set(26, 26);
+const texPaveFine = limestoneTex(); texPaveFine.repeat.set(90, 90);
 const texGroundBump = canvasTex(256, (g, sz) => {
   g.fillStyle = '#808080'; g.fillRect(0, 0, sz, sz);
   for (let i = 0; i < 2600; i++) {
@@ -439,6 +440,7 @@ const matLime = new THREE.MeshStandardMaterial({ map: texPyr, color: 0xeee1c4, r
 const matCasing = new THREE.MeshStandardMaterial({ map: texPyr, color: 0xfdf7e8, roughness: 0.6, metalness: 0, bumpMap: texPyrBump, bumpScale: 0.12 });
 const matGranite = new THREE.MeshStandardMaterial({ map: texGran, color: 0xb08a7a, roughness: 0.82, metalness: 0 });
 const matDark = new THREE.MeshStandardMaterial({ color: 0x201a14, roughness: 1 });
+const matEntrance = new THREE.MeshStandardMaterial({ color: 0x3a2f22, roughness: 1 });
 const matCut = new THREE.MeshStandardMaterial({ color: 0x3a3025, roughness: 1 });
 const matSphinx = new THREE.MeshStandardMaterial({ map: texSphinx, color: 0xd5c7a4, roughness: 0.98, bumpMap: texJoint, bumpScale: 0.35, side: THREE.DoubleSide, flatShading: true });
 const matApron = new THREE.MeshStandardMaterial({ map: texLime, color: 0xa89b80, roughness: 1 });
@@ -450,7 +452,7 @@ function buildTerrain() {
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, n = pos.count;
   const col = new Float32Array(n * 3);
-  const cSand = new THREE.Color(0xc4ad83), cRock = new THREE.Color(0xa89b82), cPale = new THREE.Color(0xc9bda1);
+  const cSand = new THREE.Color(0xd6bd90), cRock = new THREE.Color(0xc2ab86), cPale = new THREE.Color(0xddcaa6);
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
     pos.setX(i, x); pos.setZ(i, z);
@@ -466,7 +468,7 @@ function buildTerrain() {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: texPave, bumpMap: texPaveBump, bumpScale: 0.45, vertexColors: true, roughness: 1, metalness: 0 }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: texPaveFine, bumpMap: texPaveBump, bumpScale: 0.06, vertexColors: true, roughness: 1, metalness: 0 }));
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
@@ -475,9 +477,16 @@ function buildTerrain() {
 // one face of a pyramid, textured straight from the photograph of the same face: the
 // apex, the left base corner and the near base corner of the photo are pinned to the
 // apex and base corners of the geometry, so the real courses land in the right places
-// the masonry is a real photograph of Khufu's own face, rectified (see CREDITS.md), so
-// one course lands at about 1.3 m on the 138.5 m face and one block at about 1.6 m
-function pyrUV(s, t) { return [s, 1 - t]; }
+// the masonry is a real photograph of Khufu's own sunlit face (see CREDITS.md): the apex,
+// the near corner and the far base corner of the photo are pinned to the corners of the
+// modelled face, so the real courses land level and at real scale on a 230 m base
+const PYR_FACE = { w: 1420, h: 545, A: [760, 34], L: [686, 536], N: [1310, 536] };
+function pyrUV(s, t) {
+  const fx = PYR_FACE.L[0] + (PYR_FACE.N[0] - PYR_FACE.L[0]) * s;
+  const px = fx + (PYR_FACE.A[0] - fx) * t;
+  const py = PYR_FACE.L[1] + (PYR_FACE.A[1] - PYR_FACE.L[1]) * t;
+  return [px / PYR_FACE.w, 1 - py / PYR_FACE.h];
+}
 function courseGeo(wBot, wTop, ch, t0, t1) {
   const pos = [], uv = [], idx = [];
   const hb = wBot * 0.5, ht = wTop * 0.5;
@@ -526,16 +535,16 @@ function addPyramid(p) {
   }
   // north face openings: original entrance high, later breach lower (Khufu); gash (Menkaure)
   if (p === SITE.khufu) {
-    const e1 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.2, 3), matDark);
+    const e1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.9, 3), matEntrance);
     e1.position.set(-6.5, 17.4, -p.base * 0.5 * (1 - 17.4 / p.h) + 0.4); g.add(e1);
-    const e2 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.0, 3), matDark);
+    const e2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 3), matEntrance);
     e2.position.set(2.5, 10.4, -p.base * 0.5 * (1 - 10.4 / p.h) + 0.4); g.add(e2);
   }
   if (p === SITE.menkaure) {
     // the historic north-face gash: a dark cut, distinct from the entry
     const gash = new THREE.Mesh(new THREE.BoxGeometry(17, 15, 5), matCut);
     gash.position.set(-4, 13, -p.base * 0.5 * (1 - 13 / p.h) + 1.4); g.add(gash);
-    const entry = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 3), matDark);
+    const entry = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 3), matEntrance);
     entry.position.set(2, 4.6, -p.base * 0.5 * (1 - 4.6 / p.h) + 0.5); g.add(entry);
   }
   scene.add(g);
@@ -688,15 +697,15 @@ function rockGeo(seed) {
 function scatterRocks() {
   const geo = rockGeo(3.7);
   const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xd0c1a2, roughness: 1 });
-  const N = 900, inst = new THREE.InstancedMesh(geo, mat, N);
+  const N = 1500, inst = new THREE.InstancedMesh(geo, mat, N);
   inst.castShadow = inst.receiveShadow = true;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
-  const centres = [[-1200, 220, 150], [-1255, 150, 90], [-150, -140, 150], [120, -60, 170], [-330, 200, 150], [-560, 600, 140], [-700, 380, 200]];
+  const centres = [[-1200, 220, 150], [-1255, 150, 90], [-150, -140, 150], [120, -60, 170], [-330, 200, 150], [-560, 600, 140], [-700, 380, 200], [-170, -170, 90], [-95, -205, 70], [-215, -60, 80]];
   for (let i = 0; i < N; i++) {
     const c = centres[(rnd() * centres.length) | 0];
     const ang = rnd() * 6.283, r = Math.pow(rnd(), 0.6) * c[2];
     const x = c[0] + Math.cos(ang) * r, z = c[1] + Math.sin(ang) * r;
-    const s = 0.35 + Math.pow(rnd(), 2.4) * 3.2;
+    const s = 0.22 + Math.pow(rnd(), 2.6) * 1.5;
     pos.set(x, terrainH(x, z) - s * 0.12, z);
     q.setFromEuler(new THREE.Euler(rnd() * 0.4, rnd() * 6.28, rnd() * 0.4));
     sc.set(s * (0.85 + rnd() * 0.6), s * (0.62 + rnd() * 0.45), s * (0.85 + rnd() * 0.6));
