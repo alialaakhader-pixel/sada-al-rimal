@@ -3490,7 +3490,7 @@ function crawlOverlay(dt) {
   bump('thigh_r', s * .10 * (moving ? 1 : .05)); bump('calf_r', Math.max(0, -s) * .13 * (moving ? 1 : .05));
 }
 function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = !flashOn; sfxFlash(flashOn); $('fl').style.background = flashOn ? '#e8b85caa' : ''; }
-const clock = new THREE.Clock(); let walkPhase = 0; const camPos = new THREE.Vector3(), camTmp = new THREE.Vector3(); let intro = 0;
+const clock = new THREE.Clock(); let walkPhase = 0; let moveSpd = 0, turnRate = 0, bobPh = 0; const camPos = new THREE.Vector3(), camTmp = new THREE.Vector3(); let intro = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   now = now || performance.now(); if (capMs && now - lastRender < capMs - 2) return; lastRender = now; qTick(now);
@@ -3516,21 +3516,29 @@ function frame(now) {
     if(sitting && L>.08){sitting=false;playAct('Idle',.12);}
     let speed = 0;
     window.__kareemWalkSpeed = 0;
-    if (L > .08 && !sitting) {
-      const run = keys.ShiftLeft || keys.ShiftRight || runHeld;
-      speed = (isProne ? .72 : (run ? 5.0 : 2.4)) * Math.min(1, L * 1.15);
+    const runNow = keys.ShiftLeft || keys.ShiftRight || runHeld;
+    const wantSpd = (L > .08 && !sitting) ? (isProne ? .72 : (runNow ? 7.0 : 4.0)) * Math.min(1, L * 1.15) : 0;
+    const acc = wantSpd > moveSpd ? 14 : 18;
+    moveSpd += Math.max(-acc * dt, Math.min(acc * dt, wantSpd - moveSpd));
+    if (moveSpd < .02) moveSpd = 0;
+    if (moveSpd > .02 && !sitting) {
+      const run = runNow;
+      speed = moveSpd;
       if(run && S.energy>0 && !isProne) S.energy=Math.max(0,S.energy-dt*2.4);
       window.__kareemWalkSpeed = speed;
       const dx = (fx * Math.cos(yaw) + fz * Math.sin(yaw)) / Math.max(L, .001), dz = (-fx * Math.sin(yaw) + fz * Math.cos(yaw)) / Math.max(L, .001);
       const moveDist=speed*dt,steps=Math.max(1,Math.ceil(moveDist/.16));for(let si=0;si<steps;si++){const p={x:player.position.x+dx*moveDist/steps,z:player.position.z+dz*moveDist/steps};resolve(p);player.position.x=p.x;player.position.z=p.z;}
-      const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); player.rotation.y += diff * Math.min(1, dt * 14);
-      stepT += dt; if (stepT > (run ? .29 : .5)) { stepT = 0; step(run); }
+      const target = Math.atan2(dx, dz); let diff = target - player.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      const maxTurn = 9.0 * dt; player.rotation.y += Math.max(-maxTurn, Math.min(maxTurn, diff * Math.min(1, dt * 12)));
+      turnRate += (diff - turnRate) * Math.min(1, dt * 6);
+      const stepInt = (run ? .848 : .771) / Math.max(.6, speed);
+      stepT += dt; if (stepT > stepInt) { stepT -= stepInt; step(run); }
       if (!actionBusy) {
         if (isProne) playAct(acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle'), .16);
-        else playAct(run ? 'Run' : 'Walk', .16);
+        else playAct((run || speed > 2.9) ? 'Run' : 'Walk', .16);
       }
-      if (acts.Walk) acts.Walk.timeScale = Math.min(1.6, Math.max(.8, speed / 1.6));
-      if (acts.Run) acts.Run.timeScale = Math.max(.82, speed / 5.0);
+      if (acts.Walk) acts.Walk.timeScale = Math.min(2.6, Math.max(.75, speed / 1.541));
+      if (acts.Run) acts.Run.timeScale = Math.min(2.3, Math.max(.9, speed / 2.713));
       if (acts.Crawl && acts.Crawl !== acts.LieIdle) acts.Crawl.timeScale = Math.max(.78, speed / .72);
     } else if (!actionBusy) playAct(sitting && acts.Sit ? 'Sit' : (isProne ? (acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle')) : 'Idle'), .22);
     player.position.y -= lastJy;
@@ -3608,9 +3616,16 @@ function frame(now) {
   // The smoothed camera can lag behind a wall in tight rooms, so clamp the final
   // position too: no camera point may sit behind the first wall from the head.
   { const d2 = camPos.distanceTo(head); if (d2 > .06) { camTmp.copy(camPos).sub(head).multiplyScalar(1 / d2); camRay.set(head, camTmp); camRay.far = d2 + .25; const h2 = camRay.intersectObjects(wallMeshes, false); if (h2.length && h2[0].distance < d2) camPos.copy(head).addScaledVector(camTmp, Math.max(.5, h2[0].distance - .3)); } }
+  { const bs = Math.min(1, (window.__kareemWalkSpeed || 0) / 4.0);
+    bobPh += dt * ((window.__kareemWalkSpeed || 0) / 1.542) * Math.PI * 2;
+    camPos.y += Math.sin(bobPh * 2) * .032 * bs;
+    camPos.x += Math.cos(bobPh) * .022 * bs * Math.cos(yaw);
+    camPos.z -= Math.cos(bobPh) * .022 * bs * Math.sin(yaw); }
   camera.position.copy(camPos);
   if (shakeT > 0) { shakeT -= rdt; const sk = Math.max(0, shakeT) / .2; camera.position.x += Math.sin(t * 88) * .1 * sk; camera.position.y += Math.sin(t * 67) * .08 * sk; }
   camera.lookAt(head.x, head.y - (isProne ? .05 : .18), head.z);
+  camera.rotation.z += Math.max(-.05, Math.min(.05, -turnRate * .028));
+  if (window.__sideCam) { const sc = window.__sideCam; camera.position.set(player.position.x + sc.dx, player.position.y + sc.h, player.position.z + sc.dz); camera.lookAt(player.position.x, player.position.y + .95, player.position.z); camera.rotation.z = 0; }
   // flashlight direction follows facing
   flash.target.position.set(0, 1.2, 6);
   if (composer) composer.render(); else renderer.render(scene, camera);
