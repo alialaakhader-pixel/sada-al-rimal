@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>جولة في أهرامات الجيزة</title>
+<style>
+  :root{ --ink:#efe6d4; --dim:#c9bda6; --warm:#e8b678; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; background:#0a0d14; overflow:hidden; color:var(--ink);
+    font-family:"Noto Naskh Arabic","Amiri","Segoe UI",system-ui,sans-serif; }
+  canvas{ display:block; width:100%; height:100%; }
+  #ui{ position:fixed; inset:0; pointer-events:none; }
+  #title{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:radial-gradient(120% 90% at 50% 40%, rgba(8,12,20,.10), rgba(6,9,15,.72) 78%);
+    pointer-events:auto; transition:opacity .5s ease; }
+  #title.off{ opacity:0; pointer-events:none; }
+  #title h1{ margin:0 0 6px; font-size:clamp(28px,5.2vw,58px); font-weight:700; letter-spacing:.5px;
+    text-shadow:0 3px 26px rgba(0,0,0,.75); }
+  #title .sub{ color:var(--dim); font-size:clamp(12px,1.6vw,17px); margin-bottom:34px; letter-spacing:.3px; }
+  #title .btns{ display:flex; flex-direction:column; gap:12px; align-items:center; }
+  .btn{ pointer-events:auto; cursor:pointer; border:1px solid rgba(232,182,120,.45); color:var(--ink);
+    background:rgba(20,17,12,.55); padding:13px 30px; border-radius:2px; font-size:clamp(14px,1.7vw,18px);
+    font-family:inherit; backdrop-filter:blur(6px); transition:background .2s,border-color .2s; min-width:260px; }
+  .btn:hover{ background:rgba(52,42,28,.75); border-color:rgba(232,182,120,.9); }
+  .btn.ghost{ border-color:rgba(200,190,170,.22); color:var(--dim); font-size:14px; padding:9px 22px; min-width:0; }
+  #hint{ position:absolute; bottom:14px; left:50%; transform:translateX(-50%); font-size:12.5px; color:#cbbfa8;
+    background:rgba(8,10,15,.5); padding:7px 16px; border-radius:2px; white-space:nowrap;
+    transition:opacity .35s; direction:rtl; }
+  #hint.off{ opacity:0; }
+  #compass{ position:absolute; top:14px; left:50%; transform:translateX(-50%); font-size:13px; color:#cbbfa8;
+    background:rgba(8,10,15,.42); padding:5px 14px; border-radius:2px; letter-spacing:1px; }
+  #place{ position:absolute; top:14px; right:16px; font-size:13px; color:#d9cdb4; background:rgba(8,10,15,.42);
+    padding:6px 14px; border-radius:2px; }
+  #load{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#0a0d14;
+    color:var(--dim); font-size:15px; transition:opacity .6s; }
+  #load.off{ opacity:0; pointer-events:none; }
+  #stick{ position:absolute; left:26px; bottom:26px; width:120px; height:120px; border-radius:50%;
+    border:1px solid rgba(230,220,200,.16); background:rgba(10,12,18,.28); display:none; }
+  #stick i{ position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%;
+    background:rgba(232,182,120,.5); }
+  #tbtns{ position:absolute; right:20px; bottom:26px; display:none; gap:10px; flex-direction:column; align-items:flex-end; }
+  #tbtns b{ width:58px; height:58px; border-radius:50%; border:1px solid rgba(230,220,200,.2);
+    background:rgba(10,12,18,.4); display:flex; align-items:center; justify-content:center; font-size:13px;
+    font-weight:400; color:#e7dcc6; }
+  body.touch #stick, body.touch #tbtns{ display:flex; }
+  body.hud #hint, body.hud #compass, body.hud #place{ opacity:0; }
+  #err{ position:absolute; left:12px; bottom:12px; color:#ff9c8a; font:12px monospace; white-space:pre; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="compass">ش</div>
+  <div id="place">هضبة الجيزة</div>
+  <div id="hint">WASD للحركة · Shift للجري · C للانحناء · F للكشاف · H لإخفاء الواجهة · Esc إيقاف</div>
+  <div id="stick"><i></i></div>
+  <div id="tbtns"><b data-k="run">جري</b><b data-k="crouch">انحناء</b><b data-k="light">كشاف</b><b data-k="hud">إخفاء</b></div>
+  <div id="title">
+    <h1>جولة في أهرامات الجيزة</h1>
+    <div class="sub">هضبة الجيزة بإعادة بناء رقمية · مساحة ٣ كم × ٣ كم</div>
+    <div class="btns">
+      <button class="btn" id="start">ابدأ الاستكشاف</button>
+      <button class="btn ghost" id="startNear">ابدأ قرب مدخل خوفو</button>
+      <button class="btn ghost" id="cont" style="display:none">متابعة</button>
+    </div>
+  </div>
+  <div id="load">بيتحمّل الموقع…</div>
+  <div id="err"></div>
+</div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<script type="module" src="./giza.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+# جولة في أهرامات الجيزة — PROGRESS
+
+Standalone Giza plateau explorer, kept beside the Sada build and independent of `game.js`.
+Stage 1 (this pass): 3 × 3 km walkable ground, the three pyramids at their real sizes and
+positions, the Sphinx and its enclosure, first-person walking, moonlit night lighting.
+
+## Run it
+```
+cd ~/sada && python3 -m http.server 8123
+# then open http://127.0.0.1:8123/giza.html
+```
+No build step: plain ES modules, three.js is the copy already vendored in `lib/`.
+Deployed copy: https://sada-al-rimal.vercel.app/giza.html
+
+## Controls
+WASD / arrows walk · Shift run · C crouch · F headlamp · H hide interface · Esc release mouse.
+Touch: left half drag = walk, right half drag = look, buttons for run / crouch / lamp / hide.
+
+## What exists
+- `giza.js` — world data, terrain, pyramids, Sphinx, lighting, player, UI.
+- Coordinates: metres, +X east, +Y up, −Z north, origin at Khufu base centre, y = 0 at its pavement.
+- Khufu 230 m base / 138.5 m, Khafre 215 / 136 (platform +10 m), Menkaure 105 / 62 (platform +12.5 m).
+- Lighting decision from the brief: late sunset turning to first night with a strong moon.
+  Moon high in the south-south-west so the western panorama faces stay readable; a dim warm
+  sunset light and a cool sky-bounce fill keep the shadow faces stone, not black.
+- Terrain is procedural (fbm + plateau shapes + eastern escarpment + Sphinx hollow), not surveyed.
+
+## Known defects, next in order
+1. Sphinx is a blocky massing, not a sculpt; head, nemes, chest, haunches and paws need a real pass.
+2. Foreground geology reads soft; the shelf outcrops need real limestone bedding and fracture.
+3. No cemeteries yet: mastaba fields, boat pits, causeways, valley temples, enclosure walls.
+4. Pyramid silhouette: casing bands are horizontal where Khafre's lower boundary is ragged in reality.
+5. Terrain is generated, not from a surveyed contour source; the escarpment shape is a guess.
+6. No interiors (stage 2), no map, no save UI beyond a stub, no audio.
+
+## Next test
+Walk from the western viewpoint to Khufu's north face and back at 1.6 m/s, then run the same route,
+checking terrain seams, the pyramid collision edge and the Sphinx enclosure rim.
