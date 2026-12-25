@@ -479,7 +479,7 @@ function buildTerrain() {
 // apex and base corners of the geometry, so the real courses land in the right places
 // the masonry is a seamless tile cut out of the middle of Khufu's own face (Kheops-Pyramid.jpg,
 // see CREDITS.md): 30 real courses, mirrored so it wraps, repeated so one course is ~1.5 m
-const PYR_TILE_U = 5.111, PYR_TILE_V = 6.739;
+const PYR_TILE_U = 4.381, PYR_TILE_V = 6.178;
 function pyrUV(s, t) { return [s * PYR_TILE_U, (1 - t) * PYR_TILE_V]; }
 function courseGeo(wBot, wTop, ch, t0, t1) {
   // each face is a grid, not one quad: a single quad across a 230 m face makes the photo
