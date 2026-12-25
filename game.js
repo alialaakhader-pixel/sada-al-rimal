@@ -4907,12 +4907,21 @@ function buildPyramidChapter() {
   for(const x of [108,112,122,127,135,140]){pyrTorch(x,-8.55);pyrTorch(x,8.55);}
   pyrTorch(123,-2.6);pyrTorch(123,2.6);pyrTorch(133,-2.8);pyrTorch(133,2.8);
   // Recessed hieroglyph bands and relief panels along the corridor.
+  const pyrFrameMat = new THREE.MeshStandardMaterial({ color: 0x4b4136, roughness: 1, map: wallTex, bumpMap: wallTex, bumpScale: .8 });
   for(const z of [-9.02,9.02])for(let i=0;i<12;i++){
     const x=106+i*3.2;
-    const panelMesh=pyrBox(x,2.15,z,.9,1.6,.06,i%2?pyrGoldMat:pyrStoneMat,false);
+    // a framed relief set into the wall, so the carved panel never floats in the dark
+    pyrBox(x,2.15,z+(z<0?.03:-.03),1.12,1.82,.1,pyrFrameMat,false);
+    pyrBox(x,2.15,z+(z<0?-.02:.02),1.0,1.7,.07,pyrStoneMat,false);
+    const panelMesh=pyrBox(x,2.15,z+(z<0?-.06:.06),.82,1.5,.06,i%2?pyrGoldMat:pyrStoneMat,false);
     panelMesh.rotation.y=z<0?0:Math.PI;
-    for(let k=0;k<3;k++){const glyph=pyrBox(x-.22+k*.22,2.1,z+(z<0?-.05:.05),.055,.72,.035,pyrGoldMat,false);glyph.rotation.z=(k-1)*.22;}
+    for(const gx of [-.5,.5])pyrBox(x+gx,2.15,z+(z<0?-.05:.05),.06,1.7,.09,pyrGoldMat,false);
+    pyrBox(x,2.95,z+(z<0?-.05:.05),1.06,.06,.09,pyrGoldMat,false);
+    pyrBox(x,1.35,z+(z<0?-.05:.05),1.06,.06,.09,pyrGoldMat,false);
+    for(let k=0;k<3;k++){const glyph=pyrBox(x-.22+k*.22,2.1,z+(z<0?-.09:.09),.055,.72,.035,pyrGoldMat,false);glyph.rotation.z=(k-1)*.22;}
   }
+  // two dim fill lamps so the corridor walls read as walls instead of black voids
+  for(const fx of [112,132]){ const fl=new THREE.PointLight(0xa88a5e, isTouch?1.1:1.7, 13, 1.7); fl.position.set(fx,3.1,0); scene.add(fl); }
   // First traversal challenge: a deep-looking pit with three moving stepping stones.
   const pit=new THREE.Mesh(new THREE.BoxGeometry(2.65,.08,8.1),new THREE.MeshStandardMaterial({color:0x050403,roughness:1}));
   pit.position.set(114.5,-.025,0); scene.add(pit);
