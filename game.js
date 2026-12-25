@@ -3900,12 +3900,29 @@ function fireGroup(scale) {
   });
   return g;
 }
+// One real torch head shared by every chapter: iron basket, bars, cloth wrap and flame.
+function torchHead(scale) {
+  const g = new THREE.Group(), s = scale || 1;
+  const iron = new THREE.MeshStandardMaterial({ color: 0x3a3530, metalness: .65, roughness: .5 });
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(.14 * s, .1 * s, .17 * s, 10), iron);
+  cup.position.y = .085 * s; cup.castShadow = !isTouch; g.add(cup);
+  for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(Math.max(.05, .14 * s - i * .012), .013 * s, 5, 12), iron); ring.rotation.x = Math.PI / 2; ring.position.y = (.03 + i * .07) * s; g.add(ring); }
+  for (let i = 0; i < 4; i++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(.018 * s, .21 * s, .018 * s), iron); const a = i * Math.PI / 2 + .4; bar.position.set(Math.cos(a) * .12 * s, .13 * s, Math.sin(a) * .12 * s); g.add(bar); }
+  const cloth = new THREE.Mesh(new THREE.CylinderGeometry(.075 * s, .055 * s, .15 * s, 8), new THREE.MeshStandardMaterial({ color: 0x6b5a44, roughness: 1 }));
+  cloth.position.y = .18 * s; cloth.castShadow = !isTouch; g.add(cloth);
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(.1 * s, 8, 7), new THREE.MeshBasicMaterial({ color: 0xffa344 }));
+  flame.scale.y = 1.6; flame.position.y = .31 * s; g.add(flame);
+  const fire = fireGroup(.32 * s); fire.position.y = .3 * s; g.add(fire);
+  return { g, flame };
+}
 function torch(x, z, y = 2.3) {
-  const g = new THREE.Group();
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, .5, 6), woodDark); stick.position.y = -.25;
-  const flame = fireGroup(.34); flame.position.y = .06;
-  g.add(stick, flame); g.position.set(x, y, z); scene.add(g);
-  catLights.push({ pos: new THREE.Vector3(x, y + .15, z), flame: null, base: 7.5 });
+  const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(.28, .36, .1), new THREE.MeshStandardMaterial({ color: 0x6a5a44, roughness: 1, map: wallTex, bumpMap: wallTex, bumpScale: .4 }));
+  plate.position.set(0, -.06, -.13); plate.castShadow = !isTouch; g.add(plate);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(.028, .034, .34, 6), new THREE.MeshStandardMaterial({ color: 0x2f2b26, metalness: .6, roughness: .5 }));
+  arm.rotation.x = Math.PI / 2; arm.position.set(0, -.14, .02); g.add(arm);
+  const hd = torchHead(.85); hd.g.position.y = -.06; g.add(hd.g);
+  catLights.push({ pos: new THREE.Vector3(x, y + .2, z), flame: null, base: 7.5 });
 }
 // Real downloaded trap models (tevy, CC0-1.0). Each loads once, then clones into
 // every trap of that kind, fitted to the collider footprint.
@@ -4812,12 +4829,12 @@ function pyrBox(x,y,z,w,h,d,mat=pyrStoneMat,solid=false) {
   return m;
 }
 function pyrTorch(x,z) {
-  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.045,.075,.7,7),woodDark);
-  stem.position.set(x,2.15,z); scene.add(stem);
-  const flame=new THREE.Mesh(new THREE.SphereGeometry(.13,8,7),new THREE.MeshBasicMaterial({color:0xffa344}));
-  flame.scale.y=1.5; flame.position.set(x,2.58,z); scene.add(flame);
-  const l=new THREE.PointLight(0xff9a45,isTouch?2.3:4.2,10,1.8); l.position.set(x,2.6,z); scene.add(l);
-  pyramidLights.push({l,flame,base:l.intensity,phase:Math.random()*8});
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.24, .3, .2, 10), pyrStoneMat); base.position.y = .1; base.castShadow = !isTouch; g.add(base);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .082, 2.0, 8), woodDark); post.position.y = 1.15; post.castShadow = !isTouch; g.add(post);
+  const hd = torchHead(1.05); hd.g.position.y = 2.1; g.add(hd.g);
+  const l=new THREE.PointLight(0xff9a45,isTouch?2.3:4.2,10,1.8); l.position.set(x,2.55,z); scene.add(l);
+  pyramidLights.push({l,flame:hd.flame,base:l.intensity,phase:Math.random()*8});
 }
 function buildPyramidSnake(x,z,phase=0) {
   const g=new THREE.Group(), segs=[];
@@ -5123,12 +5140,12 @@ function starBox(x, y, z, w, h, d, solid) {
   return m;
 }
 function starTorch(x, z, inten) {
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(.045, .075, .7, 7), woodDark);
-  stem.position.set(x, 2.15, z); scene.add(stem);
-  const flame = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 7), new THREE.MeshBasicMaterial({ color: 0xffa344 }));
-  flame.scale.y = 1.5; flame.position.set(x, 2.58, z); scene.add(flame);
-  const l = new THREE.PointLight(0xff9a45, inten != null ? inten : (isTouch ? 2.4 : 4.0), 11, 1.8); l.position.set(x, 2.6, z); scene.add(l);
-  starLights.push({ l, flame, base: l.intensity, phase: Math.random() * 8 });
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.22, .28, .18, 10), pyrStoneMat); base.position.y = .09; base.castShadow = !isTouch; g.add(base);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .08, 2.0, 8), woodDark); post.position.y = 1.12; post.castShadow = !isTouch; g.add(post);
+  const hd = torchHead(1.0); hd.g.position.y = 2.05; g.add(hd.g);
+  const l = new THREE.PointLight(0xff9a45, inten != null ? inten : (isTouch ? 2.4 : 4.0), 11, 1.8); l.position.set(x, 2.55, z); scene.add(l);
+  starLights.push({ l, flame: hd.flame, base: l.intensity, phase: Math.random() * 8 });
 }
 function starTick(dt) {
   if (S.ch !== 5 || !starBuilt) return;
