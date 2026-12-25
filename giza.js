@@ -38,7 +38,7 @@ function baseTerrain(x, z) {
   h -= smoothstep(-160, -1500, x) * 9;                  // desert floor west
   h += 10 * gauss(x - SITE.khafre.x, z - SITE.khafre.z, 215);
   h += 12.5 * gauss(x - SITE.menkaure.x, z - SITE.menkaure.z, 185);
-  h -= 26 * gauss(x - SPHINX.x, z - SPHINX.z, 95);      // Sphinx quarry hollow
+  h -= 9.5 * gauss(x - SPHINX.x, z - SPHINX.z, 72);     // Sphinx quarry hollow
   // western quarry faces: terraced cuts
   const q = fbm(x * 0.004 + 40, z * 0.004 - 20, 3);
   h += Math.max(0, q) * 6 * smoothstep(-40, -400, x) * (1 - smoothstep(-1100, -1500, x));
@@ -93,38 +93,45 @@ function pyramidStoneTex() {
   });
 }
 
-// one course of masonry per tile: this texture is mapped so each pyramid slab is exactly one course
+// one course of masonry per tile: each pyramid slab is exactly one course, so the
+// horizontal joint is the geometry step itself and this tile only carries the face.
 function courseTex(color) {
-  const S = 256, blocks = 4;
+  const S = 256;
   return canvasTex(S, (g) => {
-    if (color) { g.fillStyle = '#b9ab8c'; g.fillRect(0, 0, S, S); }
+    if (color) { g.fillStyle = '#cdc2a5'; g.fillRect(0, 0, S, S); }
     else { g.fillStyle = '#808080'; g.fillRect(0, 0, S, S); }
     let x = 0;
     while (x < S) {
-      const w = 34 + rnd() * 52;
+      const w = 34 + rnd() * 86;
       if (color) {
-        const v = 0.88 + rnd() * 0.24;
-        g.fillStyle = 'rgb(' + Math.round(196 * v) + ',' + Math.round(184 * v) + ',' + Math.round(158 * v) + ')';
-        g.fillRect(x + 1.5, 3, w - 3, S - 7);
-        if (rnd() > 0.6) {
-          g.fillStyle = 'rgba(104,92,72,.16)';
-          g.beginPath(); g.arc(x + rnd() * w, 8 + rnd() * (S - 16), 3 + rnd() * 9, 0, 6.283); g.fill();
-        }
+        // pale warm limestone: one block differs from the next by a few percent only
+        const v = 0.982 + rnd() * 0.036;
+        g.fillStyle = 'rgb(' + Math.round(209 * v) + ',' + Math.round(198 * v) + ',' + Math.round(172 * v) + ')';
+        g.fillRect(x + 1, 0, w - 2, S);
+        // chiselled face: the top catches light, the bottom sits down into the joint
+        const grd = g.createLinearGradient(0, 0, 0, S);
+        grd.addColorStop(0, 'rgba(255,250,236,.10)');
+        grd.addColorStop(0.5, 'rgba(0,0,0,0)');
+        grd.addColorStop(1, 'rgba(255,250,236,.02)');
+        g.fillStyle = grd; g.fillRect(x + 1, 0, w - 2, S);
       } else {
-        g.fillStyle = 'rgba(120,120,120,.55)';
-        g.fillRect(x + 1.5, 3, w - 3, S - 7);
+        g.fillStyle = '#8c8c8c'; g.fillRect(x + 1, 0, w - 2, S);
       }
-      g.fillStyle = color ? 'rgba(96,86,66,.55)' : 'rgba(28,28,28,.95)';
-      g.fillRect(x, 0, 2.4, S);
+      // vertical joint: a hairline, never a drawn brick edge
+      g.fillStyle = color ? 'rgba(122,112,90,.26)' : 'rgba(58,58,58,.85)';
+      g.fillRect(x, 0, 1.1, S);
+      if (!color) { g.fillStyle = 'rgba(160,160,160,.28)'; g.fillRect(x + 1.1, 0, 2.0, S); }
       x += w;
     }
-    // course joint top and bottom
-    g.fillStyle = color ? 'rgba(90,80,60,.45)' : 'rgba(24,24,24,.95)';
-    g.fillRect(0, 0, S, 3); g.fillRect(0, S - 3, S, 3);
     if (color) {
-      for (let i = 0; i < 1400; i++) {
-        const v = 110 + rnd() * 80 | 0;
-        g.fillStyle = 'rgba(' + v + ',' + (v - 8) + ',' + (v - 26) + ',0.12)';
+      // the shadow the course above throws on this one: the horizontal joint is what reads
+      const sh = g.createLinearGradient(0, S * 0.62, 0, S);
+      sh.addColorStop(0, 'rgba(52,44,32,0)');
+      sh.addColorStop(1, 'rgba(52,44,32,.34)');
+      g.fillStyle = sh; g.fillRect(0, S * 0.62, S, S * 0.38);
+      for (let i = 0; i < 2400; i++) {
+        const v = 160 + rnd() * 50 | 0;
+        g.fillStyle = 'rgba(' + v + ',' + (v - 8) + ',' + (v - 26) + ',0.06)';
         g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 3, 1 + rnd() * 3);
       }
     }
@@ -146,6 +153,36 @@ function limestoneTex() {
     // faint bedding lines
     g.strokeStyle = 'rgba(120,108,86,.13)'; g.lineWidth = 1.4;
     for (let y = 0; y < s; y += 34 + rnd() * 10) { g.beginPath(); g.moveTo(0, y); g.lineTo(s, y + (rnd() * 6 - 3)); g.stroke(); }
+  });
+}
+function sphinxTex() {
+  const S = 512;
+  return canvasTex(S, (g) => {
+    g.fillStyle = '#c2b294'; g.fillRect(0, 0, S, S);
+    // horizontal beds, each a little different, with a hard line between them
+    let y = 0;
+    while (y < S) {
+      const h = 16 + rnd() * 46;
+      const v = 0.93 + rnd() * 0.14;
+      g.fillStyle = 'rgb(' + Math.round(196 * v) + ',' + Math.round(182 * v) + ',' + Math.round(154 * v) + ')';
+      g.fillRect(0, y, S, h);
+      g.fillStyle = 'rgba(96,84,64,.28)'; g.fillRect(0, y + h - 1.6, S, 1.6);
+      // erosion: the bed crumbles away in patches
+      for (let i = 0; i < 26; i++) {
+        g.fillStyle = 'rgba(' + (120 + rnd() * 60 | 0) + ',' + (108 + rnd() * 50 | 0) + ',' + (86 + rnd() * 40 | 0) + ',.10)';
+        g.beginPath(); g.arc(rnd() * S, y + rnd() * h, 3 + rnd() * 16, 0, 6.283); g.fill();
+      }
+      y += h;
+    }
+    // deep vertical weathering channels
+    for (let i = 0; i < 26; i++) {
+      const x = rnd() * S;
+      g.strokeStyle = 'rgba(92,80,60,.20)'; g.lineWidth = 1 + rnd() * 4;
+      g.beginPath(); g.moveTo(x, 0);
+      for (let yy = 0; yy <= S; yy += 32) g.lineTo(x + Math.sin(yy * 0.03 + i) * 4, yy);
+      g.stroke();
+    }
+    speckle(g, S, 3000, ['rgba(90,78,58,.18)', 'rgba(232,220,196,.16)'], 1.2);
   });
 }
 function graniteTex() {
@@ -247,18 +284,13 @@ function pavementTex(withColor) {
         g.fillStyle = grd; g.beginPath(); g.arc(x + dx, y + dy, r, 0, 6.283); g.fill();
       });
     }
-    // bedding cracks and joints
-    for (let i = 0; i < 46; i++) {
-      const y0 = rnd() * S, slope = (rnd() - .5) * 0.35;
-      g.strokeStyle = withColor ? 'rgba(84,74,56,.30)' : 'rgba(40,40,40,.55)';
-      g.lineWidth = 1 + rnd() * 2.2;
+    // bedding fractures in the limestone: straight seams along the layers, low contrast
+    for (let i = 0; i < 30; i++) {
+      const y0 = rnd() * S, slope = (rnd() - .5) * 0.05;
+      g.strokeStyle = withColor ? 'rgba(96,86,66,.16)' : 'rgba(74,74,74,.30)';
+      g.lineWidth = 0.8 + rnd() * 1.3;
       for (const dy of [-S, 0, S]) {
-        g.beginPath();
-        for (let x = 0; x <= S; x += 24) {
-          const y = y0 + dy + x * slope + Math.sin(x * 0.02 + i) * 5;
-          if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
-        }
-        g.stroke();
+        g.beginPath(); g.moveTo(0, y0 + dy); g.lineTo(S, y0 + dy + S * slope); g.stroke();
       }
     }
     // gravel and chips
@@ -368,6 +400,7 @@ const texLime = limestoneTex(); texLime.repeat.set(1, 1);
 const texPyr = courseTex(true);
 const texPyrBump = courseTex(false);
 const texGran = graniteTex();
+const texSphinx = sphinxTex();
 const texSand = sandTex(); texSand.repeat.set(120, 120);
 const texPave = pavementTex(true); texPave.repeat.set(60, 60);
 const texPaveBump = pavementTex(false); texPaveBump.repeat.set(60, 60);
@@ -384,12 +417,12 @@ texGroundBump.repeat.set(430, 430);
 
 const texJoint = jointBumpTex();
 const texMasonry = masonryTex();
-const matLime = new THREE.MeshStandardMaterial({ map: texPyr, color: 0xd2c5a7, roughness: 0.95, metalness: 0, vertexColors: true, bumpMap: texPyrBump, bumpScale: 0.55 });
-const matCasing = new THREE.MeshStandardMaterial({ map: texPyr, color: 0xefe6cf, roughness: 0.58, metalness: 0, bumpMap: texPyrBump, bumpScale: 0.18 });
+const matLime = new THREE.MeshStandardMaterial({ map: texPyr, color: 0xf7efdc, roughness: 0.95, metalness: 0, vertexColors: true, bumpMap: texPyrBump, bumpScale: 0.35 });
+const matCasing = new THREE.MeshStandardMaterial({ map: texPyr, color: 0xfdf7e8, roughness: 0.6, metalness: 0, bumpMap: texPyrBump, bumpScale: 0.12 });
 const matGranite = new THREE.MeshStandardMaterial({ map: texGran, color: 0xb08a7a, roughness: 0.82, metalness: 0 });
 const matDark = new THREE.MeshStandardMaterial({ color: 0x201a14, roughness: 1 });
 const matCut = new THREE.MeshStandardMaterial({ color: 0x3a3025, roughness: 1 });
-const matSphinx = new THREE.MeshStandardMaterial({ map: texLime, color: 0xc8b998, roughness: 0.97, bumpMap: texJoint, bumpScale: 0.22 });
+const matSphinx = new THREE.MeshStandardMaterial({ map: texSphinx, color: 0xd8caa8, roughness: 0.98, bumpMap: texJoint, bumpScale: 0.30, side: THREE.DoubleSide });
 const matApron = new THREE.MeshStandardMaterial({ map: texLime, color: 0xa89b80, roughness: 1 });
 
 // ---------------------------------------------------------------- terrain
@@ -434,7 +467,9 @@ function pyramidGeoms(p, opts = {}) {
     if (s < (p === SITE.khufu ? 12 : 3.6)) break;
     const g = new THREE.BoxGeometry(s, ch * 1.02, s, 1, 1, 1);
     const uv = g.attributes.uv;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (s / 11.2), uv.getY(k));
+    // every course gets its own joint spacing and phase, so no vertical joint repeats
+    const uScale = 0.85 + rnd() * 0.95, uOff = rnd() * 7;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (s / 12.5) * uScale + uOff, uv.getY(k));
     g.translate(0, y0 + ch / 2, 0);
     const shade = 0.965 + 0.035 * vnoise(i * 3.7, 11.2);
     const c = new THREE.Color(shade, shade * (0.985 + 0.02 * vnoise(i * 1.3, 5.1)), shade * 0.95);
@@ -503,100 +538,183 @@ function addPyramid(p) {
 }
 
 // ---------------------------------------------------------------- the Sphinx
-// Sculpted as one lofted mass: haunches, back, chest, neck and nemes head follow one profile
-// so the silhouette holds from the front, the profile and the rear.
-function loftGeo(sections, segs = 22) {
+// Cut from the living rock: one body mass, the forelegs running forward to the paws,
+// then the nemes head with its lappets on the shoulders and the face inside the frame.
+// Sections are rounded rectangles (superellipse), so the mass has flat-ish faces and
+// worn corners instead of pipe-ends.
+function loftX(sections, segs = 24, rough = 0) {
   const pos = [], idx = [];
-  for (const sec of sections) {
+  for (const s of sections) {
+    const cy = (s.y0 + s.y1) * 0.5, hh = (s.y1 - s.y0) * 0.5, n = s.sq || 2.4, ex = 2 / n;
     for (let i = 0; i <= segs; i++) {
-      const a = i / segs * Math.PI * 2;
-      pos.push(sec.x, sec.cy + Math.cos(a) * sec.hh, Math.sin(a) * sec.hw);
+      const a = i / segs * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+      const u = Math.sign(c) * Math.pow(Math.abs(c), ex), v = Math.sign(sn) * Math.pow(Math.abs(sn), ex);
+      pos.push(s.x, cy + u * hh, v * s.hw);
     }
   }
+  const seg = segs + 1;
   for (let k = 0; k < sections.length - 1; k++) {
     for (let i = 0; i < segs; i++) {
-      const a = k * (segs + 1) + i, b = a + 1, c = a + segs + 1, d = c + 1;
+      const a = k * seg + i, b = a + 1, c = a + seg, d = c + 1;
       idx.push(a, c, b, b, c, d);
     }
   }
-  const first = 0, last = (sections.length - 1) * (segs + 1);
   for (let i = 1; i < segs; i++) {
-    idx.push(first, first + i, first + i + 1);
+    idx.push(0, i, i + 1);
+    const last = (sections.length - 1) * seg;
     idx.push(last, last + i + 1, last + i);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const uv = [];
+  for (let k = 0; k < sections.length; k++) for (let i = 0; i <= segs; i++) uv.push(i / segs * 2.2, k / (sections.length - 1) * 2.6);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
+  if (rough) weather(g, rough);
   return g;
 }
+function loftY(sections, segs = 24, rough = 0) {
+  const pos = [], idx = [];
+  for (const s of sections) {
+    const n = s.sq || 2.4, ex = 2 / n;
+    for (let i = 0; i <= segs; i++) {
+      const a = i / segs * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+      const u = Math.sign(c) * Math.pow(Math.abs(c), ex), v = Math.sign(sn) * Math.pow(Math.abs(sn), ex);
+      pos.push(s.cx + u * s.hd, s.y, v * s.hw);
+    }
+  }
+  const seg = segs + 1;
+  for (let k = 0; k < sections.length - 1; k++) {
+    for (let i = 0; i < segs; i++) {
+      const a = k * seg + i, b = a + 1, c = a + seg, d = c + 1;
+      idx.push(a, b, c, b, d, c);
+    }
+  }
+  for (let i = 1; i < segs; i++) {
+    idx.push(0, i + 1, i);
+    const last = (sections.length - 1) * seg;
+    idx.push(last, last + i, last + i + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const uv = [];
+  for (let k = 0; k < sections.length; k++) for (let i = 0; i <= segs; i++) uv.push(i / segs * 2.2, k / (sections.length - 1) * 2.2);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  if (rough) weather(g, rough);
+  return g;
+}
+// erosion: push the surface in and out a little so the stone is not a clean extrusion
+function weather(g, amt) {
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const n = vnoise(x * 0.55 + 11, z * 0.55 + y * 0.42) - 0.5;
+    const n2 = vnoise(x * 1.7 - 4, z * 1.7 + y * 1.1) - 0.5;
+    p.setXYZ(i, x + (n * 0.8 + n2 * 0.25) * amt, y + (n * 0.5 + n2 * 0.2) * amt, z + (n * 0.9 + n2 * 0.3) * amt);
+  }
+  p.needsUpdate = true;
+  g.computeVertexNormals();
+}
+
 function buildSphinx() {
   const g = new THREE.Group();
   const y = terrainH(SPHINX.x, SPHINX.z);
   g.position.set(SPHINX.x, y, SPHINX.z);
   const mat = matSphinx;
-  const put = (geo, x, yy, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+  const put = (geo, x, yy, z, rx = 0, ry = 0, rz = 0) => {
     const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, yy, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
+    m.position.set(x, yy, z); m.rotation.set(rx, ry, rz);
     m.castShadow = m.receiveShadow = true; g.add(m); return m;
   };
 
-  // bedrock plinth the sculpture is cut from
-  put(new THREE.BoxGeometry(86, 2.6, 22), 0, 0.2, 0);
+  // the bedrock plinth the sculpture is cut from
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(84, 2.4, 23), new THREE.MeshStandardMaterial({ map: texSphinx, color: 0x9a8c70, roughness: 1, bumpMap: texJoint, bumpScale: 0.3 }));
+  plinth.position.set(0, -0.6, 0); plinth.receiveShadow = true; g.add(plinth);
 
-  // body: tail -> haunches -> back -> chest -> neck
-  put(loftGeo([
-    { x: -37, cy: 3.4, hw: 1.7, hh: 2.3 },
-    { x: -33, cy: 4.3, hw: 5.4, hh: 3.6 },
-    { x: -27, cy: 4.9, hw: 7.3, hh: 4.2 },
-    { x: -19, cy: 4.9, hw: 7.7, hh: 4.3 },
-    { x: -10, cy: 4.7, hw: 7.3, hh: 4.1 },
-    { x: 0, cy: 4.7, hw: 7.0, hh: 4.2 },
-    { x: 8, cy: 5.2, hw: 7.2, hh: 5.0 },
-    { x: 15, cy: 6.1, hw: 7.1, hh: 6.3 },
-    { x: 20, cy: 7.0, hw: 6.4, hh: 6.9 },
-    { x: 23.5, cy: 7.9, hw: 5.2, hh: 6.3 },
-  ]), 0, 0, 0);
+  // body: flat-cropped rump, haunches, long back, breast. Narrower than the leg span so
+  // the forelegs read as legs, not as part of one loaf.
+  put(loftX([
+    { x: -35.0, y0: 1.6, y1: 9.6, hw: 3.6, sq: 3.2 },
+    { x: -33.0, y0: 1.1, y1: 10.6, hw: 4.4, sq: 2.8 },
+    { x: -29.0, y0: 1.0, y1: 11.3, hw: 4.9, sq: 2.6 },
+    { x: -24.0, y0: 1.0, y1: 11.6, hw: 5.0, sq: 2.6 },
+    { x: -16.0, y0: 1.0, y1: 11.6, hw: 4.8, sq: 2.6 },
+    { x: -8.0, y0: 1.0, y1: 11.4, hw: 4.7, sq: 2.6 },
+    { x: 0.0, y0: 1.0, y1: 11.5, hw: 4.6, sq: 2.6 },
+    { x: 7.0, y0: 1.0, y1: 11.9, hw: 4.7, sq: 2.6 },
+    { x: 13.0, y0: 1.1, y1: 12.4, hw: 4.9, sq: 2.5 },
+    { x: 17.0, y0: 1.4, y1: 12.4, hw: 4.6, sq: 2.4 },
+    { x: 20.0, y0: 2.2, y1: 11.6, hw: 3.6, sq: 2.2 },
+  ], 30, 0.85), 0, 0, 0);
 
-  // neck + nemes head, one continuous form
-  put(loftGeo([
-    { x: 21, cy: 8.2, hw: 4.5, hh: 3.4 },
-    { x: 23.5, cy: 10.0, hw: 5.0, hh: 3.7 },
-    { x: 26, cy: 11.8, hw: 5.0, hh: 3.9 },
-    { x: 28.5, cy: 13.0, hw: 4.4, hh: 3.7 },
-    { x: 30.5, cy: 13.3, hw: 3.4, hh: 3.1 },
-    { x: 31.6, cy: 12.7, hw: 2.1, hh: 2.2 },
-  ]), 0, 0, 0);
-
-  // face: brow, cheeks and the broken nose
-  put(new THREE.BoxGeometry(1.6, 2.4, 5.4), 30.6, 12.6, 0, 0, 0, 0);        // face plane
-  put(new THREE.BoxGeometry(0.9, 0.9, 5.8), 31.0, 13.7, 0);                  // brow ridge
-  put(new THREE.BoxGeometry(1.0, 1.5, 1.7), 31.2, 12.2, 0);                  // nose stump (broken)
-  put(new THREE.BoxGeometry(1.1, 0.9, 3.4), 30.9, 11.3, 0);                  // mouth line
-  put(new THREE.BoxGeometry(1.5, 1.4, 2.2), 30.4, 10.3, 0);                  // chin / beard block
-
-  // nemes lappets falling to the shoulders
-  put(new THREE.BoxGeometry(3.0, 6.4, 2.4), 24.6, 9.2, 5.0, 0.04, 0, 0.03);
-  put(new THREE.BoxGeometry(3.0, 6.4, 2.4), 24.6, 9.2, -5.0, -0.04, 0, -0.03);
-  put(new THREE.BoxGeometry(1.4, 5.4, 1.6), 25.2, 9.6, 6.4, 0.05, 0, 0.02);
-  put(new THREE.BoxGeometry(1.4, 5.4, 1.6), 25.2, 9.6, -6.4, -0.05, 0, -0.02);
-
-  // forelegs: two long lofts from the chest to the paws
-  for (const zz of [4.9, -4.9]) {
-    put(loftGeo([
-      { x: 20, cy: 3.2, hw: 2.6, hh: 2.6 },
-      { x: 26, cy: 2.4, hw: 2.5, hh: 2.1 },
-      { x: 33, cy: 1.9, hw: 2.4, hh: 1.7 },
-      { x: 38, cy: 1.9, hw: 2.5, hh: 1.8 },
-      { x: 40.5, cy: 2.0, hw: 2.2, hh: 1.6 },
-    ]), 0, 0, zz);
-    // toes
-    for (let i = 0; i < 3; i++) put(new THREE.BoxGeometry(2.6, 1.5, 1.5), 40.2, 1.5, zz + (i - 1) * 1.7, 0, 0, 0);
+  // forelegs: outside the body line, the top edge stepping down from the breast to the paws
+  for (const zz of [2.9, -2.9]) {
+    put(loftX([
+      { x: 16.0, y0: 1.1, y1: 11.9, hw: 2.3, sq: 3.0 },
+      { x: 23.0, y0: 1.1, y1: 8.6, hw: 2.2, sq: 3.0 },
+      { x: 30.0, y0: 1.1, y1: 5.2, hw: 2.1, sq: 3.0 },
+      { x: 34.0, y0: 1.1, y1: 3.4, hw: 2.2, sq: 3.2 },
+      { x: 36.6, y0: 1.1, y1: 2.7, hw: 2.0, sq: 3.2 },
+    ], 20, 0.4), 0, 0, zz);
+    for (let i = 0; i < 4; i++) {
+      put(new THREE.BoxGeometry(1.6, 0.7, 0.62), 36.2, 1.75, zz + (i - 1.5) * 0.78);
+    }
   }
-  // hind legs tucked along the haunches
-  for (const zz of [6.6, -6.6]) put(new THREE.BoxGeometry(9, 4.6, 3.2), -26, 2.6, zz, 0, 0, 0.04);
+  // hind paws tucked forward of the haunches
+  for (const zz of [4.2, -4.2]) {
+    put(loftX([
+      { x: -25.0, y0: 1.0, y1: 5.2, hw: 1.7, sq: 2.8 },
+      { x: -20.0, y0: 1.0, y1: 3.4, hw: 1.7, sq: 2.8 },
+      { x: -16.0, y0: 1.0, y1: 2.6, hw: 1.8, sq: 2.8 },
+    ], 16, 0.35), 0, 0, zz);
+  }
+  // tail curled along the right haunch
+  put(loftX([
+    { x: -34.5, y0: 3.6, y1: 5.2, hw: 0.75, sq: 2.0 },
+    { x: -31.0, y0: 2.4, y1: 4.2, hw: 0.7, sq: 2.0 },
+    { x: -27.0, y0: 1.4, y1: 3.2, hw: 0.7, sq: 2.0 },
+    { x: -23.0, y0: 1.1, y1: 2.4, hw: 0.65, sq: 2.0 },
+  ], 12, 0.2), 0, 0, 4.55);
+
+  // neck rising off the shoulders
+  put(loftY([
+    { y: 11.0, cx: 8.4, hd: 4.0, hw: 3.7, sq: 2.6 },
+    { y: 12.4, cx: 8.4, hd: 3.8, hw: 3.4, sq: 2.6 },
+    { y: 13.6, cx: 8.4, hd: 3.6, hw: 3.1, sq: 2.6 },
+  ], 22, 0.35), 0, 0, 0);
+
+  // the nemes: wings flare wide at the chin, the crown narrows and tips back
+  put(loftY([
+    { y: 12.8, cx: 8.6, hd: 3.4, hw: 2.9, sq: 2.6 },
+    { y: 13.8, cx: 8.5, hd: 4.0, hw: 3.4, sq: 2.9 },
+    { y: 15.2, cx: 8.4, hd: 3.9, hw: 3.2, sq: 2.9 },
+    { y: 16.8, cx: 8.5, hd: 3.7, hw: 2.9, sq: 2.7 },
+    { y: 18.4, cx: 8.7, hd: 3.2, hw: 2.5, sq: 2.6 },
+    { y: 19.6, cx: 8.9, hd: 2.5, hw: 1.9, sq: 2.3 },
+    { y: 20.0, cx: 9.1, hd: 1.7, hw: 1.2, sq: 2.0 },
+  ], 26, 0.4), 0, 0, 0);
+
+  // the face inside the nemes frame
+  put(loftX([
+    { x: 11.8, y0: 13.5, y1: 18.3, hw: 1.75, sq: 2.6 },
+    { x: 13.0, y0: 13.7, y1: 18.1, hw: 1.6, sq: 2.6 },
+    { x: 13.8, y0: 14.2, y1: 17.5, hw: 1.25, sq: 2.4 },
+  ], 20, 0.28), 0, 0, 0);
+  put(new THREE.BoxGeometry(0.7, 0.4, 3.0), 13.7, 17.2, 0);
+  put(new THREE.BoxGeometry(0.8, 1.1, 1.0), 13.9, 16.1, 0);
+  put(new THREE.BoxGeometry(0.45, 0.3, 2.0), 13.8, 15.2, 0);
+  put(new THREE.BoxGeometry(0.8, 0.8, 1.4), 13.6, 14.6, 0);
+  put(new THREE.ConeGeometry(0.26, 1.0, 8), 13.9, 18.1, 0, 0.35, 0, 0);
+
+  // the lappets, and the wings sweeping back over the shoulders
+  for (const zz of [3.1, -3.1]) {
+    put(new THREE.BoxGeometry(3.0, 5.4, 0.8), 11.0, 10.8, zz, zz > 0 ? 0.05 : -0.05, 0, 0);
+    put(new THREE.BoxGeometry(6.0, 1.8, 0.7), 7.0, 13.2, zz, 0, zz > 0 ? 0.06 : -0.06, 0);
+  }
 
   // enclosure walls cut into the bedrock
-  const wallMat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xb2a488, roughness: 1, bumpMap: texJoint, bumpScale: 0.3 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xc0b193, roughness: 1, bumpMap: texJoint, bumpScale: 0.3 });
   const ring = [[0, 38, 108, 3.4, 3.2], [0, -38, 108, 3.4, 3.2], [-54, 0, 3.4, 76, 3.2]];
   for (const [wx, wz, sx, sz, hh] of ring) {
     const w = new THREE.Mesh(new THREE.BoxGeometry(sx, hh, sz), wallMat);
@@ -629,7 +747,7 @@ function scatterRocks() {
   const N = 900, inst = new THREE.InstancedMesh(geo, mat, N);
   inst.castShadow = inst.receiveShadow = true;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
-  const centres = [[-1200, 220, 150], [-1255, 150, 90], [-150, -140, 150], [120, -60, 170], [-330, 200, 150], [-560, 600, 140], [300, 420, 150], [-700, 380, 200]];
+  const centres = [[-1200, 220, 150], [-1255, 150, 90], [-150, -140, 150], [120, -60, 170], [-330, 200, 150], [-560, 600, 140], [-700, 380, 200]];
   for (let i = 0; i < N; i++) {
     const c = centres[(rnd() * centres.length) | 0];
     const ang = rnd() * 6.283, r = Math.pow(rnd(), 0.6) * c[2];
@@ -677,7 +795,7 @@ scatterRocks();
   const N = 190, inst = new THREE.InstancedMesh(g, mat, N);
   inst.castShadow = inst.receiveShadow = true;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
-  const centres = [[-200, 60, 420], [-700, 400, 500], [200, -200, 380], [-1150, 220, 300], [320, 430, 300]];
+  const centres = [[-200, 60, 420], [-700, 400, 500], [200, -200, 380], [-1150, 220, 300], [-120, 700, 300]];
   for (let i = 0; i < N; i++) {
     const c = centres[(rnd() * centres.length) | 0];
     const ang = rnd() * 6.283, r = Math.pow(rnd(), 0.55) * c[2];
