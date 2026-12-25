@@ -477,14 +477,21 @@ function buildTerrain() {
 // one face of a pyramid, textured straight from the photograph of the same face: the
 // apex, the left base corner and the near base corner of the photo are pinned to the
 // apex and base corners of the geometry, so the real courses land in the right places
-// the masonry is a real photograph of Khufu's own face (see CREDITS.md), perspective
-// rectified so the courses run level and at true scale across a 230 m face
-function pyrUV(s, t) { return [s, 1 - t]; }
+// the masonry is a real photograph of Khufu's own face (Kheops-Pyramid.jpg, see CREDITS.md):
+// the apex, the near corner and the far base corner of the photo are pinned to the corners of
+// the modelled face, so the real courses land level and at real scale on a 230 m base
+const PYR_FACE = { w: 1420, h: 500, A: [737, 52], L: [686, 492], N: [1310, 492] };
+function pyrUV(s, t) {
+  const fx = PYR_FACE.L[0] + (PYR_FACE.N[0] - PYR_FACE.L[0]) * s;
+  const px = fx + (PYR_FACE.A[0] - fx) * t;
+  const py = PYR_FACE.L[1] + (PYR_FACE.A[1] - PYR_FACE.L[1]) * t;
+  return [px / PYR_FACE.w, 1 - py / PYR_FACE.h];
+}
 function courseGeo(wBot, wTop, ch, t0, t1) {
   // each face is a grid, not one quad: a single quad across a 230 m face makes the photo
   // smear along the base, because UVs interpolate linearly inside a triangle
   const pos = [], uv = [], idx = [];
-  const hb = wBot * 0.5, ht = wTop * 0.5, NX = 12, NY = 16;
+  const hb = wBot * 0.5, ht = wTop * 0.5, NX = 24, NY = 32;
   for (let f = 0; f < 4; f++) {
     const rot = (x, z) => { for (let k = 0; k < f; k++) { const t = x; x = -z; z = t; } return [x, z]; };
     const a = rot(hb, hb), b = rot(hb, -hb), c = rot(ht, -ht), d = rot(ht, ht);
