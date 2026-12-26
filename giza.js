@@ -1989,8 +1989,10 @@ function begin(x, z, yaw, pitch) {
   $('cont').style.display = 'none';
   try { localStorage.setItem('giza_started', '1'); } catch (e) { }
 }
+// الصوت لازم يتفتح من لمسة اللاعب: أي مدخل للعبة يفتحه، وأول لمسة أو زرار بعد كده كمان
 $('start').onclick = () => { initAudio(); begin(); };
 $('startNear').onclick = () => {
+  initAudio();
   // التدريب قدام الباب: الورقتين معاك من الأول عشان تجرّب فتح الباب والدخول
   // من غير ما تمشي ١.٢ كيلو، وإلا الباب يفضل مقفول والتدريب يبقى طريق مسدود
   if (window.__story) window.__story.seen = true;
@@ -2013,9 +2015,14 @@ function saveGame() {
   } catch (e) { }
 }
 setInterval(saveGame, 5000);
+// لو اللعبة اتفتحت من التدريب أو المتابعة، أول لمسة أو زرار بيشغّل الصوت
+const kickAudio = () => { try { initAudio(); } catch (e) { } };
+window.addEventListener('touchstart', kickAudio, { once: true });
+window.addEventListener('keydown', kickAudio, { once: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
 window.addEventListener('pagehide', saveGame);
 $('cont').onclick = () => {
+  initAudio();
   let s = null;
   try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { }
   if (s && typeof s.x === 'number') {
