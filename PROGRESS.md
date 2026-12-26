@@ -389,3 +389,8 @@ and the page, the slab and the footprints use it.
 - اختبرت المسار الكامل في المتصفح: ورقة ١ ← ورقة ٢ ← الباب يفتح ← «دخلت» (فوز). اتأكدت كمان من «مسكك حارس» و«طلع الفجر». مفيش أخطاء في الصفحة.
 - خط الهدف (#obj) بقى حيّ: بيقول للاعب هو فين من المهمة (ضو المشعل ← ورقة ١ من ٢ ← الورقة التانية عند الوتد ← الباب فتح ادخل).
 - اتضاف زرار «رمية» على الموبايل (كان رمي الطوبة على الكيبورد بس)، فالحارس ينشغل بالطوبة من الموبايل كمان.
+
+## APK v139 (14.5)
+- الملف: apk/SadaAlRimal-v139.apk — نفس التوقيع (com.sada.game، versionCode 139)، فبيتحدّث فوق اللي عنده.
+- الـAPK بقى بيفتح giza.html (كان index.html القديم)، وجواه giza.js نفسه اللي على الموقع.
+- بناء بدون gradle: rsync assets ← aapt2 compile/link -A assets ← javac -cp android.jar --release 8 ← d8 ← zip classes.dex ← zipalign ← apksigner (keystore ~/android/sada.jks).
