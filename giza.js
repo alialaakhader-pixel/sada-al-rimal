@@ -1893,7 +1893,7 @@ function buildGuards() {
     const bail = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.006, 5, 12, Math.PI), brassMat);
     bail.position.y = 0.125; lant.add(bail);
     lant.position.set(0, -0.80, 0.10); armR.add(lant);
-    const lamp = new THREE.PointLight(0xffb069, 2.8, 14, 2);
+    const lamp = new THREE.PointLight(0xffb069, 7, 20, 2);
     lamp.position.set(0, -0.80, 0.13); armR.add(lamp);
     const fill = new THREE.PointLight(0xe2e6ee, 0.85, 5.5, 2);
     fill.position.set(0, 2.15, 0.35); g.add(fill);
