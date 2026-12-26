@@ -1176,11 +1176,30 @@ function furrowTex() {
     const y = rnd() * H, x = W * .5 + (rnd() - .5) * W * .52;
     const r = 8 + rnd() * 26;
     const grd = g.createRadialGradient(x, y, 0, x, y, r);
-    grd.addColorStop(0, 'rgba(38,28,18,' + (0.06 + rnd() * 0.12).toFixed(3) + ')');
-    grd.addColorStop(1, 'rgba(38,28,18,0)');
+    grd.addColorStop(0, 'rgba(26,19,12,' + (0.22 + rnd() * 0.26).toFixed(3) + ')');
+    grd.addColorStop(1, 'rgba(26,19,12,0)');
     g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
   }
-  g.strokeStyle = 'rgba(30,22,14,.30)'; g.lineWidth = 3;
+  // pushed-up sand along both rims, so the groove reads instead of being a dark smudge
+  for (const off of [-0.34, 0.33]) {
+    for (let i = 0; i < 70; i++) {
+      const y = rnd() * H, x = W * (.5 + off) + (rnd() - .5) * 7;
+      const r = 5 + rnd() * 13;
+      const grd = g.createRadialGradient(x, y, 0, x, y, r);
+      grd.addColorStop(0, 'rgba(236,214,172,' + (0.10 + rnd() * 0.14).toFixed(3) + ')');
+      grd.addColorStop(1, 'rgba(236,214,172,0)');
+      g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+    }
+  }
+  // soft edges across the ribbon: without this the geometry's edge cuts the texture
+  // dead straight and the drag mark reads as a painted stripe
+  g.globalCompositeOperation = 'destination-in';
+  const mask = g.createLinearGradient(0, 0, W, 0);
+  mask.addColorStop(0, 'rgba(0,0,0,0)'); mask.addColorStop(0.22, 'rgba(0,0,0,1)');
+  mask.addColorStop(0.78, 'rgba(0,0,0,1)'); mask.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = mask; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'source-over';
+  g.strokeStyle = 'rgba(24,17,11,.55)'; g.lineWidth = 3;
   for (const off of [-0.11, 0.10]) {
     g.beginPath();
     for (let y = 0; y <= H; y += 12) {
@@ -1230,8 +1249,8 @@ function buildSecondThread() {
   for (let i = 0; i <= N; i++) {
     const t = i / N;
     const fx = b.x + dx * (10 + t * 62), fz = b.z + dz * (10 + t * 62);
-    const w = (0.42 - t * 0.16) * (0.55 + 0.45 * Math.abs(Math.sin(t * 7.3)));
-    half.push({ x: fx, z: fz, w, y: groundY(fx, fz) + 0.014 });
+    const w = (0.40 - t * 0.16) * (0.45 + 0.55 * Math.abs(Math.sin(t * 5.7)));
+    half.push({ x: fx, z: fz, w, y: Math.max(gridY(fx, fz), groundY(fx, fz)) + 0.02 });
   }
   const pos = [], uv = [], idx = [];
   for (let i = 0; i <= N; i++) {
@@ -1247,8 +1266,8 @@ function buildSecondThread() {
   fg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   fg.setIndex(idx); fg.computeVertexNormals();
   const fur = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({
-    map: furrowTex(), transparent: true, opacity: .62, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -2
+    map: furrowTex(), transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -4
   }));
   scene.add(fur);
   STORY2 = { x: sx, z: sz, seen: false, until: 0 };
