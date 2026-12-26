@@ -1005,6 +1005,9 @@ function noteTex() {
   const W = 256, H = 320;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
+  // fill the whole canvas first: the ragged outline is carried by the mesh, and a
+  // transparent surround samples as a dark anti-aliased rim round the paper
+  g.fillStyle = '#cfbb92'; g.fillRect(0, 0, W, H);
   const m = 12;
   // one continuous outline: moveTo only on the very first point, or the four edges
   // become four separate subpaths and fill() leaves the page hollow
@@ -1032,20 +1035,31 @@ function noteTex() {
   const bg = g.createRadialGradient(W - 18, H - 14, 4, W - 18, H - 14, 96);
   bg.addColorStop(0, 'rgba(58,36,20,.55)'); bg.addColorStop(1, 'rgba(58,36,20,0)');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  // ink
-  g.strokeStyle = 'rgba(48,32,20,.92)'; g.lineWidth = 3.0; g.lineCap = 'round';
-  let y = 40;
-  for (let block = 0; block < 5; block++) {
-    const lines = 2 + (rnd() * 3 | 0);
-    for (let l = 0; l < lines; l++) {
-      let x = 26 + rnd() * 12; const xe = W - 26 - rnd() * 46;
-      g.beginPath(); g.moveTo(x, y);
-      while (x < xe) { x += 6 + rnd() * 13; g.lineTo(x, y + (rnd() - .5) * 6.5); }
-      g.stroke(); y += 14 + rnd() * 4;
+  // ink: handwriting, not ruled paper. short words of uneven length with gaps between
+  // them, a slight lean to the whole hand, and the lines packed tight
+  g.strokeStyle = 'rgba(46,31,19,.9)'; g.lineCap = 'round';
+  g.save();
+  g.translate(W / 2, H / 2); g.rotate(-0.04); g.translate(-W / 2, -H / 2);
+  let y = 32;
+  while (y < H - 24) {
+    let x = 22 + rnd() * 12;
+    const right = W - 20 - rnd() * 40;
+    while (x < right) {
+      const wordW = 5 + rnd() * 24;
+      g.lineWidth = 1.5 + rnd() * 1.2;
+      g.beginPath();
+      g.moveTo(x, y + (rnd() - .5) * 1.4);
+      const steps = 2 + (rnd() * 2 | 0);
+      for (let k = 1; k <= steps; k++) {
+        g.lineTo(x + (wordW * k) / steps, y + (rnd() - .5) * 2.4);
+      }
+      g.stroke();
+      x += wordW + 3.5 + rnd() * 7.5;
     }
-    y += 11;
-    if (y > H - 40) break;
+    y += 7.5 + rnd() * 2.5;
+    if (rnd() > .84) y += 5.5;
   }
+  g.restore();
   g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
@@ -1112,8 +1126,8 @@ function storyTick() {
 
 // ---------------------------------------------------------------- the second thread
 // The prints out of the brazier walk north-east and stop at a snapped stake: a torn
-// half page tied to it, a lamp dropped on its side, and a drag furrow in the sand that
-// runs on past the stake. Read in order the two threads say someone was carried away.
+// half page tied to it and a lamp dropped on its side. Read in order the two threads
+// say someone was carried away from the fire.
 let STORY2 = null;
 function tornPageGeo() {
   const pts = [[-0.17, -0.23], [0.17, -0.23]];
@@ -1130,7 +1144,7 @@ function tornPageGeo() {
   const pa = g.attributes.position;
   for (let i = 0; i < pa.count; i++) {
     const x = pa.getX(i), y = pa.getY(i);
-    pa.setZ(i, 0.045 * Math.cos(x * 9.0) + 0.03 * (y + 0.23));
+    pa.setZ(i, 0.012 * Math.cos(x * 7.0) + 0.008 * (y + 0.23));
   }
   pa.needsUpdate = true; g.computeVertexNormals();
   // ShapeGeometry hands back UVs in shape units, so normalise them over the bounding
@@ -1167,49 +1181,6 @@ function woodTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
-function furrowTex() {
-  const W = 96, H = 512;
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d');
-  g.clearRect(0, 0, W, H);
-  for (let i = 0; i < 200; i++) {
-    const y = rnd() * H, x = W * .5 + (rnd() - .5) * W * .52;
-    const r = 8 + rnd() * 26;
-    const grd = g.createRadialGradient(x, y, 0, x, y, r);
-    grd.addColorStop(0, 'rgba(26,19,12,' + (0.22 + rnd() * 0.26).toFixed(3) + ')');
-    grd.addColorStop(1, 'rgba(26,19,12,0)');
-    g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
-  }
-  // pushed-up sand along both rims, so the groove reads instead of being a dark smudge
-  for (const off of [-0.34, 0.33]) {
-    for (let i = 0; i < 70; i++) {
-      const y = rnd() * H, x = W * (.5 + off) + (rnd() - .5) * 7;
-      const r = 5 + rnd() * 13;
-      const grd = g.createRadialGradient(x, y, 0, x, y, r);
-      grd.addColorStop(0, 'rgba(236,214,172,' + (0.10 + rnd() * 0.14).toFixed(3) + ')');
-      grd.addColorStop(1, 'rgba(236,214,172,0)');
-      g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
-    }
-  }
-  // soft edges across the ribbon: without this the geometry's edge cuts the texture
-  // dead straight and the drag mark reads as a painted stripe
-  g.globalCompositeOperation = 'destination-in';
-  const mask = g.createLinearGradient(0, 0, W, 0);
-  mask.addColorStop(0, 'rgba(0,0,0,0)'); mask.addColorStop(0.22, 'rgba(0,0,0,1)');
-  mask.addColorStop(0.78, 'rgba(0,0,0,1)'); mask.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = mask; g.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = 'source-over';
-  g.strokeStyle = 'rgba(24,17,11,.55)'; g.lineWidth = 3;
-  for (const off of [-0.11, 0.10]) {
-    g.beginPath();
-    for (let y = 0; y <= H; y += 12) {
-      const x = W * (.5 + off) + (rnd() - .5) * 6;
-      if (y === 0) g.moveTo(x, y); else g.lineTo(x, y);
-    }
-    g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 function buildSecondThread() {
   if (!window.__lure) return;
   const b = window.__lure, dir = -0.62;
@@ -1228,13 +1199,11 @@ function buildSecondThread() {
   // the torn page tied to it
   const paper = noteTex();
   const page = new THREE.Mesh(tornPageGeo(),
-    new THREE.MeshStandardMaterial({
-      map: paper, roughness: .92, side: THREE.DoubleSide, color: 0xdfd2b8,
-      emissive: 0xffffff, emissiveMap: paper, emissiveIntensity: 0.34
-    }));
+    new THREE.MeshBasicMaterial({ map: paper, side: THREE.DoubleSide, color: 0xb3a88f }));
   page.position.set(sx + dx * 0.05, gy + 0.95, sz + dz * 0.05);
   page.rotation.set(-0.06, Math.atan2(dx, dz) + Math.PI, 0.05);
-  page.castShadow = true; scene.add(page);
+  // no shadow flags: a flat sheet casting onto itself drew a black rim round the page
+  page.castShadow = false; page.receiveShadow = false; scene.add(page);
   // a lamp dropped on its side, mouth toward the stake
   const clay = new THREE.MeshStandardMaterial({ color: 0x8d6a4a, roughness: .9, flatShading: true });
   const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.075, 9), clay);
@@ -1245,40 +1214,18 @@ function buildSecondThread() {
   spout.position.set(lx + 0.11, groundY(lx, lz) + 0.1, lz - 0.02);
   spout.rotation.set(0, 0.7, -1.35); spout.castShadow = true; scene.add(spout);
   // drag furrow: the sand was ploughed from the prints to the stake and on past it
-  const N = 48, half = [];
-  for (let i = 0; i <= N; i++) {
-    const t = i / N;
-    const fx = b.x + dx * (10 + t * 62), fz = b.z + dz * (10 + t * 62);
-    const w = (0.40 - t * 0.16) * (0.45 + 0.55 * Math.abs(Math.sin(t * 5.7)));
-    half.push({ x: fx, z: fz, w, y: Math.max(gridY(fx, fz), groundY(fx, fz)) + 0.02 });
-  }
-  const pos = [], uv = [], idx = [];
-  for (let i = 0; i <= N; i++) {
-    const h = half[i];
-    const px = -dz, pz = dx;
-    pos.push(h.x + px * h.w, h.y, h.z + pz * h.w);
-    pos.push(h.x - px * h.w, h.y, h.z - pz * h.w);
-    uv.push(0, i / N, 1, i / N);
-    if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  }
-  const fg = new THREE.BufferGeometry();
-  fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  fg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  fg.setIndex(idx); fg.computeVertexNormals();
-  const fur = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({
-    map: furrowTex(), transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide,
-    polygonOffset: true, polygonOffsetFactor: -4
-  }));
-  scene.add(fur);
+  // NOTE: the dragged-body groove in the sand was tried three ways (flat decal, shallow
+  // channel, raised sand banks) and none read as disturbed ground at this scale, so it is
+  // left out until the terrain can actually be deformed instead of layered over.
   STORY2 = { x: sx, z: sz, seen: false, until: 0 };
-  window.__story2 = { stake: { x: +sx.toFixed(1), z: +sz.toFixed(1) }, furrow: N };
+  window.__story2 = { stake: { x: +sx.toFixed(1), z: +sz.toFixed(1) } };
 }
 function story2Tick() {
   if (!STORY2) return;
   const el = $('note');
   if (!STORY2.seen && Math.hypot(player.pos.x - STORY2.x, player.pos.z - STORY2.z) < 6.5) {
     STORY2.seen = true; STORY2.until = performance.now() + 10000;
-    if (el) { el.textContent = 'ورقة تانية مشقوقة ومربوطة على وتد مكسور. والرمل فيه خط سحب… حد كان بيجرّ حاجة من هنا.'; el.classList.add('on'); }
+    if (el) { el.textContent = 'ورقة تانية مشقوقة ومربوطة على وتد مكسور. والقنديل واقع على الأرض… حد سابها ومشي.'; el.classList.add('on'); }
     window.__story2.seen = true;
   }
   if (STORY2.seen && STORY2.until && performance.now() > STORY2.until) {
