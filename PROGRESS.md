@@ -135,3 +135,12 @@ In the game: `T` opens the skills screen (reuses the existing panel), 20 points 
 Verified in the browser: the panel renders all six skills with points and pips, and pressing
 "تسلل +" took sneak 1 -> 2 and points 120 -> 100.
 Not done yet: the effects are computed but nothing in gameplay reads them; the giza player body.
+
+### 2026-12-26 11:44 — skill effects wired into gameplay
+- sneak: `stealthFactor(spd)` now sets the radius the enemies notice you from
+  (14 m and 16 m multiplied by it) and the footstep volume. Measured in the browser:
+  walking with sneak L1 = 1.000, L3 = 0.675, L5 = 0.350; running stays 1.000; sprint 1.15.
+- sprint: stamina drain is `2.4 * sprintCost / 1.25`, so level 1 is exactly the old rate.
+  Measured cost 1.25 (L1) vs 0.60 (L5), drain ratio 0.48.
+- climb, throw, lockpick, vanish: effects computed but nothing reads them yet - the game has
+  no climb, no throw, no locks and no vanish ability. They stay until those systems exist.

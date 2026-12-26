@@ -2040,7 +2040,7 @@ function configureHero(gltf, sourceName) {
   window.__heroBoneCount=0;
   window.__charLoaded=clips.length;
   window.__heroLoaded = true;
-  try { window.__dbg = { THREE, scene, camera, renderer, player, hero: m, footLock: () => footLockTick(1 / 60), procLegs: () => procLegs(1 / 60), armOverlay: (d) => armOverlay(d), armFix: () => (armFix || []).length }; } catch (e) { }
+  try { window.__dbg = { THREE, scene, camera, renderer, player, hero: m, footLock: () => footLockTick(1 / 60), procLegs: () => procLegs(1 / 60), armOverlay: (d) => armOverlay(d), armFix: () => (armFix || []).length, danger: () => dangerLevel(), enemies: () => enemies, setSkill: (id, lvl) => { skillState.levels[id] = lvl; skillFx = effectsFor(skillState); }, fx: () => skillFx, state: () => S, stealthFactor: (spd) => stealthFactor(spd) }; } catch (e) { }
   window.__heroSource = sourceName;
   window.__charLoaded = clips.length;
   console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
@@ -2309,7 +2309,7 @@ let stepT = 0;
 function noiseBurst(dur, f, q, vol, type = 'bandpass', delay = 0) { if (!actx) return; const n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); const src = actx.createBufferSource(); src.buffer = buf; const fl = actx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = actx.createGain(); g.gain.value = vol; src.connect(fl); fl.connect(g); g.connect(outNode()); src.start(actx.currentTime + delay); }
 function tone(f, dur, vol = .1, type = 'sine', delay = 0, f2) { if (!actx) return; const t0 = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + dur); o.connect(g); g.connect(outNode()); o.start(t0); o.stop(t0 + dur + .02); }
 const indoors = () => { const p = player.position; return (p.x > -10 && p.x < 10 && p.z > -8 && p.z < 8) || (p.x > 10 && p.x < 15 && p.z > -8 && p.z < -2); };
-function step(run) { if (!actx) return; const wood = indoors(); const v = (run ? .22 : .13) * (.8 + Math.random() * .4); if (wood) { noiseBurst(.09, 180 + Math.random() * 60, 1.2, v * 3, 'lowpass'); tone(85 + Math.random() * 15, .07, v * .8, 'triangle'); } else noiseBurst(run ? .16 : .2, 1400 + Math.random() * 500, .5, v * 1.6, 'bandpass'); }
+function step(run, vol = 1) { if (!actx) return; const wood = indoors(); const v = (run ? .22 : .13) * (.8 + Math.random() * .4) * vol; if (wood) { noiseBurst(.09, 180 + Math.random() * 60, 1.2, v * 3, 'lowpass'); tone(85 + Math.random() * 15, .07, v * .8, 'triangle'); } else noiseBurst(run ? .16 : .2, 1400 + Math.random() * 500, .5, v * 1.6, 'bandpass'); }
 function sfxPickup() { tone(784, .12, .1, 'triangle'); tone(1175, .25, .1, 'triangle', .09); noiseBurst(.08, 3000, 1, .05); }
 function sfxInteract() { tone(220, .06, .12, 'square'); noiseBurst(.05, 1200, 2, .08); }
 function sfxFlash(on) { noiseBurst(.03, 2500, 3, .12); tone(on ? 900 : 600, .04, .06, 'square'); }
@@ -2331,17 +2331,25 @@ function sfxHeartbeat() { thumpAt(0); thumpAt(.28); }
 // It reads the live distance to every enemy (and the two chasers), plus low hp,
 // so it is silent in a safe room and loud when a mummy is two steps away.
 let hbT = 0, hbLevel = 0;
+// Sneaking shrinks how far the things notice you from; running widens it.
+// Level 1 sneak is 1.0, so an untrained walk is exactly what it always was.
+function stealthFactor(spd) {
+  if (spd > 5.0) return 1.15;
+  if (spd > 2.5) return 1.0;
+  return skillFx.sneakNoise;
+}
 function dangerLevel() {
   let d = 0;
   const px = player.position.x, pz = player.position.z;
+  const stealth = stealthFactor(window.__kareemWalkSpeed || 0);
   for (const e of enemies) {
     if (e.dead || !e.g || !e.g.visible) continue;
-    const k = 1 - Math.hypot(px - e.g.position.x, pz - e.g.position.z) / 14;
+    const k = 1 - Math.hypot(px - e.g.position.x, pz - e.g.position.z) / (14 * stealth);
     if (k > d) d = k;
   }
   for (const o of [nightShadow, typeof shadowFoe !== 'undefined' ? shadowFoe : null]) {
     if (!o || !o.g || !o.g.visible || o.dead) continue;
-    const k = 1 - Math.hypot(px - o.g.position.x, pz - o.g.position.z) / 16;
+    const k = 1 - Math.hypot(px - o.g.position.x, pz - o.g.position.z) / (16 * stealth);
     if (k > d) d = k;
   }
   if (S.hp <= 35) d = Math.max(d, (35 - S.hp) / 35 * .85);
@@ -2652,7 +2660,8 @@ function closePanel() { uiOpen = false; $('panel').style.display = 'none'; }
 
 // ---- skills: six disciplines, five levels, paid for with discovery points ----
 let skillState = (() => { try { return deserialize(localStorage.getItem('sada.skills') || ''); } catch (e) { return createState(); } })();
-function saveSkills() { try { localStorage.setItem('sada.skills', serialize(skillState)); } catch (e) { } }
+function saveSkills() { try { localStorage.setItem('sada.skills', serialize(skillState)); } catch (e) { } skillFx = effectsFor(skillState); }
+let skillFx = effectsFor(skillState);
 function awardSkillPoints(n) { award(skillState, n); saveSkills(); }
 function skillsHTML() {
   const pips = (n) => '\u25cf'.repeat(n) + '\u25cb'.repeat(Math.max(0, MAX_LEVEL - n));
@@ -3647,7 +3656,7 @@ function frame(now) {
     if (moveSpd > .02 && !sitting) {
       const run = runNow;
       speed = moveSpd;
-      if(run && S.energy>0 && !isProne) S.energy=Math.max(0,S.energy-dt*2.4);
+      if(run && S.energy>0 && !isProne) S.energy=Math.max(0,S.energy-dt*2.4*(skillFx.sprintCost/1.25));
       window.__kareemWalkSpeed = speed;
       const dx = (fx * Math.cos(yaw) + fz * Math.sin(yaw)) / Math.max(L, .001), dz = (-fx * Math.sin(yaw) + fz * Math.cos(yaw)) / Math.max(L, .001);
       const moveDist=speed*dt,steps=Math.max(1,Math.ceil(moveDist/.16));for(let si=0;si<steps;si++){const p={x:player.position.x+dx*moveDist/steps,z:player.position.z+dz*moveDist/steps};resolve(p);player.position.x=p.x;player.position.z=p.z;}
@@ -3656,7 +3665,7 @@ function frame(now) {
       turnRate += (diff - turnRate) * Math.min(1, dt * 6);
       const stepInt = (run ? .848 : .771) / Math.max(.6, speed);
       runT = run ? runT + dt : 0;
-      stepT += dt; if (stepT > stepInt) { stepT -= stepInt; step(run); }
+      stepT += dt; if (stepT > stepInt) { stepT -= stepInt; step(run, run ? 1 : skillFx.sneakNoise); }
       if (!actionBusy) {
         if (isProne) playAct(acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle'), .16);
         else playAct((run || speed > 3.0) ? 'Run' : 'Walk', .16);
