@@ -935,6 +935,80 @@ function buildPoints() {
   }
 }
 
+// A denser trail of small cairns between the named places, about one every 75 m,
+// so the plateau has something to follow instead of empty sand.
+const TRAIL_STEP = 55;
+const START = { x: -1200, z: 220 };   // where the explorer opens his eyes
+function buildTrail() {
+  const geo = new THREE.BufferGeometry();
+  const parts = [];
+  const stone = (w, h, d, x, y, z, ry) => {
+    const b = new THREE.BoxGeometry(w, h, d);
+    b.rotateY(ry); b.translate(x, y, z); return b;
+  };
+  parts.push(stone(.55, .22, .45, 0, .11, 0, .2));
+  parts.push(stone(.42, .20, .36, .03, .31, -.02, -.4));
+  parts.push(stone(.30, .18, .26, -.02, .49, .03, .7));
+  const merged = mergeGeometries(parts);
+  const trailMat = new THREE.MeshStandardMaterial({ color: 0x8e8069, roughness: .96 });
+  let count = 0;
+  const chain = [START, ...POINTS];
+  for (let i = 0; i < chain.length; i++) {
+    const a = chain[i], b = chain[(i + 1) % chain.length];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const len = Math.hypot(dx, dz);
+    const n = Math.max(1, Math.round(len / TRAIL_STEP));
+    for (let k = 1; k < n; k++) {
+      const t = k / n;
+      const jx = Math.sin(i * 12.9 + k * 4.7) * 9, jz = Math.cos(i * 7.3 + k * 5.1) * 9;
+      const x = a.x + dx * t + jx, z = a.z + dz * t + jz;
+      const m = new THREE.Mesh(merged, trailMat);
+      m.position.set(x, terrainH(x, z), z);
+      m.rotation.y = (i * 1.7 + k) % 6.28;
+      m.castShadow = true; m.receiveShadow = true;
+      scene.add(m);
+      count++;
+    }
+  }
+  window.__trailCount = count;
+}
+
+// The lure: a burning brazier about 150 m from the start point, on the line toward
+// Khufu, so there is something warm and visible to walk toward on the first night.
+function buildLure() {
+  const dx = 0 - START.x, dz = 0 - START.z;
+  const L = Math.hypot(dx, dz);
+  const x = START.x + dx / L * 150, z = START.z + dz / L * 150;
+  const y = terrainH(x, z);
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.42, .22, .34, 12), new THREE.MeshStandardMaterial({ color: 0x3a2f22, roughness: .8, metalness: .35 }));
+  bowl.position.y = .82; g.add(bowl);
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x2e2519, roughness: .9 });
+  for (let i = 0; i < 3; i++) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, .85, 6), legMat);
+    const a = i * 2.09;
+    leg.position.set(Math.cos(a) * .26, .42, Math.sin(a) * .26);
+    leg.rotation.z = Math.cos(a) * .12; leg.rotation.x = -Math.sin(a) * .12;
+    g.add(leg);
+  }
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(.22, .55, 8), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: .9 }));
+  flame.position.y = 1.18; g.add(flame);
+  const light = new THREE.PointLight(0xffa445, 3.2, 26, 2);
+  light.position.y = 1.35; g.add(light);
+  scene.add(g);
+  window.__lure = { x: +x.toFixed(1), z: +z.toFixed(1), distFromStart: 150 };
+  LURE = { group: g, flame, light, base: 3.2 };
+}
+let LURE = null;
+function lureTick(t) {
+  if (!LURE) return;
+  const f = .82 + Math.sin(t * 11.3) * .1 + Math.sin(t * 27.1 + 1.2) * .07;
+  LURE.light.intensity = LURE.base * f;
+  LURE.flame.scale.set(.9 + f * .12, .85 + f * .3, .9 + f * .12);
+  LURE.flame.material.opacity = .72 + f * .22;
+}
+
 let pointTick = 0;
 function pointsTick(dt) {
   pointTick -= dt;
@@ -1151,6 +1225,7 @@ function frame(now) {
     const speed = player.vel.length();
     bodyTick(dt, speed);
     pointsTick(dt);
+    lureTick(now * 0.001);
     player.bob += dt * speed * 2.4;
     const eye = player.crouch ? 1.15 : player.eye;
     const bobY = Math.sin(player.bob) * Math.min(0.035, speed * 0.012);
@@ -1211,6 +1286,8 @@ addEventListener('resize', () => {
 
 // capture / debug API
 buildPoints();
+buildTrail();
+buildLure();
 loadBody();
 
 window.__giza = {

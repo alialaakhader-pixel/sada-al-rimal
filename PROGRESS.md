@@ -199,3 +199,17 @@ standing inside it. That is correct, so the scene lights stay as they are.
 The character alone gets a dim cool point light that rides with him (0x9fb4d8, 0.55, range 4.5 m,
 at chest height, half a metre behind). He now reads inside the shadow; the monument faces keep
 their own light because the lamp does not reach them.
+
+### 2026-12-26 13:05 — open world: a marked trail from the start, and a lure at 150 m
+The spawn was a featureless plain: you could see the pyramids but nothing told you which way to go.
+Now a trail of small stone cairns runs from the start point to every named place, chained in order,
+one cairn every 55 m with up to 9 m of sideways jitter so it does not read as a ruler line.
+Counted in the live scene: 182 cairns. From the spawn the nearest are at 45, 47, 111, 115 and 171 m,
+so the trail is in front of the player, not behind him.
+A brazier (fire bowl on three legs) burns at 150 m from the spawn on the line toward Khufu,
+measured at x -1052.5, z 193, with a small flickering flame so it is the one warm light in a cold
+plain. It is a lure, not decoration: the next content pass hangs the first thread of the story on it.
+Verified in a real frame: the player stands with his back to the camera, the brazier burning ahead
+of him, the trail cairns on the ground, and two pyramids in the sky behind (Khafre labelled بدر,
+Khufu at 729 m). Known: the near ground texture is stretched and soft up close - that is the next
+ground pass, not this one.
