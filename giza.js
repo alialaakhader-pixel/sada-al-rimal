@@ -2466,11 +2466,18 @@ function objTick() {
   const el = $('obj'); if (!el) return;
   const one = !!(window.__story && window.__story.seen);
   const two = !!(window.__story2 && window.__story2.seen);
+  // المسافة للهدف اللي بعده: على هضبة كيلومتر مربع اللاعب محتاج يعرف هو بعيد قد إيه
+  const away = (x, z) => Math.round(Math.hypot(player.pos.x - x, player.pos.z - z));
   let t;
   if (GATE.open) t = 'الباب فتح. ادخل جواه قبل الفجر.';
-  else if (one && two) t = 'معاك الورقتين. الباب تحت الوش الشمالي لخوفو — امشي له.';
-  else if (one) t = 'لقيت ورقة (١ من ٢). الورقة التانية عند وتد مكسور قريب من المشعل.';
-  else t = 'هدف الليلة: في ضوء مشعل بعيد في الصحرا. امشي ناحيته.';
+  else if (one && two) t = 'معاك الورقتين. الباب تحت الوش الشمالي لخوفو — ' + away(GATE.x, GATE.z) + ' م.';
+  else if (one) {
+    const s2 = window.__story2 && window.__story2.stake;
+    t = 'لقيت ورقة (١ من ٢). الورقة التانية عند وتد مكسور' + (s2 ? ' — ' + away(s2.x, s2.z) + ' م.' : ' قريب من المشعل.');
+  } else {
+    const s1 = window.__story && window.__story.note;
+    t = 'هدف الليلة: في ضوء مشعل بعيد في الصحرا' + (s1 ? ' — ' + away(s1.x, s1.z) + ' م.' : '. امشي ناحيته.');
+  }
   if (t !== OBJ_TXT) { OBJ_TXT = t; el.textContent = t; }
 }
 
