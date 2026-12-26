@@ -944,6 +944,7 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'KeyC') player.crouch = !player.crouch;
   if (e.code === 'KeyF') toggleLight();
+  if (e.code === 'KeyT') throwDecoy();
   if (e.code === 'KeyH') document.body.classList.toggle('hud');
   if (e.code === 'KeyM') { }
   if (e.code === 'Escape') { if (document.pointerLockElement) document.exitPointerLock(); }
@@ -1693,6 +1694,7 @@ function frame(now) {
     lureTick(now * 0.001);
     storyTick();
     story2Tick();
+    decoyTick(dt);
     guardTick(dt);
     gateTick();
     clockTick(dt);
@@ -1835,6 +1837,55 @@ function guardSafeSpot() {
   const l = window.__lure;
   return l ? { x: l.x - 3.2, z: l.z + 2.4 } : { x: START.x, z: START.z };
 }
+// ---------------------------------------------------------------- the thrown stone
+const DECOY = { on: false, mesh: null, ring: null, t: 0, landedAt: 0,
+  from: new THREE.Vector3(), to: new THREE.Vector3(), point: new THREE.Vector3() };
+function throwDecoy() {
+  const dx = -Math.sin(player.yaw), dz = -Math.cos(player.yaw);
+  const to = new THREE.Vector3(player.pos.x + dx * 12, 0, player.pos.z + dz * 12);
+  to.y = Math.max(gridY(to.x, to.z), groundY(to.x, to.z)) + 0.06;
+  if (!DECOY.mesh) {
+    DECOY.mesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 7, 5),
+      new THREE.MeshStandardMaterial({ color: 0x6b6257, roughness: .95 }));
+    scene.add(DECOY.mesh);
+    DECOY.ring = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.32, 18),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+    DECOY.ring.rotation.x = -Math.PI / 2; scene.add(DECOY.ring);
+  }
+  DECOY.from.set(player.pos.x, player.pos.y + 1.2, player.pos.z);
+  DECOY.to.copy(to); DECOY.point.copy(to);
+  DECOY.t = 0; DECOY.landedAt = 0; DECOY.on = true;
+  DECOY.mesh.visible = true; DECOY.mesh.position.copy(DECOY.from);
+}
+function decoyTick(dt) {
+  if (!DECOY.on) return;
+  DECOY.t += dt;
+  const T = 0.8;
+  if (DECOY.t < T) {
+    const k = DECOY.t / T;
+    DECOY.mesh.position.lerpVectors(DECOY.from, DECOY.to, k);
+    DECOY.mesh.position.y += Math.sin(k * Math.PI) * 3.2;
+    return;
+  }
+  DECOY.mesh.position.copy(DECOY.to);
+  if (!DECOY.landedAt) {
+    DECOY.landedAt = performance.now();
+    DECOY.ring.position.set(DECOY.to.x, DECOY.to.y + 0.02, DECOY.to.z);
+    for (const G of GUARDS) {
+      if (G.state === 'chase') continue;
+      if (Math.hypot(G.x - DECOY.to.x, G.z - DECOY.to.z) < 24) { G.state = 'distract'; G.wait = 0; }
+    }
+    const el = $('note');
+    if (el) { el.textContent = 'الطوبة وقعت. الحارس سمعها وراح يشوف.'; el.classList.add('on'); }
+    GUARD_MSG_UNTIL = performance.now() + 2400;
+  }
+  const age = (performance.now() - DECOY.landedAt) / 1000;
+  DECOY.ring.material.opacity = Math.max(0, 0.5 - age * 0.1);
+  if (age > 5) { DECOY.on = false; DECOY.mesh.visible = false; DECOY.ring.material.opacity = 0; }
+}
+const PLAYER_LAST = { x: player.pos.x, z: player.pos.z };
+let VANISH_T = 0;
+
 function guardTick(dt) {
   if (!GUARDS.length) return;
   const el = $('note');
@@ -1852,6 +1903,10 @@ function guardTick(dt) {
         GUARD_MSG_UNTIL = performance.now() + 4200;
         if (el) { el.textContent = 'مسكك حارس. رجعت للمشعل، لف تاني وبطّأ.'; el.classList.add('on'); }
       }
+    } else if (G.state === 'distract') {
+      const dx = DECOY.point.x - G.x, dz = DECOY.point.z - G.z, d = Math.hypot(dx, dz);
+      if (d < 1.6 || G.wait > 4) { G.state = 'patrol'; G.alarm = 0; G.wait = 0.8; }
+      else { G.x += (dx / d) * 1.9 * dt; G.z += (dz / d) * 1.9 * dt; G.yaw = Math.atan2(dx, dz); G.wait += dt; }
     } else if (G.wait > 0) {
       G.wait -= dt;
       G.yaw = G.baseYaw + Math.sin(performance.now() * 0.0014 + G.x) * 0.72;
@@ -1874,17 +1929,37 @@ function guardTick(dt) {
     let ang = Math.atan2(dx, dz) - G.yaw;
     while (ang > Math.PI) ang -= Math.PI * 2;
     while (ang < -Math.PI) ang += Math.PI * 2;
-    const seen = d < reach && Math.abs(ang) < GUARD_HALF && G.state !== 'chase';
+    const seen = d < reach && Math.abs(ang) < GUARD_HALF && G.state !== 'chase' && G.state !== 'distract';
     if (seen) G.alarm = Math.min(1.6, G.alarm + dt * 1.5); else G.alarm = Math.max(0, G.alarm - dt * 0.85);
     if (G.alarm >= 1 && G.state !== 'chase') {
       G.state = 'chase'; GUARD_MSG_UNTIL = performance.now() + 2200;
       if (el) { el.textContent = 'الحارس شافك! اجري أو اختفي.'; el.classList.add('on'); }
     }
-    if (G.state === 'chase' && d > reach * 1.7) { G.state = 'patrol'; G.alarm = 0; }
+    if (G.state === 'chase' && d > reach * 1.7) {
+      G.state = 'patrol'; G.alarm = 0;
+      if (player.crouch) {
+        GUARD_MSG_UNTIL = performance.now() + 3200;
+        if (el) { el.textContent = 'اختفت في الضلمة. الحارس مش شايفك.'; el.classList.add('on'); }
+      }
+    }
     G.cone.material.opacity = 0.55 + Math.min(0.5, G.alarm * 0.4);
     G.cone.material.color.setHex(G.alarm > 0.6 ? 0xff8a5a : 0xffffff);
   }
+  const mvx = player.pos.x - PLAYER_LAST.x, mvz = player.pos.z - PLAYER_LAST.z;
+  const spd = Math.hypot(mvx, mvz) / Math.max(dt, 0.001);
+  PLAYER_LAST.x = player.pos.x; PLAYER_LAST.z = player.pos.z;
+  if (player.crouch && spd < 0.4) VANISH_T += dt; else VANISH_T = 0;
+  if (VANISH_T > 1.6) {
+    let broke = false;
+    for (const G of GUARDS) if (G.state === 'chase') { G.state = 'patrol'; G.alarm = 0; broke = true; }
+    if (broke) {
+      GUARD_MSG_UNTIL = performance.now() + 3200;
+      if (el) { el.textContent = 'اختفت في الضلمة. الحارس مش شايفك.'; el.classList.add('on'); }
+    }
+    VANISH_T = 0;
+  }
   GUARD_ALARM = Math.max(...GUARDS.map(g => g.alarm));
+  window.__decoy = { on: DECOY.on, x: +DECOY.point.x.toFixed(1), z: +DECOY.point.z.toFixed(1), vanish: +VANISH_T.toFixed(2), crouch: player.crouch, spd: +spd.toFixed(2) };
   window.__guards = { count: GUARDS.length, alarm: +GUARD_ALARM.toFixed(2), caught: GUARD_CAUGHT,
     states: GUARDS.map(g => g.state),
     g0: { x: +GUARDS[0].x.toFixed(1), z: +GUARDS[0].z.toFixed(1), yaw: +GUARDS[0].yaw.toFixed(2), a: +GUARDS[0].alarm.toFixed(2) } };
@@ -1991,7 +2066,7 @@ window.__giza = {
   look: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   fov: (v) => { camera.fov = v; camera.updateProjectionMatrix(); },
   hideUI: () => document.body.classList.add('hud'),
-  player, keys, guardTick,
+  player, keys, guardTick, decoyTick, throwDecoy,
   shot: (w = 1600, h = 900) => {
     camera.position.set(player.pos.x, player.pos.y + (player.crouch ? 1.15 : player.eye), player.pos.z);
     camera.rotation.set(0, 0, 0);
