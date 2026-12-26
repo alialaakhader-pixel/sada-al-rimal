@@ -45,3 +45,12 @@ checking terrain seams, the pyramid collision edge and the Sphinx enclosure rim.
 - Added a stride overlay (STRIDE_WALK .19 rad, STRIDE_RUN .40 rad) on the thigh hinge axes, phase-locked to the clip,
   to lengthen the step toward 1.1 m / 1.6 m. NOT yet measured: the headless probe timed out before the rig loaded.
 - Open: contact sheet (6 side frames, 0.1 s apart) to prove the planted foot does not slide; then skills system; then the open world.
+
+### Movement measurement, 2026-12-26 (numbers, not guesses)
+- Raw clips are in-place: the planted foot sweeps only ~0.25 m back during a 59% stance window,
+  so the clip's own ground speed is ~0.5 m/s at 1x (walk).
+- A symmetric sine "stride" overlay on the hip axis makes it worse: the contact window drops to 24%
+  and the foot's backward speed falls to 0.15 m/s (measured over 4 amplitudes). Reverted.
+- The hip swing axis is the thigh bone local X (1,0,0); the flexAxes hinge is the knee axis.
+- No playback rate removes the slide with these clips. Next: a stance-phase foot lock
+  (anchor the foot in world space during contact and drive the thigh to hold it).

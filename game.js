@@ -2037,6 +2037,7 @@ function configureHero(gltf, sourceName) {
   window.__heroBoneCount=0;
   window.__charLoaded=clips.length;
   window.__heroLoaded = true;
+  try { window.__dbg = { THREE, scene, camera, renderer, player, hero: m }; } catch (e) { }
   window.__heroSource = sourceName;
   window.__charLoaded = clips.length;
   console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
@@ -3362,15 +3363,6 @@ function legOverlay(dt) {
     turn('thigh_l', -.55 * t); turn('thigh_r', -.35 * t);
     turn('calf_l', .95 * t); turn('calf_r', .75 * t);
     turn('foot_l', .3 * t); turn('foot_r', .26 * t);
-  }
-  if (moving && acts.Walk) {
-    const fast = (window.__kareemWalkSpeed || 0) > 3.0;
-    const act = (fast && acts.Run && acts.Run.isRunning()) ? acts.Run : (acts.Walk.isRunning() ? acts.Walk : null);
-    if (act) {
-      const ph = (act.time / act.getClip().duration) * Math.PI * 2;
-      const amp = fast ? STRIDE_RUN : STRIDE_WALK;
-      turn('thigh_l', -amp * Math.sin(ph)); turn('thigh_r', amp * Math.sin(ph));
-    }
   }
   if (moving) {
     const s = Math.sin(legPh);
