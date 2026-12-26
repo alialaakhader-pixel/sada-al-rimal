@@ -1694,6 +1694,8 @@ function frame(now) {
     storyTick();
     story2Tick();
     guardTick(dt);
+    gateTick();
+    clockTick(dt);
     player.bob += dt * speed * 2.4;
     const eye = player.crouch ? 1.15 : player.eye;
     const bobY = Math.sin(player.bob) * Math.min(0.035, speed * 0.012);
@@ -1891,6 +1893,87 @@ function guardTick(dt) {
   }
 }
 
+// ---------------------------------------------------------------- the doorway
+// The night's objective: a granite doorway at the foot of Khufu's north face, barred
+// with a slab. The two pages in the world are what unbar it, so the exploring pays off
+// at the door instead of only in a label.
+const GATE = { x: 7, z: -116.6, open: false, warned: false, warnUntil: 0, openedAt: 0, dawnSaid: false };
+function buildGate() {
+  const gy = Math.max(gridY(GATE.x, GATE.z), groundY(GATE.x, GATE.z));
+  const g = new THREE.Group(); g.position.set(GATE.x, gy, GATE.z); scene.add(g);
+  const granite = new THREE.MeshStandardMaterial({ map: texGran, color: 0xd9cfb8, roughness: .9 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x0a0908, roughness: 1 });
+  const back = new THREE.Mesh(new THREE.BoxGeometry(2.7, 3.4, 0.5), dark);
+  back.position.set(0, 1.7, 0.34); g.add(back);
+  for (const sgn of [-1, 1]) {
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(1.0, 3.7, 1.0), granite);
+    jamb.position.set(sgn * 1.85, 1.85, -0.12); jamb.castShadow = jamb.receiveShadow = true; g.add(jamb);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.95, 1.05), granite);
+  lintel.position.set(0, 3.95, -0.12); lintel.castShadow = true; g.add(lintel);
+  const step = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.34, 1.7), granite);
+  step.position.set(0, 0.17, -0.72); step.receiveShadow = true; g.add(step);
+  const slabMat = new THREE.MeshStandardMaterial({ map: texGran, color: 0xc9c3b6, roughness: .88 });
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(2.42, 3.16, 0.26), slabMat);
+  slab.position.set(0, 1.65, -0.30); slab.castShadow = true; g.add(slab);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 6, 14),
+    new THREE.MeshStandardMaterial({ color: 0x8a6d38, roughness: .5, metalness: .7 }));
+  ring.position.set(0, 1.55, -0.46); g.add(ring);
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa552, emissiveIntensity: 2.6, roughness: .6 });
+  for (const sgn of [-1, 1]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), lampMat);
+    lamp.position.set(sgn * 2.45, 2.65, -0.95); g.add(lamp);
+    const pl = new THREE.PointLight(0xffb070, 3.4, 20, 2);
+    pl.position.copy(lamp.position); g.add(pl);
+  }
+  GATE.grp = g; GATE.slab = slab; GATE.ring = ring;
+}
+function gateTick() {
+  if (!GATE.grp) return;
+  const el = $('note');
+  const d = Math.hypot(player.pos.x - GATE.x, player.pos.z - GATE.z);
+  const found = !!(window.__story && window.__story.seen) && !!(window.__story2 && window.__story2.seen);
+  if (d > 10) GATE.warned = false;
+  if (!GATE.open && found && d < 7.5) {
+    GATE.open = true; GATE.openedAt = performance.now();
+    GATE.warnUntil = performance.now() + 6000;
+    if (el) { el.textContent = 'الباب بيتحرك… الورق اللي لقيته هو اللي فتحه.'; el.classList.add('on'); }
+  } else if (!GATE.open && !found && !GATE.warned && d < 7.5) {
+    GATE.warned = true; GATE.warnUntil = performance.now() + 6000;
+    if (el) { el.textContent = 'الباب مقفول بحجر. في ورقتين في العالم، هما اللي بيفتحوه.'; el.classList.add('on'); }
+  }
+  if (GATE.open) {
+    const t = Math.min(1, (performance.now() - GATE.openedAt) / 2600);
+    GATE.slab.position.y = 1.65 + t * 3.35;
+    GATE.ring.position.y = 1.55 + t * 3.35;
+  }
+  if (GATE.warnUntil && performance.now() > GATE.warnUntil) {
+    GATE.warnUntil = 0; if (el) el.classList.remove('on');
+  }
+  window.__gate = { x: GATE.x, z: GATE.z, open: GATE.open, found, dist: +d.toFixed(1) };
+}
+
+// ---------------------------------------------------------------- the night clock
+// One night to reach the door. The clock is the reason to move and to take risks.
+const NIGHT_SECONDS = 900;
+let NIGHT_LEFT = NIGHT_SECONDS, clockTxt = '';
+function clockTick(dt) {
+  if (!started) return;
+  if (NIGHT_LEFT > 0) NIGHT_LEFT = Math.max(0, NIGHT_LEFT - dt);
+  const el = $('clock');
+  if (el) {
+    const m = Math.floor(NIGHT_LEFT / 60), sec = Math.floor(NIGHT_LEFT % 60);
+    const txt = 'الفجر بعد ' + m + ':' + String(sec).padStart(2, '0');
+    if (txt !== clockTxt) { el.textContent = txt; clockTxt = txt; el.classList.toggle('low', NIGHT_LEFT < 120); }
+  }
+  if (NIGHT_LEFT === 0 && !GATE.dawnSaid) {
+    GATE.dawnSaid = true;
+    const n = $('note');
+    if (n) { n.textContent = 'طلع الفجر. الليلة خلصت، والباب لسه مقفول.'; n.classList.add('on'); }
+  }
+  window.__night = { left: Math.round(NIGHT_LEFT), gateOpen: GATE.open };
+}
+
 // capture / debug API
 buildPoints();
 buildLure();
@@ -1898,6 +1981,7 @@ buildTrail();
 buildLureStory();
 buildSecondThread();
 buildGuards();
+buildGate();
 loadBody();
 
 window.__giza = {
