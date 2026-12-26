@@ -150,3 +150,8 @@ Each skill row now prints its live effect at the current level: sneak "68%" dete
 distance, climb "x0.70", throw "22 cm per metre", lockpick "1.2 s", vanish "45 s",
 sprint "x0.87 stamina". Verified in the browser after training sneak to 3 and sprint to 2.
 Earning points also shows a short "+20 نقطة مهارة — اضغط T" line in game.
+
+### 2026-12-26 12:18 — rig.js extracted (shared skeleton helpers)
+`rig.js` now holds LOGICAL, normBone, boneIndex, pickBone, logicalBones, captureRest and
+flexAxes (THREE passed in, so both pages use their own copy). game.js imports them; the local
+copies are gone. Regression check after the move: arm sweep is still 12.6 / 25.1 / 25.0 cm.

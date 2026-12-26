@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hipAngleFor, advancePhase, legCurve, armCurve } from './movement.js';
 import { SKILLS, SKILL_IDS, createState, train, award, effectsFor, serialize, deserialize, MAX_LEVEL, LEVEL_COST, EFFECTS } from './skills.js';
+import { LOGICAL, normBone, boneIndex, pickBone, logicalBones, captureRest, flexAxes as flexAxesOf } from './rig.js';
 import { createAnubisGuardian, createMummyGuardian, createKareemFieldGear } from './models-pro.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { clone as skClone } from './lib/SkeletonUtils.js';
@@ -388,32 +389,6 @@ const KAYKIT_SRC = {
   'upperleg.l': 'thigh_l', 'lowerleg.l': 'calf_l', 'foot.l': 'foot_l', 'toes.l': 'toe_l',
   'upperleg.r': 'thigh_r', 'lowerleg.r': 'calf_r', 'foot.r': 'foot_r', 'toes.r': 'toe_r'
 };
-const LOGICAL = {
-  hips: ['hips'], spine: ['spine'], chest: ['spine2', 'spine02', 'chest'], neck: ['neck'], head: ['head'],
-  upperarm_l: ['leftarm', 'upperarml'], forearm_l: ['leftforearm', 'lowerarml'], hand_l: ['lefthand', 'handl'],
-  upperarm_r: ['rightarm', 'upperarmr'], forearm_r: ['rightforearm', 'lowerarmr'], hand_r: ['righthand', 'handr'],
-  thigh_l: ['leftupleg', 'upperlegl'], calf_l: ['leftleg', 'lowerlegl'], foot_l: ['leftfoot', 'footl'], toe_l: ['lefttoebase', 'toesl'],
-  thigh_r: ['rightupleg', 'upperlegr'], calf_r: ['rightleg', 'lowerlegr'], foot_r: ['rightfoot', 'footr'], toe_r: ['righttoebase', 'toesr']
-};
-function normBone(n) { return String(n || '').toLowerCase().replace(/^mixamorig:?/, '').replace(/_\d+$/, '').replace(/[^a-z0-9]/g, ''); }
-function boneIndex(root) {
-  const byName = {};
-  root.traverse(o => { if (o.isBone) { const n = normBone(o.name); if (n && !byName[n]) byName[n] = o; } });
-  return byName;
-}
-function pickBone(idx, patterns) {
-  for (const p of patterns) if (idx[p]) return idx[p];
-  for (const p of patterns) for (const k in idx) if (k.indexOf(p) === 0) return idx[k];
-  return null;
-}
-function logicalBones(root) {
-  const idx = boneIndex(root), out = {};
-  for (const k in LOGICAL) out[k] = pickBone(idx, LOGICAL[k]);
-  return out;
-}
-function captureRest(root) {
-  root.traverse(o => { if (o.isBone && !o.userData.__rest) o.userData.__rest = o.quaternion.clone(); });
-}
 function retargetHumanoid(clip, srcRoot, dstRoot) {
   const src = boneIndex(srcRoot), dstLog = logicalBones(dstRoot), tracks = [];
   for (const t of clip.tracks) {
@@ -1983,7 +1958,7 @@ function configureHero(gltf, sourceName) {
   window.__heroRest = {}; for (const k in heroBones) { if (heroBones[k] && heroBones[k].quaternion) window.__heroRest[k] = heroBones[k].quaternion.clone(); }
   window.__heroBones = heroBones;
   { const ft = []; m.traverse(o => { if (o.isBone && /foot|toe|ball|ankle/i.test(o.name || '')) ft.push(o); }); window.__heroFeet = ft.length ? ft : null; }
-  heroFlex = flexAxes(heroBones);
+  heroFlex = flexAxesOf(heroBones, THREE);
   visualRoot.visible = true;
   visualRoot.add(m);
   // Keep the reference character's original clothing silhouette; no floating
@@ -3378,25 +3353,6 @@ let actionBusy = false, snapCam = false, flashOn = false, wasSt = false, isProne
 let heroFlex = {};
 // Hinge axis for each knee and ankle, measured once from the rig itself so the
 // bend goes the right way on any skeleton instead of guessing an axis.
-function flexAxes(bones) {
-  const out = {};
-  const wp = o => { const p = new THREE.Vector3(); o.getWorldPosition(p); return p; };
-  const pairs = [['thigh_l', 'calf_l', 'foot_l'], ['thigh_r', 'calf_r', 'foot_r'], ['upperarm_l', 'forearm_l', 'hand_l'], ['upperarm_r', 'forearm_r', 'hand_r']];
-  for (const [t, c, f] of pairs) {
-    if (!bones[t] || !bones[c]) continue;
-    const hip = wp(bones[t]), knee = wp(bones[c]);
-    let ax = new THREE.Vector3();
-    if (bones[f]) { const ankle = wp(bones[f]); ax.copy(knee).sub(hip).cross(ankle.clone().sub(knee)); }
-    if (ax.length() < 1e-4) ax.set(1, 0, 0);
-    ax.normalize();
-    for (const [k, b] of [[t, bones[t]], [c, bones[c]], [f, bones[f]]]) {
-      if (!b) continue;
-      const q = new THREE.Quaternion(); b.getWorldQuaternion(q); q.invert();
-      out[k] = ax.clone().applyQuaternion(q).normalize();
-    }
-  }
-  return out;
-}
 let legPh = 0, airTuck = 0; const _wv = new THREE.Vector3();
 // scratch for the arm settle pass
 const _wv2 = new THREE.Vector3(), _want = new THREE.Vector3(), _axis = new THREE.Vector3();
