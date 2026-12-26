@@ -256,3 +256,9 @@ Bug found and fixed on the way: flat ground objects were placed with terrainH(),
 ground is an 8.3 m grid, so the height function and the visible surface differ by tens of centimetres
 and the page sank into the ground. There is now a groundY() raycast against the real terrain mesh,
 and the page, the slab and the footprints use it.
+
+## Trail content pass (الدرب بقى مليان حاجات)
+- `trailTowerGeo()`: برج حجر ٤ مداميك مشترك، كل الكيرنز على الدرب بقت بتستخدمه بدل الصناديق. `TRAIL_STEP = 30` → **344 كيرن** على الدرب كله.
+- `buildTrailProps(pts)`: **115** علامة طريق (برج ×1.35 وكل تالت واحد عليه غطا مدهّب)، **260** شقفة فخار instanced، **86** مشعل منطفئ. متاح كـ `window.__trailProps`.
+- سلسلة الدرب بقت `[START, {lure.x,lure.z}, ...POINTS]` فالطوب بيمشي ورا النار، و`buildLure()` بقى قبل `buildTrail()`.
+- كيرنز الدرب والأماكن المسماة بقت بتقعد بـ `gridY()` (bilinear على شبكة التضاريس المرسومة 8.3م) بدل `terrainH()`.

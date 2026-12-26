@@ -547,6 +547,20 @@ function buildTerrain() {
 // the rendered ground is a 8.3 m grid, so terrainH() and the surface you actually see can
 // differ by tens of centimetres. Anything that lies flat on the ground is placed with a
 // raycast against the real mesh instead of the height function.
+// the terrain mesh is a regular grid over a 3000 m square, so the surface actually drawn
+// between vertices is the bilinear interpolation of terrainH() at the grid corners. Props
+// lying flat on the sand need that, not the analytic function.
+const TERRAIN_GRID = { x0: -100 - 1500, z0: 370 - 1500, step: 3000 / 360, seg: 360 };
+function gridY(x, z) {
+  const G = TERRAIN_GRID;
+  const fx = (x - G.x0) / G.step, fz = (z - G.z0) / G.step;
+  const i = Math.floor(fx), j = Math.floor(fz);
+  if (i < 0 || j < 0 || i >= G.seg || j >= G.seg) return terrainH(x, z);
+  const tx = fx - i, tz = fz - j;
+  const x0 = G.x0 + i * G.step, z0 = G.z0 + j * G.step, x1 = x0 + G.step, z1 = z0 + G.step;
+  const h00 = terrainH(x0, z0), h10 = terrainH(x1, z0), h01 = terrainH(x0, z1), h11 = terrainH(x1, z1);
+  return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
+}
 const _downRay = new THREE.Raycaster();
 const _downDir = new THREE.Vector3(0, -1, 0);
 function groundY(x, z) {
@@ -1118,7 +1132,7 @@ const markMat = new THREE.MeshStandardMaterial({ color: 0xc9a25a, roughness: .6,
 function buildPoints() {
   for (const p of POINTS) {
     const g = new THREE.Group();
-    const y = terrainH(p.x, p.z);
+    const y = gridY(p.x, p.z);
     g.position.set(p.x, y, p.z);
     // a low cairn of stacked stones, waist high, so it reads without a floating icon
     const base = new THREE.Mesh(new THREE.CylinderGeometry(.85, 1.05, .35, 7), stoneMat);
@@ -1142,22 +1156,36 @@ function buildPoints() {
 
 // A denser trail of small cairns between the named places, about one every 75 m,
 // so the plateau has something to follow instead of empty sand.
-const TRAIL_STEP = 55;
+const TRAIL_STEP = 30;
 const START = { x: -1200, z: 220 };   // where the explorer opens his eyes
-function buildTrail() {
-  const geo = new THREE.BufferGeometry();
-  const parts = [];
-  const stone = (w, h, d, x, y, z, ry) => {
-    const b = new THREE.BoxGeometry(w, h, d);
-    b.rotateY(ry); b.translate(x, y, z); return b;
+// a tower of four stacked stones: each course is a squashed boulder turned a little, so the
+// silhouette is a hand-built cairn the way people actually mark a path, not a post
+function trailTowerGeo() {
+  const tower = [];
+  const course = (w, h, d, y, ry, seed) => {
+    const g2 = new THREE.IcosahedronGeometry(1, 1);
+    const a2 = g2.attributes.position;
+    for (let i = 0; i < a2.count; i++) {
+      const x = a2.getX(i), yy = a2.getY(i), z = a2.getZ(i);
+      const k = 0.78 + 0.34 * vnoise(x * 2.4 + seed, z * 2.6 - seed);
+      a2.setXYZ(i, x * k * w, yy * k * h, z * k * d);
+    }
+    g2.rotateY(ry); g2.translate(0, y, 0); g2.computeVertexNormals();
+    tower.push(g2);
   };
-  parts.push(stone(.55, .22, .45, 0, .11, 0, .2));
-  parts.push(stone(.42, .20, .36, .03, .31, -.02, -.4));
-  parts.push(stone(.30, .18, .26, -.02, .49, .03, .7));
-  const merged = mergeGeometries(parts);
-  const trailMat = new THREE.MeshStandardMaterial({ color: 0x8e8069, roughness: .96 });
+  course(0.44, 0.30, 0.42, 0.22, 0.3, 1.1);
+  course(0.37, 0.26, 0.35, 0.62, -0.5, 2.7);
+  course(0.29, 0.22, 0.28, 0.98, 0.9, 4.3);
+  course(0.20, 0.16, 0.19, 1.26, 0.2, 5.9);
+  return mergeGeometries(tower);
+}
+
+function buildTrail() {
+  const merged = trailTowerGeo();
+  const trailMat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xc2b394, roughness: .97 });
   let count = 0;
-  const chain = [START, ...POINTS];
+  const pts = [];
+  const chain = [START, { x: window.__lure.x, z: window.__lure.z }, ...POINTS];
   for (let i = 0; i < chain.length; i++) {
     const a = chain[i], b = chain[(i + 1) % chain.length];
     const dx = b.x - a.x, dz = b.z - a.z;
@@ -1168,14 +1196,77 @@ function buildTrail() {
       const jx = Math.sin(i * 12.9 + k * 4.7) * 9, jz = Math.cos(i * 7.3 + k * 5.1) * 9;
       const x = a.x + dx * t + jx, z = a.z + dz * t + jz;
       const m = new THREE.Mesh(merged, trailMat);
-      m.position.set(x, terrainH(x, z), z);
+      m.position.set(x, gridY(x, z) - 0.06, z);
       m.rotation.y = (i * 1.7 + k) % 6.28;
       m.castShadow = true; m.receiveShadow = true;
       scene.add(m);
+      pts.push({ x, z });
       count++;
     }
   }
   window.__trailCount = count;
+  buildTrailProps(pts);
+}
+
+// Content along the trail: a taller waymarker with a gilded cap on every fourth cairn, so the
+// line of stones has a rhythm; pottery and flint dropped beside it; and burnt-out torches
+// stuck in the sand every few hundred metres, the people who walked this way before you.
+function buildTrailProps(pts) {
+  if (!pts.length) return;
+  const mGeo = trailTowerGeo(); mGeo.scale(1.35, 1.35, 1.35);
+  const mMat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xc6b697, roughness: .98 });
+  const cGeo = new THREE.BoxGeometry(0.19, 0.05, 0.17);
+  const cMat = new THREE.MeshStandardMaterial({ color: 0xa8813c, metalness: .5, roughness: .4 });
+  let markers = 0;
+  for (let i = 0; i < pts.length; i += 3) {
+    const p = pts[i], y = gridY(p.x, p.z);
+    const mk = new THREE.Mesh(mGeo, mMat);
+    mk.position.set(p.x, y - 0.05, p.z); mk.rotation.y = rnd() * 6.28;
+    mk.castShadow = mk.receiveShadow = true; scene.add(mk);
+    const cp = new THREE.Mesh(cGeo, cMat);
+    cp.position.set(p.x, y + 1.44, p.z); cp.rotation.y = mk.rotation.y;
+    cp.castShadow = true; scene.add(cp);
+    markers++;
+  }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+  // sherds and flakes
+  const sherdGeo = new THREE.BoxGeometry(0.15, 0.035, 0.19);
+  const sherdMat = new THREE.MeshStandardMaterial({ color: 0x8d5c42, roughness: .92 });
+  const NS = 260, sherds = new THREE.InstancedMesh(sherdGeo, sherdMat, NS);
+  let ns = 0;
+  for (let i = 0; i < NS; i++) {
+    const p = pts[(rnd() * pts.length) | 0];
+    const a = rnd() * 6.283, r = 0.7 + rnd() * 4.8;
+    const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+    pos.set(x, gridY(x, z) + 0.022, z);
+    q.setFromEuler(new THREE.Euler(0, rnd() * 6.283, 0));
+    const k = 0.7 + rnd() * 1.2;
+    sc.set(k, 1, k * (0.7 + rnd() * 0.7));
+    m4.compose(pos, q, sc); sherds.setMatrixAt(ns++, m4);
+  }
+  sherds.count = ns; sherds.instanceMatrix.needsUpdate = true; sherds.receiveShadow = true;
+  scene.add(sherds);
+  // burnt-out torches
+  const shaftGeo = new THREE.CylinderGeometry(0.045, 0.06, 1.5, 6); shaftGeo.translate(0, 0.75, 0);
+  const shaftMat = new THREE.MeshStandardMaterial({ color: 0x3b2e20, roughness: .95 });
+  const headGeo = new THREE.CylinderGeometry(0.085, 0.055, 0.24, 7); headGeo.translate(0, 1.6, 0);
+  const headMat = new THREE.MeshStandardMaterial({ color: 0x171310, roughness: 1 });
+  const spots = [];
+  for (let i = 2; i < pts.length; i += 4) spots.push(pts[i]);
+  const shafts = new THREE.InstancedMesh(shaftGeo, shaftMat, spots.length);
+  const heads = new THREE.InstancedMesh(headGeo, headMat, spots.length);
+  spots.forEach((p, i) => {
+    const a = rnd() * 6.283, r = 1.0 + rnd() * 1.2;
+    const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+    pos.set(x, gridY(x, z) - 0.08, z);
+    q.setFromEuler(new THREE.Euler((rnd() - .5) * 0.16, rnd() * 6.283, (rnd() - .5) * 0.16));
+    sc.set(1, 0.9 + rnd() * 0.25, 1);
+    m4.compose(pos, q, sc); shafts.setMatrixAt(i, m4); heads.setMatrixAt(i, m4);
+  });
+  shafts.instanceMatrix.needsUpdate = true; heads.instanceMatrix.needsUpdate = true;
+  shafts.castShadow = heads.castShadow = true;
+  scene.add(shafts); scene.add(heads);
+  window.__trailProps = { markers, sherds: ns, torches: spots.length };
 }
 
 // The lure: a burning brazier about 150 m from the start point, on the line toward
@@ -1527,8 +1618,8 @@ addEventListener('resize', () => {
 
 // capture / debug API
 buildPoints();
-buildTrail();
 buildLure();
+buildTrail();
 buildLureStory();
 loadBody();
 
