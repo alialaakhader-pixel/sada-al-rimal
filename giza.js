@@ -2382,14 +2382,15 @@ function endNight(kind) {
   if (END.state) return;
   END.state = kind;
   started = false;
+  document.body.classList.add('hud');   // شاشة النهاية تبقى نضيفة من غير خط الهدف والساعة
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) { }
   const box = $('end');
   if (box) {
     const t = kind === 'win' ? 'دخلت' : (kind === 'dawn' ? 'طلع الفجر' : 'مسكك حارس');
     const sub = kind === 'win'
       ? 'الباب اللي تحت خوفو فتح قبل الفجر، ودخلت جواه. الليلة خلصت لصالحك.'
-      : (kind === 'dawn' ? 'الشمس طلعت والليلة خلصت، والباب لسه مقفول.'
-                         : 'حارس شافك ومسكك. الليلة خلصت هنا.');
+      : (kind === 'dawn' ? 'الشمس طلعت والليلة خلصت، والباب لسه مقفول. المرة الجاية اجري في المسافات الطويلة.'
+                         : 'حارس شافك ومسكك. لو حارس قرب منك، ارمي طوبة بعيد وهو هيروح ناحيتها وتسيب المكان.');
     const et = box.querySelector('.etitle'), es = box.querySelector('.esub');
     if (et) et.textContent = t;
     if (es) es.textContent = sub;
