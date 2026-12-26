@@ -2038,7 +2038,7 @@ function configureHero(gltf, sourceName) {
   window.__heroBoneCount=0;
   window.__charLoaded=clips.length;
   window.__heroLoaded = true;
-  try { window.__dbg = { THREE, scene, camera, renderer, player, hero: m, footLock: () => footLockTick(1 / 60), procLegs: () => procLegs(1 / 60) }; } catch (e) { }
+  try { window.__dbg = { THREE, scene, camera, renderer, player, hero: m, footLock: () => footLockTick(1 / 60), procLegs: () => procLegs(1 / 60), armOverlay: (d) => armOverlay(d), armFix: () => (armFix || []).length }; } catch (e) { }
   window.__heroSource = sourceName;
   window.__charLoaded = clips.length;
   console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
@@ -3458,18 +3458,20 @@ let attackAnimT = 0;
 function armOverlay(dt) {
   if (!heroBones || !heroFlex || isProne) return;
   const moving = (window.__kareemWalkSpeed || 0) > .05;
-  const phase = legPh;
-  const swing = moving ? Math.sin(phase) * ((window.__kareemWalkSpeed || 0) > 3.4 ? .34 : .23) : 0;
+  const v = window.__kareemWalkSpeed || 0;
+  const proc = moving && window.__procLegs;
+  const phase = proc ? _pg.ph * Math.PI * 2 : legPh;
+  const swing = moving ? Math.sin(phase) * (proc ? (v > 3 ? .52 : .26) : (v > 3.4 ? .34 : .23)) : 0;
   const attack = attackAnimT > 0 ? Math.sin((1 - attackAnimT / .48) * Math.PI) : 0;
   const put = (key, angle) => {
     const b = heroBones[key], axis = heroFlex[key];
     if (!b || !axis || !b.userData.__rest) return;
     b.quaternion.copy(b.userData.__rest).multiply(_rq.setFromAxisAngle(axis, angle));
   };
-  put('upperarm_l', swing);
-  put('upperarm_r', -swing - attack * 1.05);
-  put('forearm_l', moving ? .10 : .04);
-  put('forearm_r', .16 + attack * .48);
+  put('upperarm_l', -swing);
+  put('upperarm_r', swing - attack * 1.05);
+  put('forearm_l', proc ? (v > 3 ? .85 : .28) : (moving ? .10 : .04));
+  put('forearm_r', (proc ? (v > 3 ? .85 : .28) : .16) + attack * .48);
 }
 let crawlPh = 0;
 function crawlOverlay(dt) {
@@ -3659,7 +3661,10 @@ function frame(now) {
   armOverlay(dt);
   // armOverlay rewrites the upper arms from the A-pose rest every frame, so the
   // arms-down offset has to land after it, on top of the overlay's swing.
-  if (armFix && (curAct === acts.Idle || curAct === acts.Walk)) {
+  // The A-pose correction is measured in world axes once, at the pose the hero
+  // was in when it was built. Carried into a walk it rotates about the wrong
+  // axis and throws the arm forward like a zombie, so it is only for standing.
+  if (armFix && (window.__kareemWalkSpeed || 0) <= .05 && (curAct === acts.Idle || curAct === acts.Walk)) {
     for (const [b, q] of armFix) b.quaternion.premultiply(q);
   }
   crawlOverlay(dt);
