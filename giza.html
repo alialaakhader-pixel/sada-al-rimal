@@ -32,6 +32,11 @@
     background:rgba(8,10,15,.42); padding:5px 14px; border-radius:2px; letter-spacing:1px; }
   #place{ position:absolute; top:14px; right:16px; font-size:13px; color:#d9cdb4; background:rgba(8,10,15,.42);
     padding:6px 14px; border-radius:2px; }
+  #note{ position:absolute; left:50%; bottom:92px; transform:translateX(-50%); max-width:min(600px,88vw);
+    padding:11px 18px; background:rgba(8,10,15,.62); border:1px solid rgba(230,220,200,.16);
+    border-radius:3px; color:#ece0c8; font-size:15px; line-height:1.8; text-align:center;
+    opacity:0; transition:opacity .9s ease; pointer-events:none; backdrop-filter:blur(3px); }
+  #note.on{ opacity:1; }
   #load{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#0a0d14;
     color:var(--dim); font-size:15px; transition:opacity .6s; }
   #load.off{ opacity:0; pointer-events:none; }
@@ -65,6 +70,7 @@
       <button class="btn ghost" id="cont" style="display:none">متابعة</button>
     </div>
   </div>
+  <div id="note"></div>
   <div id="load">بيتحمّل الموقع…</div>
   <div id="err"></div>
 </div>

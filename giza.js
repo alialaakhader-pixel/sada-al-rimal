@@ -516,6 +516,7 @@ const matSphinx = new THREE.MeshStandardMaterial({ map: texSphinx, color: 0xd5c7
 const matApron = new THREE.MeshStandardMaterial({ map: texLime, color: 0xa89b80, roughness: 1 });
 
 // ---------------------------------------------------------------- terrain
+let terrainMesh = null;
 function buildTerrain() {
   const W = 3000, SEG = 360, cx = -100, cz = 370;
   const geo = new THREE.PlaneGeometry(W, W, SEG, SEG);
@@ -541,6 +542,19 @@ function buildTerrain() {
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: texGround, bumpMap: texGroundBump, bumpScale: 0.10, vertexColors: true, roughness: 1, metalness: 0 }));
   mesh.receiveShadow = true;
   scene.add(mesh);
+  terrainMesh = mesh;
+}
+// the rendered ground is a 8.3 m grid, so terrainH() and the surface you actually see can
+// differ by tens of centimetres. Anything that lies flat on the ground is placed with a
+// raycast against the real mesh instead of the height function.
+const _downRay = new THREE.Raycaster();
+const _downDir = new THREE.Vector3(0, -1, 0);
+function groundY(x, z) {
+  if (!terrainMesh) return terrainH(x, z);
+  _downRay.set(new THREE.Vector3(x, terrainH(x, z) + 80, z), _downDir);
+  _downRay.far = 200;
+  const hit = _downRay.intersectObject(terrainMesh, false);
+  return hit.length ? hit[0].point.y : terrainH(x, z);
 }
 
 // ---------------------------------------------------------------- pyramids
@@ -969,6 +983,116 @@ document.querySelectorAll('#tbtns b').forEach((b) => b.addEventListener('click',
   if (k === 'hud') document.body.classList.toggle('hud');
 }));
 
+// ---------------------------------------------------------------- the lure's story
+// The first thread: a folded page pinned under a stone at the brazier, and a line of
+// footprints walking away from the fire into the dark. The page carries no readable
+// letters, only ink, so nothing here depends on a font being installed.
+function noteTex() {
+  const W = 256, H = 320;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const m = 12;
+  const edge = (x0, y0, x1, y1, n) => {
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = x0 + (x1 - x0) * t + (rnd() - .5) * 7, y = y0 + (y1 - y0) * t + (rnd() - .5) * 7;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+  };
+  g.beginPath();
+  edge(m, m, W - m, m, 9); edge(W - m, m, W - m, H - m, 11);
+  edge(W - m, H - m, m, H - m, 9); edge(m, H - m, m, m, 11);
+  g.closePath();
+  g.fillStyle = '#cfbb92'; g.fill();
+  g.save(); g.clip();
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * W, y = rnd() * H, r = 6 + rnd() * 40;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, rnd() > .5 ? 'rgba(150,124,84,.20)' : 'rgba(226,210,178,.20)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+  }
+  // scorched corner
+  const bg = g.createRadialGradient(W - 18, H - 14, 4, W - 18, H - 14, 96);
+  bg.addColorStop(0, 'rgba(58,36,20,.55)'); bg.addColorStop(1, 'rgba(58,36,20,0)');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // ink
+  g.strokeStyle = 'rgba(48,32,20,.92)'; g.lineWidth = 3.0; g.lineCap = 'round';
+  let y = 40;
+  for (let block = 0; block < 5; block++) {
+    const lines = 2 + (rnd() * 3 | 0);
+    for (let l = 0; l < lines; l++) {
+      let x = 26 + rnd() * 12; const xe = W - 26 - rnd() * 46;
+      g.beginPath(); g.moveTo(x, y);
+      while (x < xe) { x += 6 + rnd() * 13; g.lineTo(x, y + (rnd() - .5) * 6.5); }
+      g.stroke(); y += 14 + rnd() * 4;
+    }
+    y += 11;
+    if (y > H - 40) break;
+  }
+  g.restore();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function footTex() {
+  const W = 64, H = 96;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(46,36,26,.8)';
+  g.beginPath(); g.ellipse(W / 2, H * .40, W * .30, H * .23, 0, 0, 6.283); g.fill();
+  g.beginPath(); g.ellipse(W / 2, H * .78, W * .24, H * .15, 0, 0, 6.283); g.fill();
+  for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(W * .5 + (i - 1.5) * W * .14, H * .11, W * .052, 0, 6.283); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+let STORY = null;
+function buildLureStory() {
+  if (!LURE || !window.__lure) return;
+  const bx = window.__lure.x, bz = window.__lure.z;
+  const nx = bx - 1.05, nz = bz + 0.85;
+  const gy = groundY(nx, nz);
+  // a flat slab of limestone to lay the page on, so it sits proud of the sand and catches
+  // the moon instead of being a dark patch on the ground
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.09, 0.8),
+    new THREE.MeshStandardMaterial({ map: texLime, color: 0xcabb9c, roughness: 1 }));
+  slab.position.set(nx, gy + 0.03, nz);
+  slab.rotation.y = 0.6; slab.castShadow = slab.receiveShadow = true; scene.add(slab);
+  const page = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.56),
+    new THREE.MeshStandardMaterial({ map: noteTex(), transparent: true, roughness: .92, side: THREE.DoubleSide }));
+  page.position.set(nx, gy + 0.085, nz);
+  page.rotation.set(-Math.PI / 2 + 0.06, 0, 0.6);
+  page.receiveShadow = true; scene.add(page);
+  const stone = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 1),
+    new THREE.MeshStandardMaterial({ map: texLime, color: 0xc3b498, roughness: 1 }));
+  stone.position.set(nx + 0.22, gy + 0.11, nz + 0.18);
+  stone.rotation.set(0.4, 1.1, 0.3); stone.castShadow = true; scene.add(stone);
+  // footprints: someone stood at the fire and walked off to the north-east
+  const fmat = new THREE.MeshBasicMaterial({ map: footTex(), transparent: true, opacity: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const fgeo = new THREE.PlaneGeometry(0.13, 0.29);
+  const dir = -0.62;
+  let px = bx + 0.7, pz = bz - 0.55;
+  for (let i = 0; i < 15; i++) {
+    px += Math.cos(dir) * 0.78; pz += Math.sin(dir) * 0.78;
+    const side = (i % 2 ? 1 : -1) * 0.17;
+    const sx = px + Math.cos(dir + Math.PI / 2) * side, sz = pz + Math.sin(dir + Math.PI / 2) * side;
+    const f = new THREE.Mesh(fgeo, fmat);
+    f.position.set(sx, groundY(sx, sz) + 0.015, sz);
+    f.rotation.set(-Math.PI / 2, 0, -dir + Math.PI / 2 + (rnd() - .5) * 0.22);
+    scene.add(f);
+  }
+  STORY = { x: nx, z: nz, seen: false, until: 0 };
+  window.__story = { note: { x: +nx.toFixed(1), z: +nz.toFixed(1) }, prints: 15 };
+}
+function storyTick() {
+  if (!STORY) return;
+  const el = $('note');
+  if (!STORY.seen && Math.hypot(player.pos.x - STORY.x, player.pos.z - STORY.z) < 7.0) {
+    STORY.seen = true; STORY.until = performance.now() + 9500;
+    if (el) { el.textContent = 'ورقة مطوية تحت حجر. الخط مش خطي… والمشعل منوّر من غير حد.'; el.classList.add('on'); }
+    window.__story.seen = true;
+  }
+  if (STORY.seen && STORY.until && performance.now() > STORY.until) {
+    STORY.until = 0; if (el) el.classList.remove('on');
+  }
+}
+
 // ---------------------------------------------------------------- the open world
 // Named places on the plateau, in metres from Khufu's base centre (+X east, -Z north).
 // The first one is the village edge the player starts near; the rest are the real
@@ -1342,6 +1466,7 @@ function frame(now) {
     bodyTick(dt, speed);
     pointsTick(dt);
     lureTick(now * 0.001);
+    storyTick();
     player.bob += dt * speed * 2.4;
     const eye = player.crouch ? 1.15 : player.eye;
     const bobY = Math.sin(player.bob) * Math.min(0.035, speed * 0.012);
@@ -1404,6 +1529,7 @@ addEventListener('resize', () => {
 buildPoints();
 buildTrail();
 buildLure();
+buildLureStory();
 loadBody();
 
 window.__giza = {

@@ -242,3 +242,17 @@ flat-shaded, so its top was a single near-horizontal facet. A low moon lights a 
 facets, smooth normals), pulled in to 5.5-11 m wide and raised to 3-6 m tall, and lightened to
 0xd4c6a8, so they read as rock knobs on the plain instead of sheets. The ground grain bump went from
 0.06 to 0.10, so the sand holds up when the camera is a few metres off it.
+
+### 2026-12-26 13:33 — the first thread of the story at the brazier
+A folded page lies on a flat slab of limestone beside the brazier, weighted by a small stone, with
+15 footprints walking away from the fire to the north-east. The page carries ink, not letters: a torn
+sheet of aged paper with a burnt corner and five blocks of scrawl drawn as strokes, so nothing in the
+scene depends on a font being installed. Within 7 m of the page the game shows one line of the
+player's own voice for nine seconds:
+"ورقة مطوية تحت حجر. الخط مش خطي… والمشعل منوّر من غير حد."
+Checked in a render: the slab, the page, the fire and two pyramids are all in one frame with the line
+on screen.
+Bug found and fixed on the way: flat ground objects were placed with terrainH(), but the rendered
+ground is an 8.3 m grid, so the height function and the visible surface differ by tens of centimetres
+and the page sank into the ground. There is now a groundY() raycast against the real terrain mesh,
+and the page, the slab and the footprints use it.
