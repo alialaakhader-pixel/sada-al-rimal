@@ -302,7 +302,7 @@ function footPrintTex() {
 // مسار أقدام على الرمل من الباب للبرا: بيتحط على الأرض المرسومة نفسها
 function layFootprints() {
   const tex = footPrintTex();
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.5, color: 0x9a8a70, blending: THREE.NormalBlending });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.42, alphaTest: 0.012, color: 0x8d7d64, blending: THREE.NormalBlending });
   const geo = new THREE.PlaneGeometry(0.42, 0.62);
   const N = 46;
   const path = [];
@@ -922,7 +922,7 @@ function rockGeo(seed) {
 }
 function scatterRocks() {
   const geo = rockGeo(3.7);
-  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xd0c1a2, roughness: 1 });
+  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xcabb9c, roughness: 1 });
   const N = 1500, inst = new THREE.InstancedMesh(geo, mat, N);
   inst.castShadow = inst.receiveShadow = true;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
@@ -931,8 +931,11 @@ function scatterRocks() {
     const c = centres[(rnd() * centres.length) | 0];
     const ang = rnd() * 6.283, r = Math.pow(rnd(), 0.6) * c[2];
     const x = c[0] + Math.cos(ang) * r, z = c[1] + Math.sin(ang) * r;
-    const s = 0.22 + Math.pow(rnd(), 2.6) * 1.5;
-    pos.set(x, gridY(x, z) - s * 0.12, z);
+    // near the gate and the north face the player walks: pebbles and small stones only,
+    // boulders stay out at the plateau's edges so nothing reads as a slab at his feet
+    const nearWalk = Math.hypot(x, z + 120) < 85;
+    const s = nearWalk ? 0.17 + Math.pow(rnd(), 2.2) * 0.42 : 0.22 + Math.pow(rnd(), 2.6) * 1.5;
+    pos.set(x, gridY(x, z) - s * 0.18, z);
     q.setFromEuler(new THREE.Euler(rnd() * 0.4, rnd() * 6.28, rnd() * 0.4));
     sc.set(s * (0.85 + rnd() * 0.6), s * (0.62 + rnd() * 0.45), s * (0.85 + rnd() * 0.6));
     m.compose(pos, q, sc); inst.setMatrixAt(i, m);
@@ -959,6 +962,26 @@ function wornTrack() {
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xb8a884, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
   m.receiveShadow = true; scene.add(m);
 }
+// حصى صغير فعلي حوالين اللاعب وعلى مسار الباب: حجر بيتحرك ظله، مش نقط في التكستشر
+function scatterPebbles() {
+  const geo = rockGeo(2.3);
+  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xc6b696, roughness: 1 });
+  const N = 950, inst = new THREE.InstancedMesh(geo, mat, N);
+  inst.castShadow = true; inst.receiveShadow = true;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+  for (let i = 0; i < N; i++) {
+    const t = rnd();
+    const px = 6 + Math.sin(t * 2.4) * 9 + t * 26 + (rnd() - 0.5) * 52;
+    const pz = -119 - t * 74 + Math.sin(t * 3.1) * 5 + (rnd() - 0.5) * 52;
+    const s = 0.055 + Math.pow(rnd(), 2.0) * 0.19;
+    pos.set(px, gridY(px, pz) - s * 0.35, pz);
+    q.setFromEuler(new THREE.Euler(rnd() * 0.5, rnd() * 6.28, rnd() * 0.5));
+    sc.set(s * (0.9 + rnd() * 0.7), s * (0.45 + rnd() * 0.4), s * (0.9 + rnd() * 0.7));
+    m.compose(pos, q, sc); inst.setMatrixAt(i, m);
+  }
+  inst.instanceMatrix.needsUpdate = true; scene.add(inst);
+}
+scatterPebbles();
 scatterRocks();
 // bedrock pavement: wide flat limestone sheets breaking through the surface
 {
@@ -970,7 +993,7 @@ scatterRocks();
     a.setXYZ(i, x * k, y, z * k);
   }
   g.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0x9c8f75, roughness: 1, flatShading: true });
+  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xb0a287, roughness: 1, flatShading: true });
   const N = 190, inst = new THREE.InstancedMesh(g, mat, N);
   inst.castShadow = inst.receiveShadow = true;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
@@ -978,11 +1001,15 @@ scatterRocks();
   for (let i = 0; i < N; i++) {
     const c = centres[(rnd() * centres.length) | 0];
     const ang = rnd() * 6.283, r = Math.pow(rnd(), 0.55) * c[2];
-    const x = c[0] + Math.cos(ang) * r, z = c[1] + Math.sin(ang) * r;
+    let x = c[0] + Math.cos(ang) * r, z = c[1] + Math.sin(ang) * r;
+    // the north face is where the player walks: no sheets there, they read as dark plates underfoot
+    const dW = Math.hypot(x, z + 120);
+    if (dW < 165) { const k = 165 / (dW || 1); x = x * k; z = -120 + (z + 120) * k; }
     const sz = 5 + Math.pow(rnd(), 1.8) * 26;
-    pos.set(x, terrainH(x, z) - 1.1 + rnd() * 0.3, z);
+    // sit on the rendered mesh, not the smooth height function, or the sheets float as plates
+    pos.set(x, gridY(x, z) - 1.35 + rnd() * 0.2, z);
     q.setFromEuler(new THREE.Euler((rnd() - .5) * 0.05, rnd() * 6.28, (rnd() - .5) * 0.05));
-    sc.set(sz * (0.7 + rnd() * 0.6), 0.8 + rnd() * 1.6, sz * (0.7 + rnd() * 0.6));
+    sc.set(sz * (0.7 + rnd() * 0.6), 0.55 + rnd() * 0.7, sz * (0.7 + rnd() * 0.6));
     m.compose(pos, q, sc); inst.setMatrixAt(i, m);
   }
   inst.instanceMatrix.needsUpdate = true; scene.add(inst);
