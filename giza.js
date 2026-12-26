@@ -1946,6 +1946,7 @@ function gateTick() {
     const t = Math.min(1, (performance.now() - GATE.openedAt) / 2600);
     GATE.slab.position.y = 1.65 + t * 3.35;
     GATE.ring.position.y = 1.55 + t * 3.35;
+    if (t >= 0.9) { GATE.slab.visible = false; GATE.ring.visible = false; }
   }
   if (GATE.warnUntil && performance.now() > GATE.warnUntil) {
     GATE.warnUntil = 0; if (el) el.classList.remove('on');
