@@ -2037,7 +2037,7 @@ function configureHero(gltf, sourceName) {
   window.__heroBoneCount=0;
   window.__charLoaded=clips.length;
   window.__heroLoaded = true;
-  try { window.__dbg = { THREE, scene, camera, renderer, player, hero: m }; } catch (e) { }
+  try { window.__dbg = { THREE, scene, camera, renderer, player, hero: m, footLock: () => footLockTick(1 / 60) }; } catch (e) { }
   window.__heroSource = sourceName;
   window.__charLoaded = clips.length;
   console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
@@ -3347,6 +3347,49 @@ const _qA = new THREE.Quaternion(), _qP = new THREE.Quaternion(), _qPi = new THR
 // Knee and ankle flex on top of the clip: the walk keeps the knees moving and
 // the ankles roll with each stride, and the airborne phase tucks the legs
 // instead of leaving them straight.
+
+// ---- foot lock: hold the planted foot at a fixed world point (2-bone descent) ----
+const _lkP = new THREE.Vector3(), _lkQ = new THREE.Vector3();
+const _lkAx = new THREE.Vector3(1, 0, 0), _lkQq = new THREE.Quaternion();
+const _lkAnchor = { L: null, R: null };
+function footLockTick(dt) {
+  if (!window.__footLock || !heroBones) return;
+  const spd = window.__kareemWalkSpeed || 0;
+  if (spd < .15) { _lkAnchor.L = null; _lkAnchor.R = null; return; }
+  const gy = player.position.y;
+  const legs = [['thigh_l', 'calf_l', 'foot_l', 'L'], ['thigh_r', 'calf_r', 'foot_r', 'R']];
+  for (const [tn, cn, fn, key] of legs) {
+    const tb = heroBones[tn], cb = heroBones[cn], fb = heroBones[fn];
+    if (!tb || !fb) continue;
+    fb.updateWorldMatrix(true, false); fb.getWorldPosition(_lkP);
+    const planted = _lkP.y < gy + .215;
+    if (planted && !_lkAnchor[key]) _lkAnchor[key] = _lkP.clone();
+    if (!planted) { _lkAnchor[key] = null; continue; }
+    const A = _lkAnchor[key];
+    if (!A) continue;
+    for (let it = 0; it < 5; it++) {
+      fb.updateWorldMatrix(true, false); fb.getWorldPosition(_lkP);
+      const dx = A.x - _lkP.x, dz = A.z - _lkP.z;
+      if (dx * dx + dz * dz < 1e-4) break;
+      const E = .05;
+      tb.quaternion.multiply(_lkQq.setFromAxisAngle(_lkAx, E));
+      fb.updateWorldMatrix(true, false); fb.getWorldPosition(_lkQ);
+      const mx = _lkQ.x - _lkP.x, mz = _lkQ.z - _lkP.z;
+      tb.quaternion.multiply(_lkQq.setFromAxisAngle(_lkAx, -E));
+      const den = mx * mx + mz * mz;
+      if (den < 1e-10) break;
+      let a = .75 * E * (dx * mx + dz * mz) / den;
+      a = Math.max(-.055, Math.min(.055, a));
+      tb.quaternion.multiply(_lkQq.setFromAxisAngle(_lkAx, a));
+    }
+    if (cb && heroFlex[cn] && window.__kneeFix) {
+      fb.updateWorldMatrix(true, false); fb.getWorldPosition(_lkP);
+      const ey = _lkP.y - gy - .185;
+      if (Math.abs(ey) > .015) cb.quaternion.multiply(_lkQq.setFromAxisAngle(heroFlex[cn], Math.max(-.09, Math.min(.09, -ey * .9))));
+    }
+  }
+}
+
 function legOverlay(dt) {
   if (!heroBones || isProne) return;
   const moving = (window.__kareemWalkSpeed || 0) > .05;
@@ -3371,6 +3414,7 @@ function legOverlay(dt) {
     // ankle roll only.
     turn('foot_l', -.1 * s); turn('foot_r', .1 * s);
   }
+  footLockTick(dt);
 }
 // Drive the arms from their own rest pose instead of trusting mismatched
 // retargeted arm tracks. This prevents the boy's hands being pulled behind him.
@@ -3537,10 +3581,10 @@ function frame(now) {
       stepT += dt; if (stepT > stepInt) { stepT -= stepInt; step(run); }
       if (!actionBusy) {
         if (isProne) playAct(acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle'), .16);
-        else playAct((run || speed > 2.9) ? 'Run' : 'Walk', .16);
+        else playAct((run || speed > 2.6) ? 'Run' : 'Walk', .16);
       }
-      if (acts.Walk) acts.Walk.timeScale = Math.min(2.6, Math.max(.75, speed / 1.541));
-      if (acts.Run) acts.Run.timeScale = Math.min(2.3, Math.max(.9, speed / 2.713));
+      if (acts.Walk) acts.Walk.timeScale = Math.min(2.6, Math.max(.75, speed / 1.80));
+      if (acts.Run) acts.Run.timeScale = Math.min(2.6, Math.max(.9, speed / 2.88));
       if (acts.Crawl && acts.Crawl !== acts.LieIdle) acts.Crawl.timeScale = Math.max(.78, speed / .72);
     } else if (!actionBusy) playAct(sitting && acts.Sit ? 'Sit' : (isProne ? (acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle')) : 'Idle'), .22);
     player.position.y -= lastJy;

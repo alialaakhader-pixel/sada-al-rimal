@@ -54,3 +54,14 @@ checking terrain seams, the pyramid collision edge and the Sphinx enclosure rim.
 - The hip swing axis is the thigh bone local X (1,0,0); the flexAxes hinge is the knee axis.
 - No playback rate removes the slide with these clips. Next: a stance-phase foot lock
   (anchor the foot in world space during contact and drive the thigh to hold it).
+
+### Foot lock attempt, 2026-12-26 (measured)
+- Implemented a Jacobian foot lock (anchor the planted foot in world space, descend the thigh about its local X,
+  optional knee fix). Gated behind window.__footLock, default OFF.
+- Result at 4 m/s on the Run clip: the foot's forward drift during contact drops from 0.153 to 0.126 m per frame
+  (18% better), i.e. it does not hold. Reason: at ts 1.39 the clip's foot is below the contact threshold for
+  only ~2 frames (0.033 s), so the stance window is 0.13 m of body travel. There is nothing to lock.
+- Geometric conclusion: the clips' contact duty (59% walk / 46% run) times the cycle at the speed needed gives a
+  stance travel of 0.8-1.6 m against a 0.9 m leg reach, and the contact itself is short. These in-place clips
+  cannot produce a planted foot at 4-7 m/s.
+- Next: procedural leg gait (stance ramp + knee) driven by speed, clip kept for the upper body.
