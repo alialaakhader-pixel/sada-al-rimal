@@ -1660,6 +1660,8 @@ function collide(p) {
   p.z = Math.max(370 - lim, Math.min(370 + lim, p.z));
 }
 
+const CAM = { pos: new THREE.Vector3(), look: new THREE.Vector3(), init: false };
+const CAM_TMP = new THREE.Vector3();
 let started = false, t0 = performance.now(), last = t0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1703,10 +1705,35 @@ function frame(now) {
     }
     const eye = player.crouch ? 1.15 : player.eye;
     const bobY = Math.sin(player.bob) * Math.min(0.035, speed * 0.012);
-    // third person: the camera sits behind and above the body, aimed at its chest
-    const camD = 4.9, camH = 2.35;
-    camera.position.set(player.pos.x + Math.sin(player.yaw) * camD, player.pos.y + camH + bobY, player.pos.z + Math.cos(player.yaw) * camD);
-    camera.lookAt(player.pos.x, player.pos.y + (player.crouch ? .95 : 1.18), player.pos.z);
+    // third person: behind and above the body, smoothed, kept out of the sand and the pyramids
+    const camD = 4.9, camH = 2.05;
+    let tx = player.pos.x + Math.sin(player.yaw) * camD;
+    let tz = player.pos.z + Math.cos(player.yaw) * camD;
+    let ty = player.pos.y + camH + bobY;
+    const gy = Math.max(gridY(tx, tz), groundY(tx, tz));
+    if (ty < gy + 0.55) ty = gy + 0.55;
+    for (const k in SITE) {
+      const p = SITE[k]; if (!p.col) continue;
+      const dx = Math.abs(tx - p.x), dz = Math.abs(tz - p.z);
+      const m = Math.max(dx, dz);
+      if (m < p.col.hw) {
+        const top = (p.plat || 0) + p.col.h * (1 - m / p.col.hw);
+        if (ty < top + 0.6) {
+          tx = player.pos.x + Math.sin(player.yaw) * camD * 0.55;
+          tz = player.pos.z + Math.cos(player.yaw) * camD * 0.55;
+          ty = player.pos.y + camH * 0.9;
+        }
+      }
+    }
+    if (!CAM.init) { CAM.pos.set(tx, ty, tz); CAM.init = true; }
+    const ck = 1 - Math.pow(0.0009, dt);
+    CAM.pos.lerp(CAM_TMP.set(tx, ty, tz), ck);
+    camera.position.copy(CAM.pos);
+    // لو الكاميرا اتقرّبت قوي من الجسم، نخفي الجسم عشان ما نشوفش ضهره
+    const camNear = CAM.pos.distanceTo(player.pos);
+    if (BODY.root) BODY.root.visible = camNear > 2.3;
+    CAM.look.lerp(CAM_TMP.set(player.pos.x, player.pos.y + (player.crouch ? 1.05 : 1.35), player.pos.z), Math.min(1, ck * 1.7));
+    camera.lookAt(CAM.look);
     camera.rotateX(player.pitch);
     // moon shadow follows the player
     moon.position.set(player.pos.x + MOON_DIR.x * 500, player.pos.y + MOON_DIR.y * 500, player.pos.z + MOON_DIR.z * 500);
@@ -1736,6 +1763,7 @@ function frame(now) {
 function setPose(x, z, yaw, pitch = 0.02) {
   player.pos.set(x, terrainH(x, z), z); player.yaw = yaw; player.pitch = pitch;
   player.vel.set(0, 0, 0);
+  CAM.init = false; CAM.look.set(x, player.pos.y + 1.35, z);
 }
 function begin(x, z, yaw, pitch) {
   if (x !== undefined) setPose(x, z, yaw, pitch);
