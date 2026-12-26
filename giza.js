@@ -1006,10 +1006,13 @@ function noteTex() {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   const m = 12;
+  // one continuous outline: moveTo only on the very first point, or the four edges
+  // become four separate subpaths and fill() leaves the page hollow
+  let started = false;
   const edge = (x0, y0, x1, y1, n) => {
     for (let i = 0; i <= n; i++) {
       const t = i / n, x = x0 + (x1 - x0) * t + (rnd() - .5) * 7, y = y0 + (y1 - y0) * t + (rnd() - .5) * 7;
-      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      if (!started) { g.moveTo(x, y); started = true; } else g.lineTo(x, y);
     }
   };
   g.beginPath();
@@ -1104,6 +1107,163 @@ function storyTick() {
   }
   if (STORY.seen && STORY.until && performance.now() > STORY.until) {
     STORY.until = 0; if (el) el.classList.remove('on');
+  }
+}
+
+// ---------------------------------------------------------------- the second thread
+// The prints out of the brazier walk north-east and stop at a snapped stake: a torn
+// half page tied to it, a lamp dropped on its side, and a drag furrow in the sand that
+// runs on past the stake. Read in order the two threads say someone was carried away.
+let STORY2 = null;
+function tornPageGeo() {
+  const pts = [[-0.17, -0.23], [0.17, -0.23]];
+  for (let i = 1; i <= 4; i++) pts.push([0.17 + (rnd() - .5) * .014, -0.23 + i * 0.107]);
+  // ragged top with a deep tear, right to left
+  pts.push([0.163, 0.222], [0.09, 0.21], [0.025, 0.095], [-0.025, 0.205], [-0.105, 0.226], [-0.17, 0.205]);
+  for (let i = 1; i <= 3; i++) pts.push([-0.17 - (rnd() - .5) * .014, 0.205 - i * 0.145]);
+  const sh = new THREE.Shape();
+  sh.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+  sh.closePath();
+  const g = new THREE.ShapeGeometry(sh);
+  // a slight curl so it is not a flat card
+  const pa = g.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    const x = pa.getX(i), y = pa.getY(i);
+    pa.setZ(i, 0.045 * Math.cos(x * 9.0) + 0.03 * (y + 0.23));
+  }
+  pa.needsUpdate = true; g.computeVertexNormals();
+  // ShapeGeometry hands back UVs in shape units, so normalise them over the bounding
+  // box or the page samples one dark corner of the texture and reads as a black card
+  g.computeBoundingBox();
+  const bb = g.boundingBox, sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y;
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (pa.getX(i) - bb.min.x) / sx, (pa.getY(i) - bb.min.y) / sy);
+  }
+  uv.needsUpdate = true;
+  return g;
+}
+function woodTex() {
+  const W = 64, H = 256;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#4a3826'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 90; i++) {
+    const x = rnd() * W, w = 1 + rnd() * 3;
+    g.strokeStyle = 'rgba(' + (24 + rnd() * 30 | 0) + ',' + (18 + rnd() * 20 | 0) + ',' + (12 + rnd() * 14 | 0) + ',' + (0.25 + rnd() * 0.45).toFixed(2) + ')';
+    g.lineWidth = w;
+    g.beginPath();
+    let cx = x;
+    for (let y = 0; y <= H; y += 10) { cx += (rnd() - .5) * 4; if (y === 0) g.moveTo(cx, y); else g.lineTo(cx, y); }
+    g.stroke();
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = rnd() * W, y = rnd() * H, r = 2 + rnd() * 4;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r * 2.6);
+    grd.addColorStop(0, 'rgba(18,12,8,.85)'); grd.addColorStop(1, 'rgba(18,12,8,0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(x, y, r * 2.6, 0, 6.283); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function furrowTex() {
+  const W = 96, H = 512;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  for (let i = 0; i < 200; i++) {
+    const y = rnd() * H, x = W * .5 + (rnd() - .5) * W * .52;
+    const r = 8 + rnd() * 26;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, 'rgba(38,28,18,' + (0.06 + rnd() * 0.12).toFixed(3) + ')');
+    grd.addColorStop(1, 'rgba(38,28,18,0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+  }
+  g.strokeStyle = 'rgba(30,22,14,.30)'; g.lineWidth = 3;
+  for (const off of [-0.11, 0.10]) {
+    g.beginPath();
+    for (let y = 0; y <= H; y += 12) {
+      const x = W * (.5 + off) + (rnd() - .5) * 6;
+      if (y === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function buildSecondThread() {
+  if (!window.__lure) return;
+  const b = window.__lure, dir = -0.62;
+  const dx = Math.cos(dir), dz = Math.sin(dir);
+  const sx = b.x + dx * 56, sz = b.z + dz * 56;
+  const gy = groundY(sx, sz);
+  // snapped stake, leaning away from the walker
+  const wood = new THREE.MeshStandardMaterial({ map: woodTex(), color: 0x9a8464, roughness: .95 });
+  const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.068, 1.34, 7), wood);
+  stake.position.set(sx, gy + 0.60, sz);
+  stake.rotation.set(0.13 * dz, 0.4, -0.13 * dx);
+  stake.castShadow = true; scene.add(stake);
+  const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.22, 6), wood);
+  stump.position.set(sx + 0.34, groundY(sx + 0.34, sz - 0.2) + 0.08, sz - 0.2);
+  stump.rotation.set(0.1, 1.2, 1.35); stump.castShadow = true; scene.add(stump);
+  // the torn page tied to it
+  const paper = noteTex();
+  const page = new THREE.Mesh(tornPageGeo(),
+    new THREE.MeshStandardMaterial({
+      map: paper, roughness: .92, side: THREE.DoubleSide, color: 0xdfd2b8,
+      emissive: 0xffffff, emissiveMap: paper, emissiveIntensity: 0.34
+    }));
+  page.position.set(sx + dx * 0.05, gy + 0.95, sz + dz * 0.05);
+  page.rotation.set(-0.06, Math.atan2(dx, dz) + Math.PI, 0.05);
+  page.castShadow = true; scene.add(page);
+  // a lamp dropped on its side, mouth toward the stake
+  const clay = new THREE.MeshStandardMaterial({ color: 0x8d6a4a, roughness: .9, flatShading: true });
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.075, 9), clay);
+  const lx = sx - 0.5, lz = sz + 0.28;
+  lamp.position.set(lx, groundY(lx, lz) + 0.09, lz);
+  lamp.rotation.set(Math.PI / 2 - 0.12, 0.7, 0.2); lamp.castShadow = true; scene.add(lamp);
+  const spout = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.13, 7), clay);
+  spout.position.set(lx + 0.11, groundY(lx, lz) + 0.1, lz - 0.02);
+  spout.rotation.set(0, 0.7, -1.35); spout.castShadow = true; scene.add(spout);
+  // drag furrow: the sand was ploughed from the prints to the stake and on past it
+  const N = 48, half = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const fx = b.x + dx * (10 + t * 62), fz = b.z + dz * (10 + t * 62);
+    const w = (0.42 - t * 0.16) * (0.55 + 0.45 * Math.abs(Math.sin(t * 7.3)));
+    half.push({ x: fx, z: fz, w, y: groundY(fx, fz) + 0.014 });
+  }
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const h = half[i];
+    const px = -dz, pz = dx;
+    pos.push(h.x + px * h.w, h.y, h.z + pz * h.w);
+    pos.push(h.x - px * h.w, h.y, h.z - pz * h.w);
+    uv.push(0, i / N, 1, i / N);
+    if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const fg = new THREE.BufferGeometry();
+  fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  fg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  fg.setIndex(idx); fg.computeVertexNormals();
+  const fur = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({
+    map: furrowTex(), transparent: true, opacity: .62, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2
+  }));
+  scene.add(fur);
+  STORY2 = { x: sx, z: sz, seen: false, until: 0 };
+  window.__story2 = { stake: { x: +sx.toFixed(1), z: +sz.toFixed(1) }, furrow: N };
+}
+function story2Tick() {
+  if (!STORY2) return;
+  const el = $('note');
+  if (!STORY2.seen && Math.hypot(player.pos.x - STORY2.x, player.pos.z - STORY2.z) < 6.5) {
+    STORY2.seen = true; STORY2.until = performance.now() + 10000;
+    if (el) { el.textContent = 'ورقة تانية مشقوقة ومربوطة على وتد مكسور. والرمل فيه خط سحب… حد كان بيجرّ حاجة من هنا.'; el.classList.add('on'); }
+    window.__story2.seen = true;
+  }
+  if (STORY2.seen && STORY2.until && performance.now() > STORY2.until) {
+    STORY2.until = 0; if (el) el.classList.remove('on');
   }
 }
 
@@ -1558,6 +1718,7 @@ function frame(now) {
     pointsTick(dt);
     lureTick(now * 0.001);
     storyTick();
+    story2Tick();
     player.bob += dt * speed * 2.4;
     const eye = player.crouch ? 1.15 : player.eye;
     const bobY = Math.sin(player.bob) * Math.min(0.035, speed * 0.012);
@@ -1621,6 +1782,7 @@ buildPoints();
 buildLure();
 buildTrail();
 buildLureStory();
+buildSecondThread();
 loadBody();
 
 window.__giza = {
