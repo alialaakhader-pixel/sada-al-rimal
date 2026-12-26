@@ -394,3 +394,6 @@ and the page, the slab and the footprints use it.
 - الملف: apk/SadaAlRimal-v139.apk — نفس التوقيع (com.sada.game، versionCode 139)، فبيتحدّث فوق اللي عنده.
 - الـAPK بقى بيفتح giza.html (كان index.html القديم)، وجواه giza.js نفسه اللي على الموقع.
 - بناء بدون gradle: rsync assets ← aapt2 compile/link -A assets ← javac -cp android.jar --release 8 ← d8 ← zip classes.dex ← zipalign ← apksigner (keystore ~/android/sada.jks).
+- **مهم للـAPK**: giza.js كان بيستورد KTX2Loader وMeshoptDecoder من CDN. الـAPK مالوش صلاحية إنترنت، فالاستيراد كان هيفشل والشاشة تبقى سودة.
+  اتصلح: MeshoptDecoder بقى محلي في lib/meshopt_decoder.module.js (الملف فيه الـwasm جواه)، وKTX2Loader اتشال (مفيش تكستشرات KTX2 في الموديل).
+  اتأكدت: الصفحة مابتعملش ولا طلب خارجي، ومفيش أخطاء، والمشهد بيرسم.

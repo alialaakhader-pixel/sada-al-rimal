@@ -5,8 +5,7 @@ import { mergeGeometries } from './lib/BufferGeometryUtils.js';
 import { SPEEDS, STAMINA, staminaTick, canSprint, advancePhase, hipAngleFor, legCurve, armCurve } from './movement.js';
 import { logicalBones, captureRest, flexAxes } from './rig.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
-import { KTX2Loader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/KTX2Loader.js';
-import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/meshopt_decoder.module.js';
+import { MeshoptDecoder } from './lib/meshopt_decoder.module.js';
 
 const $ = (id) => document.getElementById(id);
 const err = (m) => { const e = $('err'); e.textContent = (e.textContent + '\n' + m).slice(-800); console.error(m); };
@@ -1675,7 +1674,6 @@ function loadBody() {
   const ld = new GLTFLoader();
   // The character GLBs carry KTX2 textures and meshopt-compressed geometry.
   try {
-    ld.setKTX2Loader(new KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/').detectSupport(renderer));
     ld.setMeshoptDecoder(MeshoptDecoder);
   } catch (e) { console.warn('body decoders', e); }
   ld.load('assets/char/casual_walker_lod1.glb', (gltf) => {
