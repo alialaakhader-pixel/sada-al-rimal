@@ -538,7 +538,7 @@ function buildTerrain() {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: texGround, bumpMap: texGroundBump, bumpScale: 0.06, vertexColors: true, roughness: 1, metalness: 0 }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: texGround, bumpMap: texGroundBump, bumpScale: 0.10, vertexColors: true, roughness: 1, metalness: 0 }));
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
@@ -884,7 +884,7 @@ scatterRocks();
 }
 // limestone shelf and outcrops near the western viewpoint: foreground scale reference
 {
-  const shelfGeo = new THREE.IcosahedronGeometry(1, 1);
+  const shelfGeo = new THREE.IcosahedronGeometry(1, 2);
   {
     const a = shelfGeo.attributes.position;
     for (let i = 0; i < a.count; i++) {
@@ -894,8 +894,8 @@ scatterRocks();
     }
     shelfGeo.computeVertexNormals();
   }
-  const shelfMat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xc6b696, roughness: 1, flatShading: true, bumpMap: texJoint, bumpScale: 0.35 });
-  const spots = [[-1150, 205, 16, 4.5, 11], [-1120, 252, 11, 3.2, 8], [-1250, 168, 9, 2.6, 7], [-1075, 300, 20, 5.5, 13], [-985, 196, 13, 3.6, 9], [-1160, 120, 18, 4.2, 12]];
+  const shelfMat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xd4c6a8, roughness: 1, bumpMap: texJoint, bumpScale: 0.30 });
+  const spots = [[-1150, 205, 9, 5.2, 7], [-1120, 252, 6.5, 3.8, 5.5], [-1250, 168, 5.5, 3.0, 4.5], [-1075, 300, 11, 6.0, 8], [-985, 196, 7.5, 4.4, 6], [-1160, 120, 10, 5.0, 7.5]];
   for (const [x, z, sx, sy, sz] of spots) {
     const m = new THREE.Mesh(shelfGeo, shelfMat);
     const y = terrainH(x, z);

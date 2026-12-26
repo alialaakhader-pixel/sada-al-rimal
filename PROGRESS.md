@@ -233,3 +233,12 @@ look flat was the soft fill: at 700 m the two visible faces came out within a fe
 other. The moon's falloff is now baked into the geometry as a vertex tone (0.86 on the faces turned
 away, up to 1.08 on the faces turned to the moon), so the corner between two faces reads as an edge
 at any distance. The photographed face and its bump are untouched.
+
+### 2026-12-26 13:17 — the flat dark slabs were the limestone outcrops
+The dark sheets lying across the plain were the six "limestone shelf" outcrops near the western
+viewpoint: each was one IcosahedronGeometry(1,1) stretched to 16-20 m wide and only 4-5 m tall and
+flat-shaded, so its top was a single near-horizontal facet. A low moon lights a horizontal face at
+0.46, so those tops came out as black plates. They are now IcosahedronGeometry(1,2) (four times the
+facets, smooth normals), pulled in to 5.5-11 m wide and raised to 3-6 m tall, and lightened to
+0xd4c6a8, so they read as rock knobs on the plain instead of sheets. The ground grain bump went from
+0.06 to 0.10, so the sand holds up when the camera is a few metres off it.
