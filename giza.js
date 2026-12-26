@@ -456,7 +456,7 @@ moon.shadow.mapSize.set(2048, 2048);
 moon.shadow.camera.near = 1; moon.shadow.camera.far = 1400;
 moon.shadow.camera.left = -260; moon.shadow.camera.right = 260;
 moon.shadow.camera.top = 260; moon.shadow.camera.bottom = -260;
-moon.shadow.bias = -0.00025; moon.shadow.normalBias = 2.4;
+moon.shadow.bias = -0.00035; moon.shadow.normalBias = 0.7;
 scene.add(moon); scene.add(moon.target);
 
 const sunset = new THREE.DirectionalLight(0xffd2a6, 0.30);
@@ -510,7 +510,7 @@ const matLime = new THREE.MeshStandardMaterial({ map: texPyr, color: 0xeee1c4, r
 const matCasing = new THREE.MeshStandardMaterial({ map: texPyr, color: 0xfdf7e8, roughness: 0.6, metalness: 0, bumpMap: texPyrBump, bumpScale: 0.12 });
 const matGranite = new THREE.MeshStandardMaterial({ map: texGran, color: 0xb08a7a, roughness: 0.82, metalness: 0 });
 const matDark = new THREE.MeshStandardMaterial({ color: 0x201a14, roughness: 1 });
-const matEntrance = new THREE.MeshStandardMaterial({ color: 0x3a2f22, roughness: 1 });
+const matEntrance = new THREE.MeshStandardMaterial({ color: 0x1a1510, roughness: 1 });
 const matCut = new THREE.MeshStandardMaterial({ color: 0x3a3025, roughness: 1 });
 const matSphinx = new THREE.MeshStandardMaterial({ map: texSphinx, color: 0xd5c7a4, roughness: 0.98, bumpMap: texJoint, bumpScale: 0.35, side: THREE.DoubleSide, flatShading: true });
 const matApron = new THREE.MeshStandardMaterial({ map: texLime, color: 0xa89b80, roughness: 1 });
@@ -664,16 +664,16 @@ function addPyramid(p) {
   // north face openings: original entrance high, later breach lower (Khufu); gash (Menkaure)
   if (p === SITE.khufu) {
     const e1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.9, 3), matEntrance);
-    e1.position.set(-6.5, 17.4, -p.base * 0.5 * (1 - 17.4 / p.h) + 0.4); g.add(e1);
+    e1.position.set(-6.5, 17.4, -p.base * 0.5 * (1 - 17.4 / p.h) + 1.45); g.add(e1);
     const e2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 3), matEntrance);
-    e2.position.set(2.5, 10.4, -p.base * 0.5 * (1 - 10.4 / p.h) + 0.4); g.add(e2);
+    e2.position.set(2.5, 10.4, -p.base * 0.5 * (1 - 10.4 / p.h) + 1.45); g.add(e2);
   }
   if (p === SITE.menkaure) {
     // the historic north-face gash: a dark cut, distinct from the entry
     const gash = new THREE.Mesh(new THREE.BoxGeometry(17, 15, 5), matCut);
-    gash.position.set(-4, 13, -p.base * 0.5 * (1 - 13 / p.h) + 1.4); g.add(gash);
+    gash.position.set(-4, 13, -p.base * 0.5 * (1 - 13 / p.h) + 2.35); g.add(gash);
     const entry = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 3), matEntrance);
-    entry.position.set(2, 4.6, -p.base * 0.5 * (1 - 4.6 / p.h) + 0.5); g.add(entry);
+    entry.position.set(2, 4.6, -p.base * 0.5 * (1 - 4.6 / p.h) + 1.45); g.add(entry);
   }
   scene.add(g);
   p.group = g;
@@ -1796,30 +1796,68 @@ function buildGuards() {
     }
   });
   clothTex.wrapS = clothTex.wrapT = THREE.RepeatWrapping; clothTex.repeat.set(2, 2);
-  const cloak = new THREE.MeshStandardMaterial({ map: clothTex, color: 0x8a7a60, roughness: 1,
-    emissive: 0x3a2e20, emissiveMap: clothTex, emissiveIntensity: 0.55 });
-  const hoodMat = new THREE.MeshStandardMaterial({ map: clothTex, color: 0x5c5142, roughness: 1,
-    emissive: 0x2a2118, emissiveMap: clothTex, emissiveIntensity: 0.5 });
+  const cloak = new THREE.MeshStandardMaterial({ map: clothTex, color: 0x7c8496, roughness: .95,
+    emissive: 0x262e3c, emissiveIntensity: 0.75 });
+  const vestMat = new THREE.MeshStandardMaterial({ map: clothTex, color: 0x3d4453, roughness: .97,
+    emissive: 0x161b24, emissiveIntensity: 0.6 });
+  const beltMat = new THREE.MeshStandardMaterial({ color: 0x2b2319, roughness: .9 });
+  const hoodMat = new THREE.MeshStandardMaterial({ map: clothTex, color: 0xe8dcc0, roughness: 1,
+    emissive: 0x3a352c, emissiveIntensity: 0.6 });
   const skin = new THREE.MeshStandardMaterial({ color: 0x6b4a34, roughness: .95 });
   for (const beat of GUARD_BEATS) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.44, 1.44, 12), cloak);
-    body.position.y = 0.72; body.castShadow = true; g.add(body);
-    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.42, 10), cloak);
-    chest.position.y = 1.52; g.add(chest);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), skin);
-    head.position.y = 1.83; g.add(head);
-    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.34, 10), hoodMat);
-    hood.position.y = 1.9; hood.castShadow = true; g.add(hood);
-    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.52, 6), cloak);
-    armL.position.set(0.28, 1.42, 0.02); armL.rotation.z = 0.22; g.add(armL);
-    const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.52, 6), cloak);
-    armR.position.set(-0.28, 1.42, 0.02); armR.rotation.z = -0.22; g.add(armR);
-    const lant = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6),
-      new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb060, emissiveIntensity: 2.2, roughness: .6 }));
-    lant.position.set(-0.34, 1.14, 0.14); g.add(lant);
-    const lamp = new THREE.PointLight(0xffb069, 1.5, 15, 2);
-    lamp.position.copy(lant.position); g.add(lamp);
+    // جلابية: جسم مخروطي بانحناءة كتف ووسط مشدود، مش مخروط
+    const prof = [
+      [0.02, 0.00], [0.27, 0.02], [0.28, 0.18], [0.25, 0.55], [0.235, 0.92],
+      [0.25, 1.10], [0.255, 1.26], [0.225, 1.36], [0.16, 1.44], [0.075, 1.47],
+    ].map(([r, y]) => new THREE.Vector2(r, y));
+    const robe = new THREE.Mesh(new THREE.LatheGeometry(prof, 16), cloak);
+    robe.castShadow = true; robe.receiveShadow = true; g.add(robe);
+    // كتفين
+    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.278, 0.40, 16, 1, true), vestMat);
+    vest.position.y = 1.19; vest.castShadow = true; g.add(vest);
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.252, 0.256, 0.075, 16), beltMat);
+    belt.position.y = 0.99; g.add(belt);
+    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.235, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), cloak);
+    shoulders.scale.set(1, 0.55, 0.72); shoulders.position.y = 1.36; shoulders.castShadow = true; g.add(shoulders);
+    // رقبة وراس
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.09, 8), skin);
+    neck.position.y = 1.49; g.add(neck);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skin);
+    head.scale.set(0.92, 1.1, 0.95); head.position.y = 1.60; head.castShadow = true; g.add(head);
+    // طرحة: شريط ملفوف + قمة مستديرة
+    const turban = new THREE.Group();
+    for (let k = 0; k < 3; k++) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.115 - k * 0.008, 0.031, 7, 16), hoodMat);
+      band.rotation.x = Math.PI / 2; band.rotation.z = k * 0.22;
+      band.position.y = 0.015 + k * 0.043; band.castShadow = true; turban.add(band);
+    }
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.098, 12, 8), hoodMat);
+    crown.scale.set(1, 0.72, 1); crown.position.y = 0.155; crown.castShadow = true; turban.add(crown);
+    turban.position.y = 1.66; g.add(turban);
+    // دراعين بأكمام
+    const mkArm = (sgn) => {
+      const a = new THREE.Group();
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.42, 8), cloak);
+      sleeve.position.y = -0.21; sleeve.castShadow = true; a.add(sleeve);
+      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.30, 8), cloak);
+      fore.position.y = -0.55; fore.castShadow = true; a.add(fore);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), skin);
+      hand.position.y = -0.71; a.add(hand);
+      a.position.set(sgn * 0.265, 1.33, 0);
+      a.rotation.z = sgn * 0.17;
+      g.add(a);
+      return a;
+    };
+    const armL = mkArm(1), armR = mkArm(-1);
+    // فانوس في الإيد الشمال
+    const lant = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb060, emissiveIntensity: 2.6, roughness: .6 }));
+    lant.position.set(0, -0.76, 0.17); armR.add(lant);
+    const lamp = new THREE.PointLight(0xffb069, 2.6, 15, 2);
+    lamp.position.set(0, -0.76, 0.19); armR.add(lamp);
+    const fill = new THREE.PointLight(0xbfd0e8, 0.6, 7, 2);
+    fill.position.set(0, 1.45, 0.25); g.add(fill);
     const cone = new THREE.Mesh(new THREE.PlaneGeometry(GUARD_SIGHT, GUARD_SIGHT),
       new THREE.MeshBasicMaterial({ map: coneTex, transparent: true, depthWrite: false,
         blending: THREE.AdditiveBlending, opacity: .85, side: THREE.DoubleSide }));
@@ -1829,7 +1867,7 @@ function buildGuards() {
     scene.add(g);
     const y0 = Math.atan2(beat.pts[1][0] - beat.pts[0][0], beat.pts[1][1] - beat.pts[0][1]);
     GUARDS.push({ root: g, cone, beat, yaw: y0, baseYaw: y0, tgt: 1, wait: 0, alarm: 0, state: 'patrol',
-      x: beat.pts[0][0], z: beat.pts[0][1] });
+      x: beat.pts[0][0], z: beat.pts[0][1], armL, armR, robe, phase: rnd() * 6.28 });
   }
   window.__guards = { count: GUARDS.length };
 }
@@ -1922,7 +1960,12 @@ function guardTick(dt) {
         G.yaw = Math.atan2(dx, dz); G.baseYaw = G.yaw;
       }
     }
-    G.root.position.set(G.x, terrainH(G.x, G.z), G.z);
+    const moving = (G.state === 'chase') || (G.state === 'distract') || (G.state === 'patrol' && !(G.wait > 0));
+    G.phase += dt * (moving ? (G.state === 'chase' ? 9.5 : 6.2) : 1.4);
+    const sw = moving ? 0.55 : 0.10;
+    if (G.armL) { G.armL.rotation.x = Math.sin(G.phase) * sw; G.armR.rotation.x = -Math.sin(G.phase) * sw * 0.6; }
+    if (G.robe) G.robe.rotation.z = Math.sin(G.phase * 0.5) * 0.03;
+    G.root.position.set(G.x, terrainH(G.x, G.z) + (moving ? Math.abs(Math.sin(G.phase)) * 0.035 : 0), G.z);
     G.root.rotation.y = G.yaw;
     const dx = player.pos.x - G.x, dz = player.pos.z - G.z, d = Math.hypot(dx, dz);
     const reach = GUARD_SIGHT * (player.crouch ? 0.55 : 1);
@@ -1982,15 +2025,15 @@ function buildGate() {
   back.position.set(0, 1.7, 0.34); g.add(back);
   for (const sgn of [-1, 1]) {
     const jamb = new THREE.Mesh(new THREE.BoxGeometry(1.0, 3.7, 1.0), granite);
-    jamb.position.set(sgn * 1.85, 1.85, -0.12); jamb.castShadow = jamb.receiveShadow = true; g.add(jamb);
+    jamb.position.set(sgn * 1.85, 1.85, -0.12); jamb.castShadow = false; jamb.receiveShadow = true; g.add(jamb);
   }
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.95, 1.05), granite);
-  lintel.position.set(0, 3.95, -0.12); lintel.castShadow = true; g.add(lintel);
+  lintel.position.set(0, 3.95, -0.12); g.add(lintel);
   const step = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.34, 1.7), granite);
   step.position.set(0, 0.17, -0.72); step.receiveShadow = true; g.add(step);
   const slabMat = new THREE.MeshStandardMaterial({ map: texGran, color: 0xc9c3b6, roughness: .88 });
   const slab = new THREE.Mesh(new THREE.BoxGeometry(2.42, 3.16, 0.26), slabMat);
-  slab.position.set(0, 1.65, -0.30); slab.castShadow = true; g.add(slab);
+  slab.position.set(0, 1.65, -0.30); g.add(slab);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 6, 14),
     new THREE.MeshStandardMaterial({ color: 0x8a6d38, roughness: .5, metalness: .7 }));
   ring.position.set(0, 1.55, -0.46); g.add(ring);
@@ -2066,7 +2109,7 @@ window.__giza = {
   look: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   fov: (v) => { camera.fov = v; camera.updateProjectionMatrix(); },
   hideUI: () => document.body.classList.add('hud'),
-  player, keys, guardTick, decoyTick, throwDecoy,
+  player, keys, guardTick, decoyTick, throwDecoy, guards: GUARDS,
   shot: (w = 1600, h = 900) => {
     camera.position.set(player.pos.x, player.pos.y + (player.crouch ? 1.15 : player.eye), player.pos.z);
     camera.rotation.set(0, 0, 0);
