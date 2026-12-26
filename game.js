@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hipAngleFor, advancePhase, legCurve, armCurve } from './movement.js';
+import { SKILLS, SKILL_IDS, createState, train, award, effectsFor, serialize, deserialize, MAX_LEVEL, LEVEL_COST } from './skills.js';
 import { createAnubisGuardian, createMummyGuardian, createKareemFieldGear } from './models-pro.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { clone as skClone } from './lib/SkeletonUtils.js';
@@ -2649,6 +2650,38 @@ function panel(html, buttons) {
 }
 function closePanel() { uiOpen = false; $('panel').style.display = 'none'; }
 
+// ---- skills: six disciplines, five levels, paid for with discovery points ----
+let skillState = (() => { try { return deserialize(localStorage.getItem('sada.skills') || ''); } catch (e) { return createState(); } })();
+function saveSkills() { try { localStorage.setItem('sada.skills', serialize(skillState)); } catch (e) { } }
+function awardSkillPoints(n) { award(skillState, n); saveSkills(); }
+function skillsHTML() {
+  const pips = (n) => '\u25cf'.repeat(n) + '\u25cb'.repeat(Math.max(0, MAX_LEVEL - n));
+  const rows = SKILL_IDS.map((id) => {
+    const lv = skillState.levels[id] || 1, need = LEVEL_COST[lv] || 0;
+    const tail = lv >= MAX_LEVEL ? 'أقصى مستوى' : (skillState.xp[id] || 0) + '/' + need;
+    return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #c9a25a33;padding:7px 0">'
+      + '<div style="text-align:right;flex:1"><b style="color:#e8b85c">' + SKILLS[id].ar + '</b>'
+      + '<div style="font-size:12px;opacity:.72;line-height:1.4">' + SKILLS[id].desc + '</div></div>'
+      + '<div style="white-space:nowrap;text-align:center;min-width:76px"><div style="color:#e8b85c;letter-spacing:2px">' + pips(lv) + '</div>'
+      + '<div style="font-size:11px;opacity:.7">' + tail + '</div></div></div>';
+  }).join('');
+  return '<div style="font-size:20px;color:#e8b85c;margin-bottom:4px">المهارات</div>'
+    + '<div style="font-size:14px;margin-bottom:6px">نقاط متاحة: <b style="color:#ffd98a">' + skillState.points + '</b></div>' + rows;
+}
+function openSkills() {
+  const buttons = SKILL_IDS.map((id) => [SKILLS[id].ar + ' +', () => {
+    const need = (LEVEL_COST[skillState.levels[id]] || 0) - (skillState.xp[id] || 0);
+    const spend = Math.min(skillState.points, Math.max(0, need));
+    if (spend > 0) { train(skillState, id, spend); saveSkills(); sfxUI(); }
+    openSkills();
+  }]);
+  buttons.push(['إغلاق', closePanel]);
+  panel(skillsHTML(), buttons);
+}
+window.__skills = () => skillState;
+window.__awardSkillPoints = awardSkillPoints;
+window.__openSkills = openSkills;
+
 // interactables
 const things = [];
 function thing(x, z, label, fn, mesh, cond = () => true, lvl = 0) { things.push({ x, z, label, fn, mesh, cond, lvl }); }
@@ -2669,12 +2702,12 @@ const photoM = new THREE.Group();
   scene.add(photoM);
 }
 thing(2.4, 6.5, 'التقط صورة العيلة', () => {
-  S.photo = true; photoM.visible = false; objective();
+  S.photo = true; photoM.visible = false; objective(); awardSkillPoints(20);
   panel('<h3>صورة العيلة</h3>أبوك وأمك وكريم الصغير قدام البيت. وراها مكتوب بخط أبوك:<br><b>«المفتاح مستني في مكان نمت فيه كتير. والباب بيسمع الأرقام اللي بتفتكرها: <span style="color:#ffd98a;font-size:26px">٧ - ٢ - ٤</span>»</b>', [['تمام', closePanel]]); sfxPickup();
 }, photoM, () => !S.photo);
 // key
 const keyM = new THREE.Group(); { const m = new THREE.MeshStandardMaterial({ color: 0xd4a640, metalness: .8, roughness: .35, emissive: 0x332200 }); const a = new THREE.Mesh(new THREE.TorusGeometry(.07, .02, 8, 16), m), b = new THREE.Mesh(new THREE.BoxGeometry(.04, .04, .22), m); b.position.z = .17; keyM.add(a, b); keyM.position.set(-8.8, 1.0, 6.6); keyM.rotation.x = -Math.PI / 2; scene.add(keyM); }
-thing(-8.8, 6.6, 'خد المفتاح القديم من تحت المخدة', () => { S.key = true; keyM.visible = false; objective(); sub('مفتاح نحاس قديم. شكله لدرج مكتب.'); sfxPickup(); }, keyM, () => S.photo && !S.key);
+thing(-8.8, 6.6, 'خد المفتاح القديم من تحت المخدة', () => { S.key = true; keyM.visible = false; objective(); awardSkillPoints(20); sub('مفتاح نحاس قديم. شكله لدرج مكتب.'); sfxPickup(); }, keyM, () => S.photo && !S.key);
 // recorder + drawer
 const recM = prop(-8.6, -6.9, .5, .15, .3, new THREE.MeshStandardMaterial({ color: 0x222, metalness: .5, roughness: .5 }), false, .8); recM.visible = true;
 const recLed = new THREE.Mesh(new THREE.SphereGeometry(.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0x550000 })); recLed.position.set(-8.4, .98, -6.75); scene.add(recLed);
@@ -2783,7 +2816,7 @@ function openSecret() {
       clearInterval(closeCheck);
     }
   },120);
-  thing(13.5, -5, 'خد الورقة الممزقة', () => { S.note = true; mapM.visible = false; objective(); sfxPickup(); panel('<h3>ورقة ممزقة</h3>بخط أبوك، نص الصفحة مقطوع:<br><b>«...الخريطة مش في المكان اللي بيدوروا عليه. عمرها ما كانت تحت. افتكر مكتبتي اللي فوق... كتاب واحد دايمًا مش في مكانه...»</b>', [['تمام', closePanel]]); }, mapM, () => S.codeOk && !S.note);
+  thing(13.5, -5, 'خد الورقة الممزقة', () => { S.note = true; mapM.visible = false; objective(); awardSkillPoints(20); sfxPickup(); panel('<h3>ورقة ممزقة</h3>بخط أبوك، نص الصفحة مقطوع:<br><b>«...الخريطة مش في المكان اللي بيدوروا عليه. عمرها ما كانت تحت. افتكر مكتبتي اللي فوق... كتاب واحد دايمًا مش في مكانه...»</b>', [['تمام', closePanel]]); }, mapM, () => S.codeOk && !S.note);
 }
 const mapM = new THREE.Mesh(new THREE.PlaneGeometry(.7, .5), new THREE.MeshStandardMaterial({ color: 0xd8c08a, emissive: 0x4a3510, side: THREE.DoubleSide })); mapM.rotation.x = -Math.PI / 2; mapM.position.set(13.5, 1.0, -5); scene.add(mapM);
 const mapMarker = prop(13.5, -5, 1.2, .8, 1.2, wood, false);
@@ -2798,7 +2831,7 @@ thing(-3.75, -6.9, 'اسحب الكتاب الأحمر', () => {
   const z0 = lib.redBook.position.z; let t = 0; const iv = setInterval(() => { t += .06; lib.redBook.position.z = z0 + Math.min(1, t) * .22; lib.redBook.rotation.z = -Math.min(1, t) * .12; if (t >= 1) clearInterval(iv); }, 30);
   setTimeout(() => { sfxStoneDoor(); creak(); sub('حاجة اتحركت ورا الرف...', 4000); let a = 0; const iv2 = setInterval(() => { a += .02; const e = Math.min(1, a / 1.6); lib.secretPivot.rotation.y = (1 - Math.pow(1 - e, 3)) * Math.PI * .52; if (e > .35) lib.secretShelf.open = true; if (e >= 1) { clearInterval(iv2); nicheLight.intensity = 9; objective(); } }, 30); }, 700);
 }, null, () => S.note && !S.book, 1);
-thing(-3.75, -9.2, 'خد خريطة أبوك', () => { S.map = true; nicheMap.visible = false; objective(); sfxPickup(); finish(); }, null, () => S.book && !S.map, 1);
+thing(-3.75, -9.2, 'خد خريطة أبوك', () => { S.map = true; nicheMap.visible = false; objective(); awardSkillPoints(20); sfxPickup(); finish(); }, null, () => S.book && !S.map, 1);
 const wallMeshes = walls.filter(w => w.mesh && !w.mesh.userData.noCam).map(w => w.mesh);
 if (window.__camProps) { wallMeshes.push(...window.__camProps); window.__camProps = null; }
 const camBlockers = wallMeshes;
@@ -5575,7 +5608,7 @@ function doDodge(){
   const p={x:player.position.x-Math.sin(player.rotation.y)*1.7,z:player.position.z-Math.cos(player.rotation.y)*1.7};
   resolve(p); player.position.x=p.x; player.position.z=p.z; noiseBurst(.06,700,.6,.08);
 }
-addEventListener('keydown',e=>{if(e.code==='KeyV')doDodge(); if((e.code==='Escape'||e.code==='KeyP')&&started&&!uiOpen)openPause();});
+addEventListener('keydown',e=>{if(e.code==='KeyT'&&started&&!uiOpen)openSkills(); if(e.code==='KeyV')doDodge(); if((e.code==='Escape'||e.code==='KeyP')&&started&&!uiOpen)openPause();});
 function doJump() {
   if (!started || uiOpen || jy > 0 || wasSt || isProne) return;
   initAudio(); jv = 7.1; jy = .001; slowT = .28; landT = 0; sfxJump();

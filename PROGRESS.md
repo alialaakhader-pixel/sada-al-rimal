@@ -123,3 +123,15 @@ and after 0.8 s of holding it goes to sprint 7.5 while stamina lasts (drains 14/
 Crouch stays at 0.55 x walk. Measured in the browser: sprint flag flips at runHeld > 0.8,
 speed climbs 2.06 -> 6.93 m/s, stamina 100 -> 94. First-person for now; the visible body in
 giza.html is still the next step.
+
+### 2026-12-26 11:39 — skills system, first working slice
+`skills.js` (new, pure logic, no scene code): six skills - تسلل، تسلق، رمي، فتح أقفال، اختفاء،
+سبرنت - five levels each, cost 20/45/80/130 points, `train()`, `award()`, `effectsFor()` with one
+effect per skill (sneak noise 1.0 -> 0.35, climb speed 0.7 -> 1.6, throw spread 0.22 -> 0.04 rad,
+lock window 1.2 -> 3.4 s, vanish cooldown 45 -> 12 s, sprint cost 1.25 -> 0.6), plus save/load.
+Checked in node: 120 points takes sneak to level 3 (spends 65), round trip through serialize works.
+In the game: `T` opens the skills screen (reuses the existing panel), 20 points per discovery
+(photo, key, note, map), progress saved to localStorage under `sada.skills`.
+Verified in the browser: the panel renders all six skills with points and pips, and pressing
+"تسلل +" took sneak 1 -> 2 and points 120 -> 100.
+Not done yet: the effects are computed but nothing in gameplay reads them; the giza player body.
