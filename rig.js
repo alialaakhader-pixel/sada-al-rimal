@@ -8,12 +8,14 @@
 // THREE is passed in rather than imported so both pages can use the module with
 // whatever copy of three they already load.
 
+// Patterns are matched against normBone() output (lowercase, no separators), so
+// "LeftForeArm_010" becomes "leftforearm" and "thigh_L" becomes "thighl".
 export const LOGICAL = {
   hips: ['hips'], spine: ['spine'], chest: ['spine2', 'spine02', 'chest'], neck: ['neck'], head: ['head'],
-  upperarm_l: ['leftarm', 'upperarml'], forearm_l: ['leftforearm', 'lowerarml'], hand_l: ['lefthand', 'handl'],
-  upperarm_r: ['rightarm', 'upperarmr'], forearm_r: ['rightforearm', 'lowerarmr'], hand_r: ['righthand', 'handr'],
-  thigh_l: ['leftupleg', 'upperlegl'], calf_l: ['leftleg', 'lowerlegl'], foot_l: ['leftfoot', 'footl'], toe_l: ['lefttoebase', 'toesl'],
-  thigh_r: ['rightupleg', 'upperlegr'], calf_r: ['rightleg', 'lowerlegr'], foot_r: ['rightfoot', 'footr'], toe_r: ['righttoebase', 'toesr'],
+  upperarm_l: ['upperarml', 'leftarm'], forearm_l: ['forearml', 'leftforearm', 'lowerarml'], hand_l: ['handl', 'lefthand'],
+  upperarm_r: ['upperarmr', 'rightarm'], forearm_r: ['forearmr', 'rightforearm', 'lowerarmr'], hand_r: ['handr', 'righthand'],
+  thigh_l: ['thighl', 'leftupleg', 'upperlegl'], calf_l: ['calfl', 'leftleg', 'lowerlegl'], foot_l: ['footl', 'leftfoot'], toe_l: ['toel', 'lefttoebase', 'toesl'],
+  thigh_r: ['thighr', 'rightupleg', 'upperlegr'], calf_r: ['calfr', 'rightleg', 'lowerlegr'], foot_r: ['footr', 'rightfoot'], toe_r: ['toer', 'righttoebase', 'toesr'],
 };
 
 export function normBone(n) {

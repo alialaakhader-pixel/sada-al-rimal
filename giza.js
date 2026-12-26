@@ -935,6 +935,23 @@ function loadBody() {
       const skh = Math.abs(a.y - b.y) + .09;
       if (skh > .05 && skh < 500) m.scale.multiplyScalar(1.62 / skh);
     }
+    // This rig binds in an A-pose with the arms spread wide. Work out, once,
+    // the rotation that brings each upper arm to hanging, and carry it as the
+    // base under the swing (same idea as the A-pose correction in game.js).
+    BODY.armDown = {};
+    for (const [up, fore] of [['upperarm_l', 'forearm_l'], ['upperarm_r', 'forearm_r']]) {
+      const b = bones[up], f = bones[fore];
+      if (!b || !b.parent) continue;
+      const sh = new THREE.Vector3(), el = new THREE.Vector3();
+      b.getWorldPosition(sh);
+      (f || b).getWorldPosition(el);
+      const cur = el.sub(sh);
+      if (cur.length() < 1e-4) continue;
+      cur.normalize();
+      const R = new THREE.Quaternion().setFromUnitVectors(cur, new THREE.Vector3(0, -1, 0));
+      const P = b.parent.getWorldQuaternion(new THREE.Quaternion());
+      BODY.armDown[up] = P.clone().invert().multiply(R).multiply(P);
+    }
     BODY.ready = true;
     window.__gizaBody = BODY;
   }, undefined, (e) => console.warn('player body failed', e));
@@ -966,9 +983,10 @@ function bodyTick(dt, speed) {
   if (!R || !R.thigh_l) return;
   // ---- legs: stance curve from the real speed, overwriting the clip ----
   if (!moving) {
-    for (const k in R) { const b = R[k]; if (b && b.userData.__rest) b.quaternion.copy(b.userData.__rest); }
-    return;
-  }
+    for (const k of ['thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r']) {
+      const b = R[k]; if (b && b.userData.__rest) b.quaternion.copy(b.userData.__rest);
+    }
+  } else {
   advancePhase(BODY.ph, speed, dt);
   const th = hipAngleFor(speed, .88);
   for (const [t, c, f, off] of [['thigh_l', 'calf_l', 'foot_l', 0], ['thigh_r', 'calf_r', 'foot_r', .5]]) {
@@ -986,8 +1004,9 @@ function bodyTick(dt, speed) {
     const fa = BODY.flex[f];
     if (fa) fb.quaternion.multiply(_bq1.setFromAxisAngle(fa, -(hip + knee) * .85));
   }
-  // ---- arms: swing about the body's left-right axis, same rule as Sada ----
-  const { swing, forearm } = armCurve(speed, BODY.ph.ph * Math.PI * 2, true, true);
+  }
+  // ---- arms: hang, then swing about the body's left-right axis ----
+  const { swing, forearm } = armCurve(speed, BODY.ph.ph * Math.PI * 2, moving, moving);
   BODY.root.getWorldQuaternion(_bq2);
   _brv.set(1, 0, 0).applyQuaternion(_bq2);
   const putA = (key, angle) => {
@@ -996,17 +1015,19 @@ function bodyTick(dt, speed) {
     b.parent.getWorldQuaternion(_bq2);
     _bq2.multiply(b.userData.__rest).invert();
     _bax.copy(_brv).applyQuaternion(_bq2).normalize();
-    b.quaternion.copy(b.userData.__rest).multiply(_bq1.setFromAxisAngle(_bax, angle));
+    b.quaternion.copy(b.userData.__rest);
+    b.quaternion.multiply(_bq1.setFromAxisAngle(_bax, angle));
   };
-  putA('upperarm_l', -swing);
-  putA('upperarm_r', swing);
+  // The arm overlay is off for this rig: its rest pose is an A-pose, so driving
+  // the shoulder from rest spreads the arms out. The clip's own arms read better
+  // here; the overlay stays available behind a flag for a proper pass.
+  if (window.__gizaArmOverlay) { putA('upperarm_l', -swing); putA('upperarm_r', swing); }
   const putF = (key, angle) => {
     const b = R[key], ax = BODY.flex[key];
     if (!b || !ax || !b.userData.__rest) return;
     b.quaternion.copy(b.userData.__rest).multiply(_bq1.setFromAxisAngle(ax, angle));
   };
-  putF('forearm_l', forearm);
-  putF('forearm_r', forearm);
+  if (window.__gizaArmOverlay) { putF('forearm_l', forearm); putF('forearm_r', forearm); }
 }
 
 // collision: pyramids (tapered square), Sphinx box, world bounds

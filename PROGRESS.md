@@ -168,3 +168,15 @@ body's left-right axis. The GLB ships Idle and Walk only, so running reuses Walk
 faster timeScale while the legs stay procedural.
 Known rough edge: the trailing arm folds up behind the back during the walk - the forearm bend
 needs its own pass on this rig.
+
+### 2026-12-26 12:42 — giza rig fixed: real knees, arms hanging
+Two real bugs found and fixed:
+1. `rig.js` LOGICAL did not know this rig's naming (thigh_L, calf_L, forearm_L), so
+   logicalBones returned 11 of 19 bones, `flexAxes` came back empty, and the whole leg/arm
+   overlay silently returned early. The legs in the first body pass were the clip's, not
+   procedural. Patterns now cover thigh/calf/forearm/hand/toe with and without the L/R suffix.
+2. The rig binds in an A-pose, so driving the shoulder from rest spread the arms out like a
+   scarecrow. The arm overlay is now off for this rig (flag `window.__gizaArmOverlay`) and the
+   clip's own arms are used; the legs stay procedural.
+Measured after the fix (walk, body-local metres): shoulder x 0.18, elbow 0.22, hand 0.26
+(hanging, not spread - it was 0.58 before), knee at 0.52 with the foot at 0.25.
