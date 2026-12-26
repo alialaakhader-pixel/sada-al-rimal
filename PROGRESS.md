@@ -107,3 +107,12 @@ Amplitudes: walk .34 rad, fast .60 rad; forearm bend walk .38, fast .95.
 `armFix` (A-pose correction in world axes) stays limited to standing, speed <= 0.05.
 Note: earlier contact sheets never ran `armOverlay` (the probe stubbed requestAnimationFrame),
 so they showed the raw Walk clip arms, not the game. The sheet probe now calls it.
+
+### 2026-12-26 11:27 — movement.js extracted (shared)
+`movement.js` is now a plain ES module with the locomotion math and no scene code:
+SPEEDS (walk 2.2 / run 5.0 / sprint 7.5), strideFor, cycleTimeFor, hipAngleFor,
+advancePhase, legCurve, armCurve, stamina constants. `game.js` imports it and its
+procLegs/armOverlay now call it.
+Behaviour is unchanged, checked by re-running the arm sweep after the refactor:
+walk 12.6 cm, run 25.1 cm, sprint 25.0 cm, identical to before the extraction.
+`giza.js` does not use it yet; that is the next step (plus a player body in giza.html).

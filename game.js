@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hipAngleFor, advancePhase, legCurve, armCurve } from './movement.js';
 import { createAnubisGuardian, createMummyGuardian, createKareemFieldGear } from './models-pro.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { clone as skClone } from './lib/SkeletonUtils.js';
@@ -3355,27 +3356,15 @@ function procLegs(dt) {
   if (!window.__procLegs || !heroBones || !window.__heroRest || isProne) return;
   const v = window.__kareemWalkSpeed || 0;
   if (v < .05) return;
-  const S = Math.min(1.15, Math.max(.35, v * .34));
-  const T = Math.max(.22, 2 * S / v);
   const duty = .5;
-  _pg.ph = (_pg.ph + dt / T) % 1;
-  const th = Math.asin(Math.min(.92, S / (2 * _pg.L)));
+  advancePhase(_pg, v, dt);
+  const th = hipAngleFor(v, _pg.L);
   const legs = [['thigh_l', 'calf_l', 'foot_l', 0], ['thigh_r', 'calf_r', 'foot_r', .5]];
   for (const [tn, cn, fn, off] of legs) {
     const tb = heroBones[tn], cb = heroBones[cn], fb = heroBones[fn];
     if (!tb || !cb) continue;
     const p = (_pg.ph + off) % 1;
-    let hip, knee;
-    if (p < duty) {
-      const u = p / duty;
-      hip = th - 2 * th * u;
-      knee = .12 + .22 * Math.sin(Math.PI * u);
-    } else {
-      const u = (p - duty) / (1 - duty);
-      const e = u * u * (3 - 2 * u);
-      hip = -th + 2 * th * e;
-      knee = .12 + 1.05 * Math.sin(Math.PI * u);
-    }
+    const { hip, knee } = legCurve(p, th, duty);
     const R = window.__heroRest;
     if (R[tn]) tb.quaternion.copy(R[tn]);
     if (R[cn]) cb.quaternion.copy(R[cn]);
@@ -3471,7 +3460,7 @@ function armOverlay(dt) {
   const v = window.__kareemWalkSpeed || 0;
   const proc = moving && window.__procLegs;
   const phase = proc ? _pg.ph * Math.PI * 2 : legPh;
-  const swing = moving ? Math.sin(phase) * (proc ? (v > 3 ? .60 : .34) : (v > 3.4 ? .34 : .23)) : 0;
+  const { swing, forearm } = armCurve(v, phase, moving, proc);
   const attack = attackAnimT > 0 ? Math.sin((1 - attackAnimT / .48) * Math.PI) : 0;
   const put = (key, angle) => {
     const b = heroBones[key], axis = heroFlex[key];
@@ -3486,8 +3475,8 @@ function armOverlay(dt) {
   if (heroVisualRoot) _armRightW.set(1, 0, 0).applyQuaternion(heroVisualRoot.getWorldQuaternion(_axH));
   putA('upperarm_l', -swing);
   putA('upperarm_r', swing - attack * 1.05);
-  put('forearm_l', proc ? (v > 3 ? .95 : .38) : (moving ? .10 : .04));
-  put('forearm_r', (proc ? (v > 3 ? .85 : .28) : .16) + attack * .48);
+  put('forearm_l', moving ? forearm : .04);
+  put('forearm_r', (moving ? forearm : .16) + attack * .48);
 }
 let crawlPh = 0;
 function crawlOverlay(dt) {
