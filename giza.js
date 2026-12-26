@@ -40,7 +40,9 @@ const gauss = (dx, dz, r) => Math.exp(-(dx * dx + dz * dz) / (2 * r * r));
 function baseTerrain(x, z) {
   let h = 11 + fbm(x * 0.0013, z * 0.0013, 4) * 5.5 + fbm(z * 0.0019 + 31, x * 0.0019 - 17, 3) * 3.2 + fbm(x * 0.011, z * 0.011, 2) * 0.9;
   // تموجات رمل متوسطة الحجم تكسر خط الأفق المسطح
-  h += (fbm(x * 0.0062 + 11, z * 0.0054 - 7, 3) - 0.5) * 3.4;
+  h += (fbm(x * 0.0062 + 11, z * 0.0054 - 7, 3) - 0.5) * 4.6;
+  // نتوءات صغيرة (٣٠ متر تقريبًا) عشان الأرض تحت رجل اللاعب تبقى مش مستوية
+  h += (fbm(x * 0.033 - 9, z * 0.029 + 4, 2) - 0.5) * 1.1;
   h -= smoothstep(120, 620, x) * 44;                    // eastern escarpment down toward the valley
   h -= smoothstep(-160, -1500, x) * 9;                  // desert floor west
   h += 10 * gauss(x - SITE.khafre.x, z - SITE.khafre.z, 215);
@@ -278,6 +280,53 @@ function groundDetailTex() {
 
 // fire: a soft teardrop of light, white-hot core fading to orange, torn at the top so it
 // does not read as a clean circle
+// أثر قدم واحدة: بيضة مظلومة الحواف، بتتحط على الرمل كـ decal
+function footPrintTex() {
+  return canvasTex(128, (g, S) => {
+    g.clearRect(0, 0, S, S);
+    const cx = S / 2, cy = S / 2;
+    const grd = g.createRadialGradient(cx, cy + 6, 4, cx, cy + 6, 34);
+    grd.addColorStop(0, 'rgba(58,44,28,.85)');
+    grd.addColorStop(0.62, 'rgba(58,44,28,.45)');
+    grd.addColorStop(1, 'rgba(58,44,28,0)');
+    g.fillStyle = grd;
+    g.beginPath(); g.ellipse(cx, cy + 8, 26, 40, 0, 0, 6.283); g.fill();
+    const g2 = g.createRadialGradient(cx, cy - 34, 2, cx, cy - 34, 20);
+    g2.addColorStop(0, 'rgba(58,44,28,.7)');
+    g2.addColorStop(1, 'rgba(58,44,28,0)');
+    g.fillStyle = g2;
+    g.beginPath(); g.ellipse(cx, cy - 34, 16, 14, 0, 0, 6.283); g.fill();
+  });
+}
+
+// مسار أقدام على الرمل من الباب للبرا: بيتحط على الأرض المرسومة نفسها
+function layFootprints() {
+  const tex = footPrintTex();
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.5, color: 0x9a8a70, blending: THREE.NormalBlending });
+  const geo = new THREE.PlaneGeometry(0.42, 0.62);
+  const N = 46;
+  const path = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const x = 6 + Math.sin(t * 2.4) * 9 + t * 26;
+    const z = -119 - t * 74 + Math.sin(t * 3.1) * 5;
+    path.push([x, z]);
+  }
+  for (let i = 0; i < N; i++) {
+    const [x0, z0] = path[i], [x1, z1] = path[i + 1];
+    const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz) || 1;
+    const yaw = Math.atan2(dx, dz);
+    for (const side of [-1, 1]) {
+      const px = x0 - dz / len * 0.17 * side, pz = z0 + dx / len * 0.17 * side;
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(px, gridY(px, pz) + 0.02, pz);
+      m.rotation.set(-Math.PI / 2, 0, -yaw + (side > 0 ? 0.06 : -0.06));
+      m.renderOrder = 2;
+      scene.add(m);
+    }
+  }
+}
+
 function fireTex() {
   const S = 128;
   const c = document.createElement('canvas'); c.width = c.height = S;
@@ -592,6 +641,7 @@ function buildTerrain() {
   mesh.receiveShadow = true;
   scene.add(mesh);
   terrainMesh = mesh;
+  layFootprints();
 }
 // the rendered ground is a 8.3 m grid, so terrainH() and the surface you actually see can
 // differ by tens of centimetres. Anything that lies flat on the ground is placed with a
@@ -882,7 +932,7 @@ function scatterRocks() {
     const ang = rnd() * 6.283, r = Math.pow(rnd(), 0.6) * c[2];
     const x = c[0] + Math.cos(ang) * r, z = c[1] + Math.sin(ang) * r;
     const s = 0.22 + Math.pow(rnd(), 2.6) * 1.5;
-    pos.set(x, terrainH(x, z) - s * 0.12, z);
+    pos.set(x, gridY(x, z) - s * 0.12, z);
     q.setFromEuler(new THREE.Euler(rnd() * 0.4, rnd() * 6.28, rnd() * 0.4));
     sc.set(s * (0.85 + rnd() * 0.6), s * (0.62 + rnd() * 0.45), s * (0.85 + rnd() * 0.6));
     m.compose(pos, q, sc); inst.setMatrixAt(i, m);
