@@ -1941,11 +1941,8 @@ function guardTick(dt) {
       G.x += (dx / d) * 2.7 * dt; G.z += (dz / d) * 2.7 * dt;
       G.yaw = Math.atan2(dx, dz);
       if (d < 1.7) {
-        player.pos.x = safe.x; player.pos.z = safe.z;
-        player.pos.y = terrainH(safe.x, safe.z);
         G.state = 'patrol'; G.alarm = 0; GUARD_ALARM = 0; GUARD_CAUGHT++;
-        GUARD_MSG_UNTIL = performance.now() + 4200;
-        if (el) { el.textContent = 'مسكك حارس. رجعت للمشعل، لف تاني وبطّأ.'; el.classList.add('on'); }
+        endNight('caught');
       }
     } else if (G.state === 'distract') {
       const dx = DECOY.point.x - G.x, dz = DECOY.point.z - G.z, d = Math.hypot(dx, dz);
@@ -2017,6 +2014,32 @@ function guardTick(dt) {
   }
 }
 
+// ---------------------------------------------------------------- end of the night
+const END = { state: null };
+function endNight(kind) {
+  if (END.state) return;
+  END.state = kind;
+  started = false;
+  try { document.exitPointerLock && document.exitPointerLock(); } catch (e) { }
+  const box = $('end');
+  if (box) {
+    const t = kind === 'win' ? 'دخلت' : (kind === 'dawn' ? 'طلع الفجر' : 'مسكك حارس');
+    const sub = kind === 'win'
+      ? 'الباب اللي تحت خوفو فتح قبل الفجر، ودخلت جواه. الليلة خلصت لصالحك.'
+      : (kind === 'dawn' ? 'الشمس طلعت والليلة خلصت، والباب لسه مقفول.'
+                         : 'حارس شافك ومسكك. الليلة خلصت هنا.');
+    const et = box.querySelector('.etitle'), es = box.querySelector('.esub');
+    if (et) et.textContent = t;
+    if (es) es.textContent = sub;
+    box.classList.toggle('win', kind === 'win');
+    box.classList.toggle('lose', kind !== 'win');
+    box.classList.add('on');
+  }
+  window.__end = { kind };
+}
+const againBtn = $('again');
+if (againBtn) againBtn.addEventListener('click', () => location.reload());
+
 // ---------------------------------------------------------------- the doorway
 // The night's objective: a granite doorway at the foot of Khufu's north face, barred
 // with a slab. The two pages in the world are what unbar it, so the exploring pays off
@@ -2075,6 +2098,7 @@ function gateTick() {
   if (GATE.warnUntil && performance.now() > GATE.warnUntil) {
     GATE.warnUntil = 0; if (el) el.classList.remove('on');
   }
+  if (GATE.open && d < 1.9) endNight('win');
   window.__gate = { x: GATE.x, z: GATE.z, open: GATE.open, found, dist: +d.toFixed(1) };
 }
 
@@ -2093,8 +2117,7 @@ function clockTick(dt) {
   }
   if (NIGHT_LEFT === 0 && !GATE.dawnSaid) {
     GATE.dawnSaid = true;
-    const n = $('note');
-    if (n) { n.textContent = 'طلع الفجر. الليلة خلصت، والباب لسه مقفول.'; n.classList.add('on'); }
+    endNight('dawn');
   }
   window.__night = { left: Math.round(NIGHT_LEFT), gateOpen: GATE.open };
 }
@@ -2115,7 +2138,8 @@ window.__giza = {
   look: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   fov: (v) => { camera.fov = v; camera.updateProjectionMatrix(); },
   hideUI: () => document.body.classList.add('hud'),
-  player, keys, guardTick, decoyTick, throwDecoy, guards: GUARDS,
+  player, keys, guardTick, decoyTick, throwDecoy, gateTick, clockTick, guards: GUARDS,
+  setNight: (v) => { NIGHT_LEFT = v; }, endNight,
   shot: (w = 1600, h = 900) => {
     camera.position.set(player.pos.x, player.pos.y + (player.crouch ? 1.15 : player.eye), player.pos.z);
     camera.rotation.set(0, 0, 0);

@@ -57,6 +57,16 @@
   #clock.low{ color:#ffb08a; border:1px solid rgba(255,140,100,.45); }
   body.hud #obj, body.hud #clock{ opacity:0; }
   #err{ position:absolute; left:12px; bottom:12px; color:#ff9c8a; font:12px monospace; white-space:pre; }
+  #end{ position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:radial-gradient(120% 90% at 50% 45%, rgba(10,8,6,.35), rgba(4,5,8,.9) 80%);
+    opacity:0; pointer-events:none; transition:opacity .8s ease; text-align:center; }
+  #end.on{ opacity:1; pointer-events:auto; }
+  #end .etitle{ font-size:clamp(30px,6vw,64px); font-weight:700; letter-spacing:.5px;
+    text-shadow:0 4px 30px rgba(0,0,0,.8); }
+  #end .esub{ color:var(--dim); font-size:clamp(13px,1.9vw,19px); margin:16px 0 30px; line-height:1.9;
+    max-width:min(620px,86vw); }
+  #end.win .etitle{ color:#f4d79a; }
+  #end.lose .etitle{ color:#e6b9a0; }
 </style>
 </head>
 <body>
@@ -69,6 +79,11 @@
   <div id="hint">WASD للحركة · Shift للجري · C للانحناء · T رمية · F للكشاف · H لإخفاء الواجهة · Esc إيقاف</div>
   <div id="stick"><i></i></div>
   <div id="tbtns"><b data-k="run">جري</b><b data-k="crouch">انحناء</b><b data-k="light">كشاف</b><b data-k="hud">إخفاء</b></div>
+  <div id="end">
+    <div class="etitle"></div>
+    <div class="esub"></div>
+    <button class="btn" id="again">الليلة من الأول</button>
+  </div>
   <div id="title">
     <h1>جولة في أهرامات الجيزة</h1>
     <div class="sub">هضبة الجيزة بإعادة بناء رقمية · مساحة ٣ كم × ٣ كم</div>
