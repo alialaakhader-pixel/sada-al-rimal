@@ -155,3 +155,16 @@ Earning points also shows a short "+20 نقطة مهارة — اضغط T" line 
 `rig.js` now holds LOGICAL, normBone, boneIndex, pickBone, logicalBones, captureRest and
 flexAxes (THREE passed in, so both pages use their own copy). game.js imports them; the local
 copies are gone. Regression check after the move: arm sweep is still 12.6 / 25.1 / 25.0 cm.
+
+### 2026-12-26 12:28 — visible player body in the Giza explorer (first pass)
+`giza.js` now loads `assets/char/casual_walker_lod1.glb` (KTX2 + meshopt decoders from the same
+CDN game.js uses), puts it on the plateau, and switches the camera to third person
+(4.9 m behind, 2.35 m up, aimed at the chest, free look still on the mouse).
+Scale is measured head-to-foot on the posed skeleton, not from the geometry box: a skinned mesh
+renders from its skeleton, so the box was 4-5x off and the first two attempts put the camera
+inside a giant pair of legs.
+Legs are procedural from movement.js (same stance curve as Sada); arms use armCurve about the
+body's left-right axis. The GLB ships Idle and Walk only, so running reuses Walk with a
+faster timeScale while the legs stay procedural.
+Known rough edge: the trailing arm folds up behind the back during the walk - the forearm bend
+needs its own pass on this rig.

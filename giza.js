@@ -2,7 +2,11 @@
 // Units: 1 world unit = 1 metre. +X east, +Y up, -Z north. Origin = Khufu base centre, y=0 at its pavement.
 import * as THREE from './lib/three.module.js';
 import { mergeGeometries } from './lib/BufferGeometryUtils.js';
-import { SPEEDS, STAMINA, staminaTick, canSprint } from './movement.js';
+import { SPEEDS, STAMINA, staminaTick, canSprint, advancePhase, hipAngleFor, legCurve, armCurve } from './movement.js';
+import { logicalBones, captureRest, flexAxes } from './rig.js';
+import { GLTFLoader } from './lib/GLTFLoader.js';
+import { KTX2Loader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/meshopt_decoder.module.js';
 
 const $ = (id) => document.getElementById(id);
 const err = (m) => { const e = $('err'); e.textContent = (e.textContent + '\n' + m).slice(-800); console.error(m); };
@@ -884,6 +888,127 @@ document.querySelectorAll('#tbtns b').forEach((b) => b.addEventListener('click',
   if (k === 'hud') document.body.classList.toggle('hud');
 }));
 
+// ---------------------------------------------------------------- player body
+// A visible body in third person, with the legs driven procedurally from the
+// real ground speed (movement.js) so the feet stay planted instead of sliding.
+const BODY = { ready: false, root: null, mesh: null, bones: null, flex: null, mixer: null,
+  acts: {}, cur: null, ph: { ph: 0 } };
+
+function loadBody() {
+  const ld = new GLTFLoader();
+  // The character GLBs carry KTX2 textures and meshopt-compressed geometry.
+  try {
+    ld.setKTX2Loader(new KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/').detectSupport(renderer));
+    ld.setMeshoptDecoder(MeshoptDecoder);
+  } catch (e) { console.warn('body decoders', e); }
+  ld.load('assets/char/casual_walker_lod1.glb', (gltf) => {
+    const m = gltf.scene;
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    const box = new THREE.Box3().setFromObject(m);
+    const h = box.max.y - box.min.y;
+    if (h > .2) m.scale.setScalar(1.75 / h);
+    const root = new THREE.Group();
+    root.add(m);
+    scene.add(root);
+    captureRest(m);
+    const bones = logicalBones(m);
+    BODY.root = root; BODY.mesh = m; BODY.bones = bones;
+    BODY.flex = flexAxes(bones, THREE);
+    BODY.mixer = new THREE.AnimationMixer(m);
+    for (const clip of (gltf.animations || [])) {
+      const n = clip.name.toLowerCase(), a = BODY.mixer.clipAction(clip);
+      if (/idle|stand|breath/.test(n)) BODY.acts.Idle = a;
+      else if (/run|sprint/.test(n)) BODY.acts.Run = a;
+      else if (/walk/.test(n)) BODY.acts.Walk = a;
+    }
+    if (!BODY.acts.Idle && gltf.animations && gltf.animations[0]) BODY.acts.Idle = BODY.mixer.clipAction(gltf.animations[0]);
+    if (BODY.acts.Idle) { BODY.acts.Idle.play(); BODY.cur = 'Idle'; }
+    // A skinned mesh renders from its skeleton, so the geometry box can be far
+    // off the visible size. Measure head-to-foot on the posed skeleton instead
+    // and correct the scale so the body stands about 1.62 m.
+    BODY.mixer.update(0);
+    root.updateMatrixWorld(true);
+    const hb = bones.head, fb = bones.foot_l || bones.foot_r;
+    if (hb && fb) {
+      const a = new THREE.Vector3(), b = new THREE.Vector3();
+      hb.getWorldPosition(a); fb.getWorldPosition(b);
+      const skh = Math.abs(a.y - b.y) + .09;
+      if (skh > .05 && skh < 500) m.scale.multiplyScalar(1.62 / skh);
+    }
+    BODY.ready = true;
+    window.__gizaBody = BODY;
+  }, undefined, (e) => console.warn('player body failed', e));
+}
+
+function bodyClip(name) {
+  if (BODY.cur === name) return;
+  const next = BODY.acts[name];
+  if (!next) return;
+  const prev = BODY.acts[BODY.cur];
+  next.reset().play();
+  if (prev && prev !== next) { next.crossFadeFrom(prev, .18, false); }
+  BODY.cur = name;
+}
+
+const _bq1 = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bax = new THREE.Vector3(), _brv = new THREE.Vector3();
+
+function bodyTick(dt, speed) {
+  if (!BODY.ready) return;
+  BODY.root.position.set(player.pos.x, player.pos.y, player.pos.z);
+  // the model's own +Z is its forward; the camera looks down -Z at yaw 0
+  BODY.root.rotation.y = player.yaw + Math.PI;
+  const moving = speed > .15;
+  bodyClip(speed > SPEEDS.run * .6 ? 'Run' : moving ? 'Walk' : 'Idle');
+  if (BODY.cur === 'Run' && BODY.acts.Run) BODY.acts.Run.timeScale = Math.max(.6, Math.min(1.7, speed / SPEEDS.run));
+  if (BODY.cur === 'Walk' && BODY.acts.Walk) BODY.acts.Walk.timeScale = Math.max(.5, Math.min(1.6, speed / SPEEDS.walk));
+  BODY.mixer.update(dt);
+  const R = BODY.bones;
+  if (!R || !R.thigh_l) return;
+  // ---- legs: stance curve from the real speed, overwriting the clip ----
+  if (!moving) {
+    for (const k in R) { const b = R[k]; if (b && b.userData.__rest) b.quaternion.copy(b.userData.__rest); }
+    return;
+  }
+  advancePhase(BODY.ph, speed, dt);
+  const th = hipAngleFor(speed, .88);
+  for (const [t, c, f, off] of [['thigh_l', 'calf_l', 'foot_l', 0], ['thigh_r', 'calf_r', 'foot_r', .5]]) {
+    const tb = R[t], cb = R[c], fb = R[f];
+    if (!tb || !cb) continue;
+    const p = (BODY.ph.ph + off) % 1;
+    const { hip, knee } = legCurve(p, th, .5);
+    if (tb.userData.__rest) tb.quaternion.copy(tb.userData.__rest);
+    if (cb.userData.__rest) cb.quaternion.copy(cb.userData.__rest);
+    if (fb && fb.userData.__rest) fb.quaternion.copy(fb.userData.__rest);
+    const ha = BODY.flex[t];
+    if (ha) tb.quaternion.multiply(_bq1.setFromAxisAngle(ha, hip));
+    const ka = BODY.flex[c];
+    if (ka) cb.quaternion.multiply(_bq1.setFromAxisAngle(ka, knee));
+    const fa = BODY.flex[f];
+    if (fa) fb.quaternion.multiply(_bq1.setFromAxisAngle(fa, -(hip + knee) * .85));
+  }
+  // ---- arms: swing about the body's left-right axis, same rule as Sada ----
+  const { swing, forearm } = armCurve(speed, BODY.ph.ph * Math.PI * 2, true, true);
+  BODY.root.getWorldQuaternion(_bq2);
+  _brv.set(1, 0, 0).applyQuaternion(_bq2);
+  const putA = (key, angle) => {
+    const b = R[key];
+    if (!b || !b.userData.__rest) return;
+    b.parent.getWorldQuaternion(_bq2);
+    _bq2.multiply(b.userData.__rest).invert();
+    _bax.copy(_brv).applyQuaternion(_bq2).normalize();
+    b.quaternion.copy(b.userData.__rest).multiply(_bq1.setFromAxisAngle(_bax, angle));
+  };
+  putA('upperarm_l', -swing);
+  putA('upperarm_r', swing);
+  const putF = (key, angle) => {
+    const b = R[key], ax = BODY.flex[key];
+    if (!b || !ax || !b.userData.__rest) return;
+    b.quaternion.copy(b.userData.__rest).multiply(_bq1.setFromAxisAngle(ax, angle));
+  };
+  putF('forearm_l', forearm);
+  putF('forearm_r', forearm);
+}
+
 // collision: pyramids (tapered square), Sphinx box, world bounds
 function collide(p) {
   for (const k in SITE) {
@@ -935,12 +1060,15 @@ function frame(now) {
     const gh = terrainH(player.pos.x, player.pos.z);
     player.pos.y = lerp(player.pos.y || gh, gh, 1 - Math.pow(0.0001, dt));
     const speed = player.vel.length();
+    bodyTick(dt, speed);
     player.bob += dt * speed * 2.4;
     const eye = player.crouch ? 1.15 : player.eye;
     const bobY = Math.sin(player.bob) * Math.min(0.035, speed * 0.012);
-    camera.position.set(player.pos.x, player.pos.y + eye + bobY, player.pos.z);
-    camera.rotation.set(0, 0, 0);
-    camera.rotateY(player.yaw); camera.rotateX(player.pitch);
+    // third person: the camera sits behind and above the body, aimed at its chest
+    const camD = 4.9, camH = 2.35;
+    camera.position.set(player.pos.x + Math.sin(player.yaw) * camD, player.pos.y + camH + bobY, player.pos.z + Math.cos(player.yaw) * camD);
+    camera.lookAt(player.pos.x, player.pos.y + (player.crouch ? .95 : 1.18), player.pos.z);
+    camera.rotateX(player.pitch);
     // moon shadow follows the player
     moon.position.set(player.pos.x + MOON_DIR.x * 500, player.pos.y + MOON_DIR.y * 500, player.pos.z + MOON_DIR.z * 500);
     moon.target.position.set(player.pos.x, player.pos.y, player.pos.z);
@@ -992,6 +1120,8 @@ addEventListener('resize', () => {
 });
 
 // capture / debug API
+loadBody();
+
 window.__giza = {
   ready: true, THREE, scene, camera,
   teleport: (x, z, yaw = player.yaw, pitch = 0.02) => { setPose(x, z, yaw, pitch); started = true; $('title').classList.add('off'); $('load').classList.add('off'); },
