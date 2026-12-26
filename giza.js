@@ -1892,9 +1892,12 @@ function buildGuards() {
     lant.add(glass);
     const bail = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.006, 5, 12, Math.PI), brassMat);
     bail.position.y = 0.125; lant.add(bail);
-    lant.position.set(0, -0.80, 0.10); armR.add(lant);
-    const lamp = new THREE.PointLight(0xffb069, 7, 20, 2);
-    lamp.position.set(0, -0.80, 0.13); armR.add(lamp);
+    lant.position.set(0.10, -0.58, 0.10); armR.add(lant);
+    const lamp = new THREE.PointLight(0xffcf8f, 3.0, 16, 2);
+    lamp.position.set(0.10, -0.58, 0.14); armR.add(lamp);
+    // هالة خفيفة حوالين الفانوس نفسه، عشان يبان مصدر النور
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex(), color: 0xffcf8f, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5, fog: false }));
+    halo.scale.set(0.42, 0.42, 1); halo.position.set(0.10, -0.58, 0.10); armR.add(halo);
     const fill = new THREE.PointLight(0xe2e6ee, 0.85, 5.5, 2);
     fill.position.set(0, 2.15, 0.35); g.add(fill);
     const fillBack = new THREE.PointLight(0xd6dbe6, 0.75, 5.5, 2);
