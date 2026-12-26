@@ -933,7 +933,7 @@ scatterRocks();
 // ---------------------------------------------------------------- player
 const player = {
   pos: new THREE.Vector3(-1200, 0, 220), yaw: -1.8156, pitch: 0.02,
-  vel: new THREE.Vector3(), crouch: false, run: false, eye: 1.65, bob: 0,
+  vel: new THREE.Vector3(), crouch: false, crouchT: 0, run: false, eye: 1.65, bob: 0,
   stamina: STAMINA.max, runHeld: 0, sprinting: false,
 };
 const keys = {};
@@ -959,9 +959,12 @@ function toggleLight() { lampOn = !lampOn; lamp.intensity = lampOn ? 24 : 0; }
 // mouse look
 let dragging = false;
 canvas.addEventListener('click', () => { if (!started) return; canvas.requestPointerLock?.(); });
+// لفة الكاميرا بتتجمّع في طابور وتتنفّذ بحد أقصى للسرعة، فاللف يبقى ناعم
+// ومش بيلف زي الدوامة لو حرّكت الماوس بسرعة. حد ٩ راديان في الثانية = لفة كاملة في ٠.٧ ثانية
+let pendingYaw = 0;
 document.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== canvas) return;
-  player.yaw -= e.movementX * 0.0022;
+  pendingYaw += -e.movementX * 0.0022;
   player.pitch = Math.max(-1.3, Math.min(1.3, player.pitch - e.movementY * 0.0022));
 });
 // touch look + stick
@@ -1671,7 +1674,14 @@ function frame(now) {
     const holdRun = player.run || keys.ShiftLeft || keys.ShiftRight;
     let sp = SPEEDS.walk;
     player.sprinting = false;
-    if (player.crouch) { sp = SPEEDS.walk * 0.55; player.runHeld = 0; }
+    if (pendingYaw !== 0) {
+      const maxStep = 9 * dt;
+      const step = Math.max(-maxStep, Math.min(maxStep, pendingYaw * Math.min(1, dt * 26)));
+      player.yaw += step; pendingYaw -= step;
+      if (Math.abs(pendingYaw) < 1e-4) pendingYaw = 0;
+    }
+    player.crouchT += ((player.crouch ? 1 : 0) - player.crouchT) * Math.min(1, dt * 7);
+    if (player.crouch) { sp = SPEEDS.walk * (1 - 0.45 * player.crouchT); player.runHeld = 0; }
     else if (holdRun) {
       player.runHeld += dt;
       sp = SPEEDS.run;
@@ -1683,7 +1693,8 @@ function frame(now) {
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
     const wish = new THREE.Vector3(-sy * f + cy * s, 0, -cy * f - sy * s);
     if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(sp);
-    player.vel.lerp(wish, 1 - Math.pow(0.0016, dt));
+    // تسارع هادي ووقفة أثقل: ٦٣٪ من السرعة في ٠.٣ ثانية، والوقوف في ٠.٦ ثانية
+    player.vel.lerp(wish, 1 - Math.pow(wish.lengthSq() > 0 ? 0.03 : 0.19, dt));
     player.pos.x += player.vel.x * dt; player.pos.z += player.vel.z * dt;
     collide(player.pos);
     const gh = terrainH(player.pos.x, player.pos.z);
@@ -1732,7 +1743,7 @@ function frame(now) {
     // لو الكاميرا اتقرّبت قوي من الجسم، نخفي الجسم عشان ما نشوفش ضهره
     const camNear = CAM.pos.distanceTo(player.pos);
     if (BODY.root) BODY.root.visible = camNear > 2.3;
-    CAM.look.lerp(CAM_TMP.set(player.pos.x, player.pos.y + (player.crouch ? 1.05 : 1.35), player.pos.z), Math.min(1, ck * 1.7));
+    CAM.look.lerp(CAM_TMP.set(player.pos.x, player.pos.y + 1.35 - 0.30 * player.crouchT, player.pos.z), Math.min(1, ck * 1.7));
     camera.lookAt(CAM.look);
     camera.rotateX(player.pitch);
     // moon shadow follows the player
