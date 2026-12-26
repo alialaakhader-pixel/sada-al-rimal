@@ -180,3 +180,14 @@ Two real bugs found and fixed:
    clip's own arms are used; the legs stay procedural.
 Measured after the fix (walk, body-local metres): shoulder x 0.18, elbow 0.22, hand 0.26
 (hanging, not spread - it was 0.58 before), knee at 0.52 with the foot at 0.25.
+
+### 2026-12-26 12:47 — open world, first content pass: named places on the plateau
+12 named places placed at their real positions (metres from Khufu): جبانة الغرب, الوجه الشمالي
+لخوفو, الوجه الشمالي لخفرع, منقرع, أبو الهول, معبد الوادي, حفر المراكب, هضبة المشاهدة الغربية,
+مصاطب الجنوب, الجدار الشرقي, الطريق الصاعد لخفرع, المنحدر الشرقي.
+Each is a low stone cairn with a small gilded cap, sitting on the terrain (no floating icons).
+Nearest place is tracked in `window.__nearestPoint`; measured: standing at (120,-148) reports
+حفر المراكب at 17 m, at (0,-120) reports الوجه الشمالي لخوفو at 50 m - both match the real
+distances. The page's own #place label still owns the HUD text, so the two do not fight.
+Known: the north side of the plateau is very dark at night - the player is barely lit there.
+That is the next lighting fix before the world gets populated further.

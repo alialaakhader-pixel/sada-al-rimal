@@ -888,6 +888,68 @@ document.querySelectorAll('#tbtns b').forEach((b) => b.addEventListener('click',
   if (k === 'hud') document.body.classList.toggle('hud');
 }));
 
+// ---------------------------------------------------------------- the open world
+// Named places on the plateau, in metres from Khufu's base centre (+X east, -Z north).
+// The first one is the village edge the player starts near; the rest are the real
+// monuments and viewpoints of the Giza plateau.
+const POINTS = [
+  { x: -700, z: 120, name: 'جبانة الغرب' },
+  { x: 0, z: -170, name: 'الوجه الشمالي لخوفو' },
+  { x: -334, z: 195, name: 'الوجه الشمالي لخفرع' },
+  { x: -574, z: 590, name: 'الهرم الأصغر - منقرع' },
+  { x: 330, z: 385, name: 'أبو الهول' },
+  { x: 430, z: 560, name: 'معبد الوادي' },
+  { x: 120, z: -165, name: 'حفر المراكب' },
+  { x: -900, z: -120, name: 'هضبة المشاهدة الغربية' },
+  { x: -250, z: 660, name: 'مصاطب الجنوب' },
+  { x: 520, z: 190, name: 'الجدار الشرقي' },
+  { x: -210, z: 440, name: 'الطريق الصاعد لخفرع' },
+  { x: 700, z: 700, name: 'المنحدر الشرقي' },
+];
+
+const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9a8b73, roughness: .95 });
+const markMat = new THREE.MeshStandardMaterial({ color: 0xc9a25a, roughness: .6, emissive: 0x2a1d0a });
+
+function buildPoints() {
+  for (const p of POINTS) {
+    const g = new THREE.Group();
+    const y = terrainH(p.x, p.z);
+    g.position.set(p.x, y, p.z);
+    // a low cairn of stacked stones, waist high, so it reads without a floating icon
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(.85, 1.05, .35, 7), stoneMat);
+    base.position.y = .17; g.add(base);
+    let yy = .34, rr = .62;
+    for (let i = 0; i < 3; i++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(rr, .26, rr * .82), stoneMat);
+      b.position.set((Math.random() - .5) * .12, yy + .13, (Math.random() - .5) * .12);
+      b.rotation.y = Math.random() * .6;
+      g.add(b);
+      yy += .26; rr *= .74;
+    }
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), markMat);
+    cap.position.y = yy + .12; g.add(cap);
+    base.castShadow = b => 0;
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(g);
+    p.mesh = g;
+  }
+}
+
+let pointTick = 0;
+function pointsTick(dt) {
+  pointTick -= dt;
+  if (pointTick > 0) return;
+  pointTick = .4;
+  let best = null, bestD = Infinity;
+  for (const p of POINTS) {
+    const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+    if (d < bestD) { bestD = d; best = p; }
+  }
+  // The page already owns the place label for the big monuments; the cairns just
+  // need to exist in the world, so this only remembers what is nearest.
+  window.__nearestPoint = best ? { name: best.name, dist: Math.round(bestD) } : null;
+}
+
 // ---------------------------------------------------------------- player body
 // A visible body in third person, with the legs driven procedurally from the
 // real ground speed (movement.js) so the feet stay planted instead of sliding.
@@ -1082,6 +1144,7 @@ function frame(now) {
     player.pos.y = lerp(player.pos.y || gh, gh, 1 - Math.pow(0.0001, dt));
     const speed = player.vel.length();
     bodyTick(dt, speed);
+    pointsTick(dt);
     player.bob += dt * speed * 2.4;
     const eye = player.crouch ? 1.15 : player.eye;
     const bobY = Math.sin(player.bob) * Math.min(0.035, speed * 0.012);
@@ -1141,6 +1204,7 @@ addEventListener('resize', () => {
 });
 
 // capture / debug API
+buildPoints();
 loadBody();
 
 window.__giza = {
