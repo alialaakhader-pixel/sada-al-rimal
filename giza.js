@@ -1999,14 +1999,35 @@ $('startNear').onclick = () => {
   if (typeof STORY2 !== 'undefined' && STORY2) STORY2.seen = true;
   begin(4, -138, Math.PI, 0.06);
 };
-$('cont').onclick = () => {
+const SAVE_KEY = 'giza_save_v1';
+function saveGame() {
+  if (!started || END.state) return;
   try {
-    const s = JSON.parse(localStorage.getItem('giza_save_v1') || 'null');
-    if (s) { begin(s.x, s.z, s.yaw, s.pitch || 0.02); return; }
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1),
+      yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3),
+      night: +NIGHT_LEFT.toFixed(1),
+      s1: !!(window.__story && window.__story.seen),
+      s2: !!(window.__story2 && window.__story2.seen)
+    }));
   } catch (e) { }
+}
+setInterval(saveGame, 5000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+window.addEventListener('pagehide', saveGame);
+$('cont').onclick = () => {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { }
+  if (s && typeof s.x === 'number') {
+    if (s.s1) { if (window.__story) window.__story.seen = true; if (typeof STORY !== 'undefined' && STORY) STORY.seen = true; }
+    if (s.s2) { if (window.__story2) window.__story2.seen = true; if (typeof STORY2 !== 'undefined' && STORY2) STORY2.seen = true; }
+    if (typeof s.night === 'number' && s.night > 0) NIGHT_LEFT = s.night;
+    begin(s.x, s.z, s.yaw, s.pitch || 0.02);
+    return;
+  }
   begin();
 };
-if (localStorage.getItem('giza_started')) $('cont').style.display = '';
+try { if (localStorage.getItem('giza_save_v1')) $('cont').style.display = ''; } catch (e) { }
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
@@ -2369,6 +2390,7 @@ function endNight(kind) {
     box.classList.toggle('lose', kind !== 'win');
     box.classList.add('on');
   }
+  try { localStorage.removeItem('giza_save_v1'); } catch (e) { }
   if (kind === 'dawn') dawnSound(); else if (kind === 'win') winSound();
   window.__end = { kind };
 }
@@ -2489,7 +2511,7 @@ window.__giza = {
   fov: (v) => { camera.fov = v; camera.updateProjectionMatrix(); },
   hideUI: () => document.body.classList.add('hud'),
   player, keys, guardTick, decoyTick, throwDecoy, gateTick, clockTick, guards: GUARDS,
-  setNight: (v) => { NIGHT_LEFT = v; }, endNight, initAudio, audio: AUDIO, stepSound, guardAlert, dawnSound, winSound,
+  setNight: (v) => { NIGHT_LEFT = v; }, saveGame: () => saveGame(), endNight, initAudio, audio: AUDIO, stepSound, guardAlert, dawnSound, winSound,
   shot: (w = 1600, h = 900) => {
     camera.position.set(player.pos.x, player.pos.y + (player.crouch ? 1.15 : player.eye), player.pos.z);
     camera.rotation.set(0, 0, 0);
