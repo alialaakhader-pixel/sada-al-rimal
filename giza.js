@@ -1141,7 +1141,12 @@ document.addEventListener('mousemove', (e) => {
 });
 // touch look + stick
 const touch = { id: null, lx: 0, ly: 0, active: false };
-if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
+if (matchMedia('(pointer:coarse)').matches) {
+  document.body.classList.add('touch');
+  // على الموبايل مفيش كيبورد: بدّل سطر المساعدة بحركة الإيد
+  const h = $('hint');
+  if (h) { h.textContent = 'اسحب على الشمال تمشي · اسحب على اليمين تبص · الزراير على اليمين'; setTimeout(() => h.classList.add('off'), 15000); }
+}
 canvas.addEventListener('touchstart', (e) => {
   const t = e.changedTouches[0];
   if (t.clientX < innerWidth * 0.4 && !touch.active) {
