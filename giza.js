@@ -939,6 +939,7 @@ const player = {
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (!AUDIO.ctx) initAudio();
   if (e.code === 'KeyC') player.crouch = !player.crouch;
   if (e.code === 'KeyF') toggleLight();
   if (e.code === 'KeyT') throwDecoy();
@@ -1695,7 +1696,11 @@ function frame(now) {
     guardTick(dt);
     gateTick();
     clockTick(dt);
+    const bobPrev = player.bob;
     player.bob += dt * speed * 2.4;
+    if (speed > 0.6 && Math.floor(player.bob / Math.PI) !== Math.floor(bobPrev / Math.PI)) {
+      stepSound(player.crouch ? 'stone' : 'sand');
+    }
     const eye = player.crouch ? 1.15 : player.eye;
     const bobY = Math.sin(player.bob) * Math.min(0.035, speed * 0.012);
     // third person: the camera sits behind and above the body, aimed at its chest
@@ -1738,7 +1743,7 @@ function begin(x, z, yaw, pitch) {
   $('cont').style.display = 'none';
   try { localStorage.setItem('giza_started', '1'); } catch (e) { }
 }
-$('start').onclick = () => begin();
+$('start').onclick = () => { initAudio(); begin(); };
 $('startNear').onclick = () => begin(4, -138, Math.PI, 0.06);
 $('cont').onclick = () => {
   try {
@@ -1978,7 +1983,7 @@ function guardTick(dt) {
     const seen = d < reach && Math.abs(ang) < GUARD_HALF && G.state !== 'chase' && G.state !== 'distract';
     if (seen) G.alarm = Math.min(1.6, G.alarm + dt * 1.5); else G.alarm = Math.max(0, G.alarm - dt * 0.85);
     if (G.alarm >= 1 && G.state !== 'chase') {
-      G.state = 'chase'; GUARD_MSG_UNTIL = performance.now() + 2200;
+      G.state = 'chase'; GUARD_MSG_UNTIL = performance.now() + 2200; guardAlert();
       if (el) { el.textContent = 'الحارس شافك! اجري أو اختفي.'; el.classList.add('on'); }
     }
     if (G.state === 'chase' && d > reach * 1.7) {
@@ -2014,6 +2019,76 @@ function guardTick(dt) {
   }
 }
 
+// ---------------------------------------------------------------- sound
+// كل الأصوات بتتولد في الكود (مفيش ملفات صوت): ريح، خطوات على الرمل،
+// إنذار الحارس، وصوت الفجر.
+const AUDIO = { ctx: null, master: null, wind: null, ready: false };
+function initAudio() {
+  if (AUDIO.ctx) { if (AUDIO.ctx.state === 'suspended') AUDIO.ctx.resume(); return; }
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return;
+  const ctx = new C(); AUDIO.ctx = ctx;
+  const master = ctx.createGain(); master.gain.value = 0.6; master.connect(ctx.destination);
+  AUDIO.master = master;
+  // ريح: ضوضاء مفلترة بتموج بطيء
+  const len = Math.floor(ctx.sampleRate * 4);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = last * 0.985 + w * 0.015; d[i] = last * 4.5; }
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380; lp.Q.value = 0.5;
+  const g = ctx.createGain(); g.gain.value = 0.0001;
+  src.connect(lp); lp.connect(g); g.connect(master); src.start();
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
+  const lg = ctx.createGain(); lg.gain.value = 0.024;
+  lfo.connect(lg); lg.connect(g.gain); lfo.start();
+  g.gain.setTargetAtTime(0.055, ctx.currentTime, 4);
+  AUDIO.wind = g; AUDIO.ready = true;
+}
+function noiseBurst(dur, freq, q, vol, decay) {
+  const ctx = AUDIO.ctx; if (!ctx) return;
+  const n = Math.floor(ctx.sampleRate * dur);
+  const b = ctx.createBuffer(1, n, ctx.sampleRate), ch = b.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = ctx.createBufferSource(); src.buffer = b;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = q;
+  const g = ctx.createGain(); g.gain.value = vol;
+  g.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + decay);
+  src.connect(bp); bp.connect(g); g.connect(AUDIO.master); src.start();
+}
+function stepSound(kind) {
+  if (!AUDIO.ctx) return;
+  const sand = kind !== 'stone';
+  noiseBurst(sand ? 0.18 : 0.10, sand ? 520 : 1400, sand ? 0.7 : 1.4, sand ? 0.85 : 0.6, sand ? 0.22 : 0.11);
+  if (sand) noiseBurst(0.09, 2400, 0.8, 0.18, 0.07);
+}
+function guardAlert() {
+  if (!AUDIO.ctx) return;
+  const ctx = AUDIO.ctx;
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 118;
+  const g = ctx.createGain(); g.gain.value = 0.0001;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+  o.connect(lp); lp.connect(g); g.connect(AUDIO.master);
+  g.gain.exponentialRampToValueAtTime(0.42, ctx.currentTime + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + 0.75);
+  o.start(); o.stop(ctx.currentTime + 0.8);
+  noiseBurst(0.28, 900, 0.7, 0.40, 0.32);
+}
+function chime(base, dur, vol) {
+  const ctx = AUDIO.ctx; if (!ctx) return;
+  [1, 1.5, 2.02].forEach((m, i) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = base * m;
+    const g = ctx.createGain(); g.gain.value = 0.0001;
+    o.connect(g); g.connect(AUDIO.master);
+    g.gain.exponentialRampToValueAtTime(vol / (i + 1.4), ctx.currentTime + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0006, ctx.currentTime + dur);
+    o.start(); o.stop(ctx.currentTime + dur + 0.1);
+  });
+}
+const dawnSound = () => chime(196, 4.5, 0.5);
+const winSound = () => { chime(262, 3.2, 0.45); setTimeout(() => chime(392, 3.6, 0.36), 420); };
+
 // ---------------------------------------------------------------- end of the night
 const END = { state: null };
 function endNight(kind) {
@@ -2035,6 +2110,7 @@ function endNight(kind) {
     box.classList.toggle('lose', kind !== 'win');
     box.classList.add('on');
   }
+  if (kind === 'dawn') dawnSound(); else if (kind === 'win') winSound();
   window.__end = { kind };
 }
 const againBtn = $('again');
@@ -2139,7 +2215,7 @@ window.__giza = {
   fov: (v) => { camera.fov = v; camera.updateProjectionMatrix(); },
   hideUI: () => document.body.classList.add('hud'),
   player, keys, guardTick, decoyTick, throwDecoy, gateTick, clockTick, guards: GUARDS,
-  setNight: (v) => { NIGHT_LEFT = v; }, endNight,
+  setNight: (v) => { NIGHT_LEFT = v; }, endNight, initAudio, audio: AUDIO, stepSound, guardAlert, dawnSound, winSound,
   shot: (w = 1600, h = 900) => {
     camera.position.set(player.pos.x, player.pos.y + (player.crouch ? 1.15 : player.eye), player.pos.z);
     camera.rotation.set(0, 0, 0);
