@@ -1990,7 +1990,15 @@ function begin(x, z, yaw, pitch) {
   try { localStorage.setItem('giza_started', '1'); } catch (e) { }
 }
 $('start').onclick = () => { initAudio(); begin(); };
-$('startNear').onclick = () => begin(4, -138, Math.PI, 0.06);
+$('startNear').onclick = () => {
+  // التدريب قدام الباب: الورقتين معاك من الأول عشان تجرّب فتح الباب والدخول
+  // من غير ما تمشي ١.٢ كيلو، وإلا الباب يفضل مقفول والتدريب يبقى طريق مسدود
+  if (window.__story) window.__story.seen = true;
+  if (window.__story2) window.__story2.seen = true;
+  if (typeof STORY !== 'undefined' && STORY) STORY.seen = true;
+  if (typeof STORY2 !== 'undefined' && STORY2) STORY2.seen = true;
+  begin(4, -138, Math.PI, 0.06);
+};
 $('cont').onclick = () => {
   try {
     const s = JSON.parse(localStorage.getItem('giza_save_v1') || 'null');
