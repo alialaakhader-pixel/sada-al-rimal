@@ -39,6 +39,8 @@ const gauss = (dx, dz, r) => Math.exp(-(dx * dx + dz * dz) / (2 * r * r));
 // ---------------------------------------------------------------- terrain height
 function baseTerrain(x, z) {
   let h = 11 + fbm(x * 0.0013, z * 0.0013, 4) * 5.5 + fbm(z * 0.0019 + 31, x * 0.0019 - 17, 3) * 3.2 + fbm(x * 0.011, z * 0.011, 2) * 0.9;
+  // تموجات رمل متوسطة الحجم تكسر خط الأفق المسطح
+  h += (fbm(x * 0.0062 + 11, z * 0.0054 - 7, 3) - 0.5) * 3.4;
   h -= smoothstep(120, 620, x) * 44;                    // eastern escarpment down toward the valley
   h -= smoothstep(-160, -1500, x) * 9;                  // desert floor west
   h += 10 * gauss(x - SITE.khafre.x, z - SITE.khafre.z, 215);
