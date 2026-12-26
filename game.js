@@ -3455,22 +3455,38 @@ function legOverlay(dt) {
 // Drive the arms from their own rest pose instead of trusting mismatched
 // retargeted arm tracks. This prevents the boy's hands being pulled behind him.
 let attackAnimT = 0;
+// The shoulder hinge is the body's left-right axis, not whatever axis the rig
+// happened to store for the upper arm (that one lies along the bone, so driving
+// it only twists the arm). Express the body axis in the bone's rest frame.
+const _axP = new THREE.Quaternion(), _axR = new THREE.Quaternion(), _axH = new THREE.Quaternion();
+const _armRightW = new THREE.Vector3(1, 0, 0);
+function swingAxis(b, worldAxis) {
+  const pq = b.parent.getWorldQuaternion(_axP);
+  _axR.copy(pq).multiply(b.userData.__rest).invert();
+  return worldAxis.clone().applyQuaternion(_axR).normalize();
+}
 function armOverlay(dt) {
   if (!heroBones || !heroFlex || isProne) return;
   const moving = (window.__kareemWalkSpeed || 0) > .05;
   const v = window.__kareemWalkSpeed || 0;
   const proc = moving && window.__procLegs;
   const phase = proc ? _pg.ph * Math.PI * 2 : legPh;
-  const swing = moving ? Math.sin(phase) * (proc ? (v > 3 ? .52 : .26) : (v > 3.4 ? .34 : .23)) : 0;
+  const swing = moving ? Math.sin(phase) * (proc ? (v > 3 ? .60 : .34) : (v > 3.4 ? .34 : .23)) : 0;
   const attack = attackAnimT > 0 ? Math.sin((1 - attackAnimT / .48) * Math.PI) : 0;
   const put = (key, angle) => {
     const b = heroBones[key], axis = heroFlex[key];
     if (!b || !axis || !b.userData.__rest) return;
     b.quaternion.copy(b.userData.__rest).multiply(_rq.setFromAxisAngle(axis, angle));
   };
-  put('upperarm_l', -swing);
-  put('upperarm_r', swing - attack * 1.05);
-  put('forearm_l', proc ? (v > 3 ? .85 : .28) : (moving ? .10 : .04));
+  const putA = (key, angle) => {
+    const b = heroBones[key];
+    if (!b || !b.userData.__rest) return;
+    b.quaternion.copy(b.userData.__rest).multiply(_rq.setFromAxisAngle(swingAxis(b, _armRightW), angle));
+  };
+  if (heroVisualRoot) _armRightW.set(1, 0, 0).applyQuaternion(heroVisualRoot.getWorldQuaternion(_axH));
+  putA('upperarm_l', -swing);
+  putA('upperarm_r', swing - attack * 1.05);
+  put('forearm_l', proc ? (v > 3 ? .95 : .38) : (moving ? .10 : .04));
   put('forearm_r', (proc ? (v > 3 ? .85 : .28) : .16) + attack * .48);
 }
 let crawlPh = 0;

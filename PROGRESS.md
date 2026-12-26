@@ -78,3 +78,32 @@ checking terrain seams, the pyramid collision edge and the Sphinx enclosure rim.
   walk 2.2: 0.369 / 0.093 m (left leg noisy; needs a look).
 - The dark triangle in earlier test frames is a backdrop ConeGeometry (#18233a) that the test ground plane cut
   through; it is not the ground and not a gameplay bug. Hidden for the contact sheet.
+
+### 2026-12-26 05:55 — arm swing: cause found, one step left
+Measured, not eyeballed: elbow travel over 6 frames is 2 cm walking (needs ~12 cm) and the
+upper arm's angle from vertical barely changes (walk 162.2-167.7 deg = 5.5 deg total).
+Root cause: the shoulder rotation axis I used (`heroFlex['upperarm_l']`) is mostly along the
+bone, so the swing becomes a twist instead of a forward/back swing.
+Two changes made (in `game.js`, NOT committed yet):
+- `armFix` (the A-pose correction, built in world axes) now only runs while standing
+  (speed <= 0.05). Applied during a walk it rotates the shoulder about the wrong axis and
+  throws the arm forward like a zombie.
+- `armOverlay` and `armFix` exposed on `window.__dbg` so arm poses can be measured without
+  the render loop.
+Next: derive the shoulder axis from the upper-arm geometry (rotate about the body's
+front-back axis) and re-measure until walk reaches 25-30 deg and run 45-55 deg.
+Contact-sheet black cells were a capture race (render vs screenshot), not a game bug.
+
+### 2026-12-26 11:22 — arm swing FIXED (measured + seen)
+Cause: the shoulder hinge used `heroFlex['upperarm_l']`, an axis that lies mostly along the bone,
+so the swing turned into a twist (elbow travel 2 cm, 5.5 deg of angle change).
+Fix: the shoulder now rotates about the body's left-right axis, converted into the bone's rest
+frame each frame (`swingAxis()` = (parentWorld x rest)^-1 applied to the hero's +X).
+Measured elbow travel over a full cycle (24 x 1/60 s steps):
+- walk 2.2: 12.6 cm
+- run 5.0: 25.1 cm
+- sprint 7.5: 25.0 cm, cycle ~0.3 s vs run ~0.55 s
+Amplitudes: walk .34 rad, fast .60 rad; forearm bend walk .38, fast .95.
+`armFix` (A-pose correction in world axes) stays limited to standing, speed <= 0.05.
+Note: earlier contact sheets never ran `armOverlay` (the probe stubbed requestAnimationFrame),
+so they showed the raw Walk clip arms, not the game. The sheet probe now calls it.
