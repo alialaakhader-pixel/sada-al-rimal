@@ -1162,10 +1162,13 @@ function woodTex() {
   const W = 64, H = 256;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
-  g.fillStyle = '#4a3826'; g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 90; i++) {
-    const x = rnd() * W, w = 1 + rnd() * 3;
-    g.strokeStyle = 'rgba(' + (24 + rnd() * 30 | 0) + ',' + (18 + rnd() * 20 | 0) + ',' + (12 + rnd() * 14 | 0) + ',' + (0.25 + rnd() * 0.45).toFixed(2) + ')';
+  g.fillStyle = '#8a6b46'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 210; i++) {
+    const x = rnd() * W, w = 0.6 + rnd() * 1.6;
+    const dark = rnd() > .38;
+    g.strokeStyle = dark
+      ? 'rgba(' + (62 + rnd() * 26 | 0) + ',' + (46 + rnd() * 20 | 0) + ',' + (30 + rnd() * 14 | 0) + ',' + (0.14 + rnd() * 0.22).toFixed(2) + ')'
+      : 'rgba(' + (198 + rnd() * 36 | 0) + ',' + (168 + rnd() * 30 | 0) + ',' + (126 + rnd() * 26 | 0) + ',' + (0.08 + rnd() * 0.16).toFixed(2) + ')';
     g.lineWidth = w;
     g.beginPath();
     let cx = x;
@@ -1188,8 +1191,8 @@ function buildSecondThread() {
   const sx = b.x + dx * 56, sz = b.z + dz * 56;
   const gy = groundY(sx, sz);
   // snapped stake, leaning away from the walker
-  const wood = new THREE.MeshStandardMaterial({ map: woodTex(), color: 0x9a8464, roughness: .95 });
-  const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.068, 1.34, 7), wood);
+  const wood = new THREE.MeshStandardMaterial({ map: woodTex(), color: 0xd9c7a4, roughness: .82 });
+  const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.092, 1.34, 9), wood);
   stake.position.set(sx, gy + 0.60, sz);
   stake.rotation.set(0.13 * dz, 0.4, -0.13 * dx);
   stake.castShadow = true; scene.add(stake);
@@ -1200,10 +1203,15 @@ function buildSecondThread() {
   const paper = noteTex();
   const page = new THREE.Mesh(tornPageGeo(),
     new THREE.MeshBasicMaterial({ map: paper, side: THREE.DoubleSide, color: 0xb3a88f }));
-  page.position.set(sx + dx * 0.05, gy + 0.95, sz + dz * 0.05);
-  page.rotation.set(-0.06, Math.atan2(dx, dz) + Math.PI, 0.05);
+  page.position.set(sx - dx * 0.062, gy + 0.94, sz - dz * 0.062);
+  page.rotation.set(-0.11, Math.atan2(dx, dz) + Math.PI, 0.12);
   // no shadow flags: a flat sheet casting onto itself drew a black rim round the page
   page.castShadow = false; page.receiveShadow = false; scene.add(page);
+  const cord = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.008, 6, 14),
+    new THREE.MeshStandardMaterial({ color: 0x6f5c3e, roughness: .95 }));
+  cord.position.set(sx - dx * 0.012, gy + 1.10, sz - dz * 0.012);
+  cord.rotation.set(Math.PI / 2 - 0.12, 0.25, 0.10);
+  scene.add(cord);
   // a lamp dropped on its side, mouth toward the stake
   const clay = new THREE.MeshStandardMaterial({ color: 0x8d6a4a, roughness: .9, flatShading: true });
   const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.075, 9), clay);
