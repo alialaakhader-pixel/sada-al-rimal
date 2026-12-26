@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hipAngleFor, advancePhase, legCurve, armCurve } from './movement.js';
-import { SKILLS, SKILL_IDS, createState, train, award, effectsFor, serialize, deserialize, MAX_LEVEL, LEVEL_COST } from './skills.js';
+import { SKILLS, SKILL_IDS, createState, train, award, effectsFor, serialize, deserialize, MAX_LEVEL, LEVEL_COST, EFFECTS } from './skills.js';
 import { createAnubisGuardian, createMummyGuardian, createKareemFieldGear } from './models-pro.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { clone as skClone } from './lib/SkeletonUtils.js';
@@ -2662,7 +2662,19 @@ function closePanel() { uiOpen = false; $('panel').style.display = 'none'; }
 let skillState = (() => { try { return deserialize(localStorage.getItem('sada.skills') || ''); } catch (e) { return createState(); } })();
 function saveSkills() { try { localStorage.setItem('sada.skills', serialize(skillState)); } catch (e) { } skillFx = effectsFor(skillState); }
 let skillFx = effectsFor(skillState);
-function awardSkillPoints(n) { award(skillState, n); saveSkills(); }
+function awardSkillPoints(n) { award(skillState, n); saveSkills(); if (started) sub('+' + n + ' نقطة مهارة — اضغط T'); }
+// One readable line per skill: what its current level actually does.
+function skillEffectLine(id, lv) {
+  switch (id) {
+    case 'sneak': return 'المسافة اللي بيلاحظوك منها: ' + Math.round(EFFECTS.sneakNoise(lv) * 100) + '%';
+    case 'climb': return 'سرعة التسلق: ×' + EFFECTS.climbSpeed(lv).toFixed(2);
+    case 'throw': return 'انتشار الرمية: ' + Math.round(EFFECTS.throwSpread(lv) * 100) + ' سم لكل متر';
+    case 'lockpick': return 'وقت فتح القفل: ' + EFFECTS.lockWindow(lv).toFixed(1) + ' ثانية';
+    case 'vanish': return 'انتظار الاختفاء: ' + Math.round(EFFECTS.vanishCooldown(lv)) + ' ثانية';
+    case 'sprint': return 'استهلاك الستامينا: ×' + (EFFECTS.sprintCost(lv) / 1.25).toFixed(2);
+    default: return '';
+  }
+}
 function skillsHTML() {
   const pips = (n) => '\u25cf'.repeat(n) + '\u25cb'.repeat(Math.max(0, MAX_LEVEL - n));
   const rows = SKILL_IDS.map((id) => {
@@ -2670,7 +2682,8 @@ function skillsHTML() {
     const tail = lv >= MAX_LEVEL ? 'أقصى مستوى' : (skillState.xp[id] || 0) + '/' + need;
     return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #c9a25a33;padding:7px 0">'
       + '<div style="text-align:right;flex:1"><b style="color:#e8b85c">' + SKILLS[id].ar + '</b>'
-      + '<div style="font-size:12px;opacity:.72;line-height:1.4">' + SKILLS[id].desc + '</div></div>'
+      + '<div style="font-size:12px;opacity:.72;line-height:1.4">' + SKILLS[id].desc + '</div>'
+      + '<div style="font-size:12px;color:#c9a25a;line-height:1.4">' + skillEffectLine(id, lv) + '</div></div>'
       + '<div style="white-space:nowrap;text-align:center;min-width:76px"><div style="color:#e8b85c;letter-spacing:2px">' + pips(lv) + '</div>'
       + '<div style="font-size:11px;opacity:.7">' + tail + '</div></div></div>';
   }).join('');

@@ -144,3 +144,9 @@ Not done yet: the effects are computed but nothing in gameplay reads them; the g
   Measured cost 1.25 (L1) vs 0.60 (L5), drain ratio 0.48.
 - climb, throw, lockpick, vanish: effects computed but nothing reads them yet - the game has
   no climb, no throw, no locks and no vanish ability. They stay until those systems exist.
+
+### 2026-12-26 11:50 — skills screen shows what each level does
+Each skill row now prints its live effect at the current level: sneak "68%" detection
+distance, climb "x0.70", throw "22 cm per metre", lockpick "1.2 s", vanish "45 s",
+sprint "x0.87 stamina". Verified in the browser after training sneak to 3 and sprint to 2.
+Earning points also shows a short "+20 نقطة مهارة — اضغط T" line in game.
