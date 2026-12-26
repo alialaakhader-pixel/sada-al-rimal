@@ -661,20 +661,17 @@ function addPyramid(p) {
     const gm = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ color: 0x9d7f6d, roughness: 0.9, side: THREE.DoubleSide }));
     gm.castShadow = true; g.add(gm);
   }
-  // north face openings: original entrance high, later breach lower (Khufu); gash (Menkaure)
-  if (p === SITE.khufu) {
-    const e1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.9, 3), matEntrance);
-    e1.position.set(-6.5, 17.4, -p.base * 0.5 * (1 - 17.4 / p.h) + 1.45); g.add(e1);
-    const e2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 3), matEntrance);
-    e2.position.set(2.5, 10.4, -p.base * 0.5 * (1 - 10.4 / p.h) + 1.45); g.add(e2);
-  }
-  if (p === SITE.menkaure) {
-    // the historic north-face gash: a dark cut, distinct from the entry
-    const gash = new THREE.Mesh(new THREE.BoxGeometry(17, 15, 5), matCut);
-    gash.position.set(-4, 13, -p.base * 0.5 * (1 - 13 / p.h) + 2.35); g.add(gash);
-    const entry = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 3), matEntrance);
-    entry.position.set(2, 4.6, -p.base * 0.5 * (1 - 4.6 / p.h) + 1.45); g.add(entry);
-  }
+  // north face openings: dark patches lying flat on the slope, nothing pokes out of the face
+  const facePatch = (w, h, x, y, tone) => {
+    const slope = Math.atan((p.base / 2) / p.h);
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshStandardMaterial({ color: tone, roughness: 1 }));
+    q.rotation.set(slope, Math.PI, 0);
+    q.position.set(x, y, -p.base * 0.5 * (1 - y / p.h) + 0.09);
+    g.add(q);
+  };
+  if (p === SITE.khufu) { facePatch(1.7, 1.9, -6.5, 17.4, 0x120e0a); facePatch(2.2, 2.2, 2.5, 10.4, 0x120e0a); }
+  if (p === SITE.menkaure) { facePatch(15, 13, -4, 13, 0x1d1712); facePatch(1.6, 1.8, 2, 4.6, 0x120e0a); }
   scene.add(g);
   p.group = g;
   // collision footprint
@@ -1796,14 +1793,16 @@ function buildGuards() {
     }
   });
   clothTex.wrapS = clothTex.wrapT = THREE.RepeatWrapping; clothTex.repeat.set(2, 2);
-  const cloak = new THREE.MeshStandardMaterial({ map: clothTex, color: 0x7c8496, roughness: .95,
-    emissive: 0x262e3c, emissiveIntensity: 0.75 });
-  const vestMat = new THREE.MeshStandardMaterial({ map: clothTex, color: 0x3d4453, roughness: .97,
-    emissive: 0x161b24, emissiveIntensity: 0.6 });
-  const beltMat = new THREE.MeshStandardMaterial({ color: 0x2b2319, roughness: .9 });
-  const hoodMat = new THREE.MeshStandardMaterial({ map: clothTex, color: 0xe8dcc0, roughness: 1,
-    emissive: 0x3a352c, emissiveIntensity: 0.6 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0x6b4a34, roughness: .95 });
+  const cloak = new THREE.MeshStandardMaterial({ map: clothTex, color: 0x9a8b6f, roughness: .97,
+    emissive: 0x2f2a20, emissiveIntensity: 0.42 });
+  const vestMat = new THREE.MeshStandardMaterial({ map: clothTex, color: 0x6f6450, roughness: .98,
+    emissive: 0x221d16, emissiveIntensity: 0.42 });
+  const beltMat = new THREE.MeshStandardMaterial({ color: 0x332a1d, roughness: .9 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0x8a6b34, roughness: .45, metalness: .65 });
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0xffdca8, emissive: 0xffb060, emissiveIntensity: 3.2, roughness: .5 });
+  const hoodMat = new THREE.MeshStandardMaterial({ map: clothTex, color: 0xb3a68c, roughness: 1,
+    emissive: 0x332e25, emissiveIntensity: 0.42 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0x9a6f4a, roughness: .9, emissive: 0x281a10, emissiveIntensity: 0.45 });
   for (const beat of GUARD_BEATS) {
     const g = new THREE.Group();
     // جلابية: جسم مخروطي بانحناءة كتف ووسط مشدود، مش مخروط
@@ -1821,20 +1820,17 @@ function buildGuards() {
     const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.235, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), cloak);
     shoulders.scale.set(1, 0.55, 0.72); shoulders.position.y = 1.36; shoulders.castShadow = true; g.add(shoulders);
     // رقبة وراس
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.09, 8), skin);
-    neck.position.y = 1.49; g.add(neck);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skin);
-    head.scale.set(0.92, 1.1, 0.95); head.position.y = 1.60; head.castShadow = true; g.add(head);
-    // طرحة: شريط ملفوف + قمة مستديرة
-    const turban = new THREE.Group();
-    for (let k = 0; k < 3; k++) {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.115 - k * 0.008, 0.031, 7, 16), hoodMat);
-      band.rotation.x = Math.PI / 2; band.rotation.z = k * 0.22;
-      band.position.y = 0.015 + k * 0.043; band.castShadow = true; turban.add(band);
-    }
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.098, 12, 8), hoodMat);
-    crown.scale.set(1, 0.72, 1); crown.position.y = 0.155; crown.castShadow = true; turban.add(crown);
-    turban.position.y = 1.66; g.add(turban);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.10, 8), skin);
+    neck.position.y = 1.475; g.add(neck);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 12), skin);
+    head.scale.set(0.94, 1.06, 0.96); head.position.y = 1.585; head.castShadow = true; g.add(head);
+    // طرحة: قماش ملفوف بسيط فوق الراس، مش حلقات
+    const turban = new THREE.Mesh(new THREE.SphereGeometry(0.113, 16, 12), hoodMat);
+    turban.scale.set(1.04, 0.78, 1.04); turban.position.y = 1.665; turban.castShadow = true; g.add(turban);
+    const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.118, 0.062, 18, 1, true), hoodMat);
+    wrap.position.y = 1.632; wrap.castShadow = true; g.add(wrap);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.20, 0.02), hoodMat);
+    tail.position.set(0.10, 1.53, -0.055); tail.rotation.z = 0.18; g.add(tail);
     // دراعين بأكمام
     const mkArm = (sgn) => {
       const a = new THREE.Group();
@@ -1851,13 +1847,23 @@ function buildGuards() {
     };
     const armL = mkArm(1), armR = mkArm(-1);
     // فانوس في الإيد الشمال
-    const lant = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8),
-      new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb060, emissiveIntensity: 2.6, roughness: .6 }));
-    lant.position.set(0, -0.76, 0.17); armR.add(lant);
-    const lamp = new THREE.PointLight(0xffb069, 2.6, 15, 2);
-    lamp.position.set(0, -0.76, 0.19); armR.add(lamp);
-    const fill = new THREE.PointLight(0xbfd0e8, 0.6, 7, 2);
-    fill.position.set(0, 1.45, 0.25); g.add(fill);
+    // فانوس حقيقي: جسم نحاس + قزازة منوّرة + حلقة في الإيد
+    const lant = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.15, 10), brassMat);
+    body.castShadow = true; lant.add(body);
+    const lid = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.05, 10), brassMat);
+    lid.position.y = 0.098; lant.add(lid);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.048, 0.028, 10), brassMat);
+    foot.position.y = -0.088; lant.add(foot);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.045, 0.115, 10), glowMat);
+    lant.add(glass);
+    const bail = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.006, 5, 12, Math.PI), brassMat);
+    bail.position.y = 0.125; lant.add(bail);
+    lant.position.set(0, -0.80, 0.10); armR.add(lant);
+    const lamp = new THREE.PointLight(0xffb069, 2.8, 14, 2);
+    lamp.position.set(0, -0.80, 0.13); armR.add(lamp);
+    const fill = new THREE.PointLight(0xe2e6ee, 1.0, 5.5, 2);
+    fill.position.set(0, 2.15, 0.35); g.add(fill);
     const cone = new THREE.Mesh(new THREE.PlaneGeometry(GUARD_SIGHT, GUARD_SIGHT),
       new THREE.MeshBasicMaterial({ map: coneTex, transparent: true, depthWrite: false,
         blending: THREE.AdditiveBlending, opacity: .85, side: THREE.DoubleSide }));
