@@ -1978,6 +1978,7 @@ function configureHero(gltf, sourceName) {
   heroVisualRoot = visualRoot;
   captureRest(m);
   heroBones = logicalBones(m);
+  window.__heroRest = {}; for (const k in heroBones) { if (heroBones[k] && heroBones[k].quaternion) window.__heroRest[k] = heroBones[k].quaternion.clone(); }
   window.__heroBones = heroBones;
   { const ft = []; m.traverse(o => { if (o.isBone && /foot|toe|ball|ankle/i.test(o.name || '')) ft.push(o); }); window.__heroFeet = ft.length ? ft : null; }
   heroFlex = flexAxes(heroBones);
@@ -2037,7 +2038,7 @@ function configureHero(gltf, sourceName) {
   window.__heroBoneCount=0;
   window.__charLoaded=clips.length;
   window.__heroLoaded = true;
-  try { window.__dbg = { THREE, scene, camera, renderer, player, hero: m, footLock: () => footLockTick(1 / 60) }; } catch (e) { }
+  try { window.__dbg = { THREE, scene, camera, renderer, player, hero: m, footLock: () => footLockTick(1 / 60), procLegs: () => procLegs(1 / 60) }; } catch (e) { }
   window.__heroSource = sourceName;
   window.__charLoaded = clips.length;
   console.info('Hero loaded:',sourceName,'animations:',clips.map(c=>c.name));
@@ -3348,6 +3349,43 @@ const _qA = new THREE.Quaternion(), _qP = new THREE.Quaternion(), _qPi = new THR
 // the ankles roll with each stride, and the airborne phase tucks the legs
 // instead of leaving them straight.
 
+// ---- procedural legs: stance/swing curve driven by the actual ground speed ----
+const _pg = { ph: 0, L: .88 };
+function procLegs(dt) {
+  if (!window.__procLegs || !heroBones || !window.__heroRest || isProne) return;
+  const v = window.__kareemWalkSpeed || 0;
+  if (v < .05) return;
+  const S = Math.min(1.15, Math.max(.35, v * .34));
+  const T = Math.max(.22, 2 * S / v);
+  const duty = .5;
+  _pg.ph = (_pg.ph + dt / T) % 1;
+  const th = Math.asin(Math.min(.92, S / (2 * _pg.L)));
+  const legs = [['thigh_l', 'calf_l', 'foot_l', 0], ['thigh_r', 'calf_r', 'foot_r', .5]];
+  for (const [tn, cn, fn, off] of legs) {
+    const tb = heroBones[tn], cb = heroBones[cn], fb = heroBones[fn];
+    if (!tb || !cb) continue;
+    const p = (_pg.ph + off) % 1;
+    let hip, knee;
+    if (p < duty) {
+      const u = p / duty;
+      hip = th - 2 * th * u;
+      knee = .12 + .22 * Math.sin(Math.PI * u);
+    } else {
+      const u = (p - duty) / (1 - duty);
+      const e = u * u * (3 - 2 * u);
+      hip = -th + 2 * th * e;
+      knee = .12 + 1.05 * Math.sin(Math.PI * u);
+    }
+    const R = window.__heroRest;
+    if (R[tn]) tb.quaternion.copy(R[tn]);
+    if (R[cn]) cb.quaternion.copy(R[cn]);
+    if (R[fn]) fb.quaternion.copy(R[fn]);
+    tb.quaternion.multiply(_lkQq.setFromAxisAngle(_lkAx, hip));
+    if (heroFlex[cn]) cb.quaternion.multiply(_lkQq.setFromAxisAngle(heroFlex[cn], knee));
+    if (fb && heroFlex[fn]) fb.quaternion.multiply(_lkQq.setFromAxisAngle(heroFlex[fn], -(hip + knee) * .85));
+  }
+}
+
 // ---- foot lock: hold the planted foot at a fixed world point (2-bone descent) ----
 const _lkP = new THREE.Vector3(), _lkQ = new THREE.Vector3();
 const _lkAx = new THREE.Vector3(1, 0, 0), _lkQq = new THREE.Quaternion();
@@ -3409,11 +3447,9 @@ function legOverlay(dt) {
   }
   if (moving) {
     const s = Math.sin(legPh);
-    // The walk clip already bends the knees through the stride; the extra knee
-    // flex layered here doubled the bend and read as a hitch. Keep a small
-    // ankle roll only.
     turn('foot_l', -.1 * s); turn('foot_r', .1 * s);
   }
+  procLegs(dt);
   footLockTick(dt);
 }
 // Drive the arms from their own rest pose instead of trusting mismatched
@@ -3536,7 +3572,7 @@ function crawlOverlay(dt) {
 }
 function toggleFlash() { if (!started || uiOpen) return; initAudio(); flashOn = !flashOn; sfxFlash(flashOn); $('fl').style.background = flashOn ? '#e8b85caa' : ''; }
 const STRIDE_WALK = .19, STRIDE_RUN = .40;
-const clock = new THREE.Clock(); let walkPhase = 0; let moveSpd = 0, turnRate = 0, bobPh = 0; const camPos = new THREE.Vector3(), camTmp = new THREE.Vector3(); let intro = 0;
+const clock = new THREE.Clock(); let walkPhase = 0; let moveSpd = 0, turnRate = 0, bobPh = 0, runT = 0; const camPos = new THREE.Vector3(), camTmp = new THREE.Vector3(); let intro = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   now = now || performance.now(); if (capMs && now - lastRender < capMs - 2) return; lastRender = now; qTick(now);
@@ -3563,7 +3599,8 @@ function frame(now) {
     let speed = 0;
     window.__kareemWalkSpeed = 0;
     const runNow = keys.ShiftLeft || keys.ShiftRight || runHeld;
-    const wantSpd = (L > .08 && !sitting) ? (isProne ? .72 : (runNow ? 7.0 : 4.0)) * Math.min(1, L * 1.15) : 0;
+    const sprintNow = runNow && S.energy > 8 && runT > .8;
+    const wantSpd = (L > .08 && !sitting) ? (isProne ? .72 : (sprintNow ? 7.5 : (runNow ? 5.0 : 2.2))) * Math.min(1, L * 1.15) : 0;
     const acc = wantSpd > moveSpd ? 14 : 18;
     moveSpd += Math.max(-acc * dt, Math.min(acc * dt, wantSpd - moveSpd));
     if (moveSpd < .02) moveSpd = 0;
@@ -3578,13 +3615,14 @@ function frame(now) {
       const maxTurn = 9.0 * dt; player.rotation.y += Math.max(-maxTurn, Math.min(maxTurn, diff * Math.min(1, dt * 12)));
       turnRate += (diff - turnRate) * Math.min(1, dt * 6);
       const stepInt = (run ? .848 : .771) / Math.max(.6, speed);
+      runT = run ? runT + dt : 0;
       stepT += dt; if (stepT > stepInt) { stepT -= stepInt; step(run); }
       if (!actionBusy) {
         if (isProne) playAct(acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle'), .16);
-        else playAct((run || speed > 2.6) ? 'Run' : 'Walk', .16);
+        else playAct((run || speed > 3.0) ? 'Run' : 'Walk', .16);
       }
-      if (acts.Walk) acts.Walk.timeScale = Math.min(2.6, Math.max(.75, speed / 1.80));
-      if (acts.Run) acts.Run.timeScale = Math.min(2.6, Math.max(.9, speed / 2.88));
+      if (acts.Walk) acts.Walk.timeScale = Math.min(2.2, Math.max(.7, speed / 1.80));
+      if (acts.Run) acts.Run.timeScale = Math.min(2.8, Math.max(.85, speed / 2.88));
       if (acts.Crawl && acts.Crawl !== acts.LieIdle) acts.Crawl.timeScale = Math.max(.78, speed / .72);
     } else if (!actionBusy) playAct(sitting && acts.Sit ? 'Sit' : (isProne ? (acts.Crawl ? 'Crawl' : (acts.LieIdle ? 'LieIdle' : 'Idle')) : 'Idle'), .22);
     player.position.y -= lastJy;

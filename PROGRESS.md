@@ -65,3 +65,16 @@ checking terrain seams, the pyramid collision edge and the Sphinx enclosure rim.
   stance travel of 0.8-1.6 m against a 0.9 m leg reach, and the contact itself is short. These in-place clips
   cannot produce a planted foot at 4-7 m/s.
 - Next: procedural leg gait (stance ramp + knee) driven by speed, clip kept for the upper body.
+
+### Procedural legs + speeds, 2026-12-26
+- Speeds: walk 2.2 (Walk clip), run 5.0 (Run clip), sprint 7.5 after 0.8 s of running while stamina > 8 (Run clip).
+- Animation timeScale = speed / clip ground speed (walk 1.80, run 2.88), clip switches to Run above 3.0 m/s.
+- Procedural legs (window.__procLegs): stance/swing curve driven by speed. Step S = clamp(v*0.34, .35, 1.15),
+  cycle T = 2S/v, stance duty 0.5, hip swing th = asin(S/(2L)) with L = 0.88, knee bend on swing, ankle counter-rotation.
+  Bone rest quaternions captured at load (window.__heroRest); the clip keeps driving spine and arms.
+- Measured foot drift during contact (world X spread per stance window):
+  run 5.0: 0.044 m and 0.046 m (was ~1.0 m) - planted.
+  sprint 7.5: 0.048 / 0.050 m.
+  walk 2.2: 0.369 / 0.093 m (left leg noisy; needs a look).
+- The dark triangle in earlier test frames is a backdrop ConeGeometry (#18233a) that the test ground plane cut
+  through; it is not the ground and not a gameplay bug. Hidden for the contact sheet.
