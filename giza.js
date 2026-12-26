@@ -1693,6 +1693,7 @@ function frame(now) {
     lureTick(now * 0.001);
     storyTick();
     story2Tick();
+    guardTick(dt);
     player.bob += dt * speed * 2.4;
     const eye = player.crouch ? 1.15 : player.eye;
     const bobY = Math.sin(player.bob) * Math.min(0.035, speed * 0.012);
@@ -1751,12 +1752,152 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
+// ---------------------------------------------------------------- the night watch
+// Guards: cloaked figures that walk a short beat and sweep a lantern. Their light is
+// also their sight: stand inside the cone and the alarm builds, get touched and the
+// night puts you back on safe ground. Crouching shrinks the cone you can be caught in.
+const GUARDS = [];
+const GUARD_BEATS = [
+  { pts: [[-1044, 186], [-1014, 168]], pause: 2.4, speed: 1.15 },
+  { pts: [[-1002, 156], [-1040, 148]], pause: 2.0, speed: 1.05 },
+  { pts: [[-58, -176], [64, -176]], pause: 3.0, speed: 1.25 },
+  { pts: [[-334, 176], [-334, 246]], pause: 2.6, speed: 1.10 }
+];
+const GUARD_SIGHT = 12.5, GUARD_HALF = 0.52;
+let GUARD_ALARM = 0, GUARD_CAUGHT = 0, GUARD_MSG_UNTIL = 0;
+
+function guardConeTex() {
+  const W = 256, H = 256;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(W / 2, H, 6, W / 2, H, W * 0.52);
+  grd.addColorStop(0, 'rgba(255,214,150,.55)');
+  grd.addColorStop(0.45, 'rgba(255,196,120,.22)');
+  grd.addColorStop(1, 'rgba(255,180,100,0)');
+  g.fillStyle = grd;
+  g.beginPath(); g.moveTo(W / 2, H); g.arc(W / 2, H, W * 0.52, Math.PI, 0); g.closePath(); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function buildGuards() {
+  const coneTex = guardConeTex();
+  const clothTex = canvasTex(128, (g, sz) => {
+    g.fillStyle = '#6a5c48'; g.fillRect(0, 0, sz, sz);
+    for (let i = 0; i < 900; i++) {
+      const x = rnd() * sz, y = rnd() * sz, v = 60 + rnd() * 70 | 0;
+      g.fillStyle = 'rgba(' + v + ',' + (v * .88 | 0) + ',' + (v * .72 | 0) + ',' + (0.25 + rnd() * 0.4).toFixed(2) + ')';
+      g.fillRect(x, y, 1 + rnd() * 2, 1 + rnd() * 6);
+    }
+    for (let y = 0; y < sz; y += 3) {
+      g.fillStyle = 'rgba(30,24,18,.10)'; g.fillRect(0, y, sz, 1);
+    }
+  });
+  clothTex.wrapS = clothTex.wrapT = THREE.RepeatWrapping; clothTex.repeat.set(2, 2);
+  const cloak = new THREE.MeshStandardMaterial({ map: clothTex, color: 0x8a7a60, roughness: 1,
+    emissive: 0x3a2e20, emissiveMap: clothTex, emissiveIntensity: 0.55 });
+  const hoodMat = new THREE.MeshStandardMaterial({ map: clothTex, color: 0x5c5142, roughness: 1,
+    emissive: 0x2a2118, emissiveMap: clothTex, emissiveIntensity: 0.5 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0x6b4a34, roughness: .95 });
+  for (const beat of GUARD_BEATS) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.44, 1.44, 12), cloak);
+    body.position.y = 0.72; body.castShadow = true; g.add(body);
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.42, 10), cloak);
+    chest.position.y = 1.52; g.add(chest);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), skin);
+    head.position.y = 1.83; g.add(head);
+    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.34, 10), hoodMat);
+    hood.position.y = 1.9; hood.castShadow = true; g.add(hood);
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.52, 6), cloak);
+    armL.position.set(0.28, 1.42, 0.02); armL.rotation.z = 0.22; g.add(armL);
+    const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.52, 6), cloak);
+    armR.position.set(-0.28, 1.42, 0.02); armR.rotation.z = -0.22; g.add(armR);
+    const lant = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb060, emissiveIntensity: 2.2, roughness: .6 }));
+    lant.position.set(-0.34, 1.14, 0.14); g.add(lant);
+    const lamp = new THREE.PointLight(0xffb069, 1.5, 15, 2);
+    lamp.position.copy(lant.position); g.add(lamp);
+    const cone = new THREE.Mesh(new THREE.PlaneGeometry(GUARD_SIGHT, GUARD_SIGHT),
+      new THREE.MeshBasicMaterial({ map: coneTex, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending, opacity: .85, side: THREE.DoubleSide }));
+    cone.rotation.set(-Math.PI / 2, 0, 0);
+    cone.position.set(0, 0.04, -GUARD_SIGHT / 2 + 0.4);
+    g.add(cone);
+    scene.add(g);
+    const y0 = Math.atan2(beat.pts[1][0] - beat.pts[0][0], beat.pts[1][1] - beat.pts[0][1]);
+    GUARDS.push({ root: g, cone, beat, yaw: y0, baseYaw: y0, tgt: 1, wait: 0, alarm: 0, state: 'patrol',
+      x: beat.pts[0][0], z: beat.pts[0][1] });
+  }
+  window.__guards = { count: GUARDS.length };
+}
+function guardSafeSpot() {
+  const l = window.__lure;
+  return l ? { x: l.x - 3.2, z: l.z + 2.4 } : { x: START.x, z: START.z };
+}
+function guardTick(dt) {
+  if (!GUARDS.length) return;
+  const el = $('note');
+  const safe = guardSafeSpot();
+  for (const G of GUARDS) {
+    const p = G.beat.pts;
+    if (G.state === 'chase') {
+      const dx = player.pos.x - G.x, dz = player.pos.z - G.z, d = Math.hypot(dx, dz) || 1;
+      G.x += (dx / d) * 2.7 * dt; G.z += (dz / d) * 2.7 * dt;
+      G.yaw = Math.atan2(dx, dz);
+      if (d < 1.7) {
+        player.pos.x = safe.x; player.pos.z = safe.z;
+        player.pos.y = terrainH(safe.x, safe.z);
+        G.state = 'patrol'; G.alarm = 0; GUARD_ALARM = 0; GUARD_CAUGHT++;
+        GUARD_MSG_UNTIL = performance.now() + 4200;
+        if (el) { el.textContent = 'مسكك حارس. رجعت للمشعل، لف تاني وبطّأ.'; el.classList.add('on'); }
+      }
+    } else if (G.wait > 0) {
+      G.wait -= dt;
+      G.yaw = G.baseYaw + Math.sin(performance.now() * 0.0014 + G.x) * 0.72;
+    } else {
+      const t = p[G.tgt];
+      const dx = t[0] - G.x, dz = t[1] - G.z, d = Math.hypot(dx, dz);
+      if (d < 0.7) {
+        G.tgt = (G.tgt + 1) % p.length; G.wait = G.beat.pause;
+        const n = p[G.tgt];
+        G.baseYaw = Math.atan2(n[0] - G.x, n[1] - G.z);
+      } else {
+        G.x += (dx / d) * G.beat.speed * dt; G.z += (dz / d) * G.beat.speed * dt;
+        G.yaw = Math.atan2(dx, dz); G.baseYaw = G.yaw;
+      }
+    }
+    G.root.position.set(G.x, terrainH(G.x, G.z), G.z);
+    G.root.rotation.y = G.yaw;
+    const dx = player.pos.x - G.x, dz = player.pos.z - G.z, d = Math.hypot(dx, dz);
+    const reach = GUARD_SIGHT * (player.crouch ? 0.55 : 1);
+    let ang = Math.atan2(dx, dz) - G.yaw;
+    while (ang > Math.PI) ang -= Math.PI * 2;
+    while (ang < -Math.PI) ang += Math.PI * 2;
+    const seen = d < reach && Math.abs(ang) < GUARD_HALF && G.state !== 'chase';
+    if (seen) G.alarm = Math.min(1.6, G.alarm + dt * 1.5); else G.alarm = Math.max(0, G.alarm - dt * 0.85);
+    if (G.alarm >= 1 && G.state !== 'chase') {
+      G.state = 'chase'; GUARD_MSG_UNTIL = performance.now() + 2200;
+      if (el) { el.textContent = 'الحارس شافك! اجري أو اختفي.'; el.classList.add('on'); }
+    }
+    if (G.state === 'chase' && d > reach * 1.7) { G.state = 'patrol'; G.alarm = 0; }
+    G.cone.material.opacity = 0.55 + Math.min(0.5, G.alarm * 0.4);
+    G.cone.material.color.setHex(G.alarm > 0.6 ? 0xff8a5a : 0xffffff);
+  }
+  GUARD_ALARM = Math.max(...GUARDS.map(g => g.alarm));
+  window.__guards = { count: GUARDS.length, alarm: +GUARD_ALARM.toFixed(2), caught: GUARD_CAUGHT,
+    states: GUARDS.map(g => g.state),
+    g0: { x: +GUARDS[0].x.toFixed(1), z: +GUARDS[0].z.toFixed(1), yaw: +GUARDS[0].yaw.toFixed(2), a: +GUARDS[0].alarm.toFixed(2) } };
+  if (GUARD_MSG_UNTIL && performance.now() > GUARD_MSG_UNTIL) {
+    GUARD_MSG_UNTIL = 0; if (el) el.classList.remove('on');
+  }
+}
+
 // capture / debug API
 buildPoints();
 buildLure();
 buildTrail();
 buildLureStory();
 buildSecondThread();
+buildGuards();
 loadBody();
 
 window.__giza = {
@@ -1765,7 +1906,7 @@ window.__giza = {
   look: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   fov: (v) => { camera.fov = v; camera.updateProjectionMatrix(); },
   hideUI: () => document.body.classList.add('hud'),
-  player, keys,
+  player, keys, guardTick,
   shot: (w = 1600, h = 900) => {
     camera.position.set(player.pos.x, player.pos.y + (player.crouch ? 1.15 : player.eye), player.pos.z);
     camera.rotation.set(0, 0, 0);
