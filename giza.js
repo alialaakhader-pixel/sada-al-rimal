@@ -1169,6 +1169,7 @@ document.querySelectorAll('#tbtns b').forEach((b) => b.addEventListener('click',
   if (k === 'run') player.run = !player.run;
   if (k === 'crouch') player.crouch = !player.crouch;
   if (k === 'light') toggleLight();
+  if (k === 'throw') throwDecoy();
   if (k === 'hud') document.body.classList.toggle('hud');
 }));
 
@@ -1906,6 +1907,7 @@ function frame(now) {
     decoyTick(dt);
     guardTick(dt);
     gateTick();
+    objTick();
     clockTick(dt);
     const bobPrev = player.bob;
     player.bob += dt * speed * 2.4;
@@ -2422,6 +2424,21 @@ function gateTick() {
   }
   if (GATE.open && d < 1.9) endNight('win');
   window.__gate = { x: GATE.x, z: GATE.z, open: GATE.open, found, dist: +d.toFixed(1) };
+}
+
+// ---------------------------------------------------------------- the objective line
+// اللاعب لازم يعرف هو فين من المهمة من غير ما يقف قدام الباب ويستغرب
+let OBJ_TXT = '';
+function objTick() {
+  const el = $('obj'); if (!el) return;
+  const one = !!(window.__story && window.__story.seen);
+  const two = !!(window.__story2 && window.__story2.seen);
+  let t;
+  if (GATE.open) t = 'الباب فتح. ادخل جواه قبل الفجر.';
+  else if (one && two) t = 'معاك الورقتين. الباب تحت الوش الشمالي لخوفو — امشي له.';
+  else if (one) t = 'لقيت ورقة (١ من ٢). الورقة التانية عند وتد مكسور قريب من المشعل.';
+  else t = 'هدف الليلة: في ضوء مشعل بعيد في الصحرا. امشي ناحيته.';
+  if (t !== OBJ_TXT) { OBJ_TXT = t; el.textContent = t; }
 }
 
 // ---------------------------------------------------------------- the night clock
