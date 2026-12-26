@@ -1637,6 +1637,31 @@ function bodyTick(dt, speed) {
     b.quaternion.copy(b.userData.__rest).multiply(_bq1.setFromAxisAngle(ax, angle));
   };
   if (window.__gizaArmOverlay) { putF('forearm_l', forearm); putF('forearm_r', forearm); }
+
+  // ---- crouch: الجسم كله بينزل، الرُكب تتني، والصدر يميل لقدام شوية ----
+  const ct = player.crouchT || 0;
+  if (ct > 0.01) {
+    const still = moving ? 0 : 1;
+    BODY.root.position.y = player.pos.y - (0.24 + 0.10 * still) * ct;
+    const kHip = (0.30 + 0.36 * still) * ct;
+    const kKnee = (0.50 + 0.72 * still) * ct;
+    const add = (key, ang) => {
+      const b = R[key], ax = BODY.flex[key];
+      if (b && ax) b.quaternion.multiply(_bq1.setFromAxisAngle(ax, ang));
+    };
+    for (const side of ['_l', '_r']) {
+      add('thigh' + side, kHip);
+      add('calf' + side, kKnee);
+      add('foot' + side, -(kHip + kKnee) * 0.9);
+    }
+    const sp = R.chest || R.spine;
+    if (sp && sp.userData.__rest) {
+      sp.parent.getWorldQuaternion(_bq2);
+      _bq2.multiply(sp.userData.__rest).invert();
+      _bax.copy(_brv).applyQuaternion(_bq2).normalize();
+      sp.quaternion.copy(sp.userData.__rest).multiply(_bq1.setFromAxisAngle(_bax, 0.26 * ct));
+    }
+  }
 }
 
 // collision: pyramids (tapered square), Sphinx box, world bounds
