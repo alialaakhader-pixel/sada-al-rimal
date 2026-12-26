@@ -250,6 +250,30 @@ function groundTex() {
   });
 }
 
+// close-up ground grain: pebbles and sand clumps, tiled small so the near field
+// has something to look at instead of a smooth blur
+function groundDetailTex() {
+  const S = 512;
+  return canvasTex(S, (g) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 300; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 6 + rnd() * 26, dark = rnd() > .45;
+      wrapped(S, (dx, dy) => {
+        const grd = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+        grd.addColorStop(0, dark ? 'rgba(120,108,86,.30)' : 'rgba(255,250,236,.34)');
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grd; g.beginPath(); g.arc(x + dx, y + dy, r, 0, 6.283); g.fill();
+      });
+    }
+    for (let i = 0; i < 1400; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 1.2 + rnd() * 3.4;
+      g.fillStyle = rnd() > .5 ? 'rgba(96,84,66,.42)' : 'rgba(255,252,240,.40)';
+      wrapped(S, (dx, dy) => { g.beginPath(); g.arc(x + dx, y + dy, r, 0, 6.283); g.fill(); });
+    }
+    speckle(g, S, 16000, ['rgba(104,92,72,.22)', 'rgba(255,255,255,.20)'], .8);
+  }, 1, THREE.RepeatWrapping, THREE.RepeatWrapping);
+}
+
 // fire: a soft teardrop of light, white-hot core fading to orange, torn at the top so it
 // does not read as a clean circle
 function fireTex() {
@@ -391,7 +415,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 const HORIZON = new THREE.Color(0x5d6178);
-scene.fog = new THREE.FogExp2(0x5b6377, 0.00040);
+scene.fog = new THREE.FogExp2(0x5b6377, 0.00052);
 const camera = new THREE.PerspectiveCamera(43, innerWidth / innerHeight, 0.1, 6000);
 
 // ---------------------------------------------------------------- sky
@@ -454,9 +478,10 @@ moon.position.copy(MOON_DIR).multiplyScalar(600);
 moon.castShadow = true;
 moon.shadow.mapSize.set(2048, 2048);
 moon.shadow.camera.near = 1; moon.shadow.camera.far = 1400;
-moon.shadow.camera.left = -260; moon.shadow.camera.right = 260;
-moon.shadow.camera.top = 260; moon.shadow.camera.bottom = -260;
-moon.shadow.bias = -0.00035; moon.shadow.normalBias = 0.7;
+moon.shadow.camera.left = -110; moon.shadow.camera.right = 110;
+moon.shadow.camera.top = 110; moon.shadow.camera.bottom = -110;
+moon.shadow.bias = -0.0003; moon.shadow.normalBias = 0.22;
+moon.shadow.camera.updateProjectionMatrix();
 scene.add(moon); scene.add(moon.target);
 
 const sunset = new THREE.DirectionalLight(0xffd2a6, 0.30);
@@ -539,7 +564,29 @@ function buildTerrain() {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: texGround, bumpMap: texGroundBump, bumpScale: 0.10, vertexColors: true, roughness: 1, metalness: 0 }));
+  const groundMat = new THREE.MeshStandardMaterial({ map: texGround, bumpMap: texGroundBump, bumpScale: 0.10, vertexColors: true, roughness: 0.88, metalness: 0 });
+  // تفاصيل قريبة من اللاعب: حصى وحبيبات رمل بمقياس ٣٥ سم، بتختفي مع المسافة
+  // عشان الأرض ما تبقاش بلان واحد أملس تحت رجله
+  const detailTex = groundDetailTex();
+  groundMat.onBeforeCompile = (sh) => {
+    sh.uniforms.detailMap = { value: detailTex };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nvarying vec3 vWPos;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 d1 = texture2D(detailMap, vWPos.xz * 0.30).rgb;
+        vec3 d2 = texture2D(detailMap, vWPos.xz * 0.074 + 0.37).rgb;
+        float far = length(vViewPosition);
+        float near = 1.0 - smoothstep(8.0, 55.0, far);
+        float mid = 1.0 - smoothstep(40.0, 160.0, far);
+        diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.0), d1 * 1.55, 0.62), near);
+        diffuseColor.rgb *= mix(vec3(1.0), d2 * 1.25, mid * 0.35);
+      }`);
+  };
+  const mesh = new THREE.Mesh(geo, groundMat);
   mesh.receiveShadow = true;
   scene.add(mesh);
   terrainMesh = mesh;
@@ -1765,6 +1812,9 @@ function frame(now) {
     const ck = 1 - Math.pow(0.0009, dt);
     CAM.pos.lerp(CAM_TMP.set(tx, ty, tz), ck);
     camera.position.copy(CAM.pos);
+    // مربع ظل القمر بيتحرك مع اللاعب، فالظل يبان حاد تحت رجله في أي مكان على الهضبة
+    moon.position.copy(player.pos).addScaledVector(MOON_DIR, 260);
+    moon.target.position.copy(player.pos); moon.target.updateMatrixWorld();
     // لو الكاميرا اتقرّبت قوي من الجسم، نخفي الجسم عشان ما نشوفش ضهره
     const camNear = CAM.pos.distanceTo(player.pos);
     if (BODY.root) BODY.root.visible = camNear > 2.3;
