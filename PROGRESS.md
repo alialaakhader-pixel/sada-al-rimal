@@ -116,3 +116,10 @@ procLegs/armOverlay now call it.
 Behaviour is unchanged, checked by re-running the arm sweep after the refactor:
 walk 12.6 cm, run 25.1 cm, sprint 25.0 cm, identical to before the extraction.
 `giza.js` does not use it yet; that is the next step (plus a player body in giza.html).
+
+### 2026-12-26 11:31 — giza.js on the shared movement model
+`giza.js` imports `movement.js`: walk 2.2 (was 1.6), Shift/run button holds run 5.0,
+and after 0.8 s of holding it goes to sprint 7.5 while stamina lasts (drains 14/s, recovers 9/s).
+Crouch stays at 0.55 x walk. Measured in the browser: sprint flag flips at runHeld > 0.8,
+speed climbs 2.06 -> 6.93 m/s, stamina 100 -> 94. First-person for now; the visible body in
+giza.html is still the next step.

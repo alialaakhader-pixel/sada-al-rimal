@@ -2,6 +2,7 @@
 // Units: 1 world unit = 1 metre. +X east, +Y up, -Z north. Origin = Khufu base centre, y=0 at its pavement.
 import * as THREE from './lib/three.module.js';
 import { mergeGeometries } from './lib/BufferGeometryUtils.js';
+import { SPEEDS, STAMINA, staminaTick, canSprint } from './movement.js';
 
 const $ = (id) => document.getElementById(id);
 const err = (m) => { const e = $('err'); e.textContent = (e.textContent + '\n' + m).slice(-800); console.error(m); };
@@ -823,6 +824,7 @@ scatterRocks();
 const player = {
   pos: new THREE.Vector3(-1200, 0, 220), yaw: -1.8156, pitch: 0.02,
   vel: new THREE.Vector3(), crouch: false, run: false, eye: 1.65, bob: 0,
+  stamina: STAMINA.max, runHeld: 0, sprinting: false,
 };
 const keys = {};
 addEventListener('keydown', (e) => {
@@ -911,7 +913,17 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (started) {
-    const sp = (player.run ? 5.0 : 1.6) * (player.crouch ? 0.55 : 1);
+    // Speeds come from the shared locomotion model so the plateau walk matches Sada.
+    const holdRun = player.run || keys.ShiftLeft || keys.ShiftRight;
+    let sp = SPEEDS.walk;
+    player.sprinting = false;
+    if (player.crouch) { sp = SPEEDS.walk * 0.55; player.runHeld = 0; }
+    else if (holdRun) {
+      player.runHeld += dt;
+      sp = SPEEDS.run;
+      if (player.runHeld > 0.8 && canSprint(player.stamina)) { sp = SPEEDS.sprint; player.sprinting = true; }
+    } else player.runHeld = 0;
+    player.stamina = staminaTick(player.stamina, player.sprinting ? SPEEDS.sprint : (holdRun ? SPEEDS.run : 0), dt);
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
     const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
@@ -986,6 +998,7 @@ window.__giza = {
   look: (yaw, pitch) => { player.yaw = yaw; player.pitch = pitch; },
   fov: (v) => { camera.fov = v; camera.updateProjectionMatrix(); },
   hideUI: () => document.body.classList.add('hud'),
+  player, keys,
   shot: (w = 1600, h = 900) => {
     camera.position.set(player.pos.x, player.pos.y + (player.crouch ? 1.15 : player.eye), player.pos.z);
     camera.rotation.set(0, 0, 0);
