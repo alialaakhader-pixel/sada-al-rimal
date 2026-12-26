@@ -302,8 +302,8 @@ function footPrintTex() {
 // مسار أقدام على الرمل من الباب للبرا: بيتحط على الأرض المرسومة نفسها
 function layFootprints() {
   const tex = footPrintTex();
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.42, alphaTest: 0.012, color: 0x8d7d64, blending: THREE.NormalBlending });
-  const geo = new THREE.PlaneGeometry(0.42, 0.62);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.9, alphaTest: 0.01, color: 0xffffff, blending: THREE.NormalBlending });
+  const geo = new THREE.PlaneGeometry(0.5, 0.74);
   const N = 46;
   const path = [];
   for (let i = 0; i <= N; i++) {
@@ -470,7 +470,7 @@ scene.fog = new THREE.FogExp2(0x5b6377, 0.00052);
 const camera = new THREE.PerspectiveCamera(43, innerWidth / innerHeight, 0.1, 6000);
 
 // ---------------------------------------------------------------- sky
-const MOON_DIR = new THREE.Vector3(-0.52, 0.46, 0.72).normalize();  // low in the west-south-west: rakes across the faces
+const MOON_DIR = new THREE.Vector3(-0.52, 0.74, 0.72).normalize();  // west-south-west, high enough that the player's shadow is a body, not a smear
 const SUN_DIR = new THREE.Vector3(-0.93, 0.09, 0.36).normalize();    // just set, west
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
@@ -529,8 +529,8 @@ moon.position.copy(MOON_DIR).multiplyScalar(600);
 moon.castShadow = true;
 moon.shadow.mapSize.set(2048, 2048);
 moon.shadow.camera.near = 1; moon.shadow.camera.far = 1400;
-moon.shadow.camera.left = -110; moon.shadow.camera.right = 110;
-moon.shadow.camera.top = 110; moon.shadow.camera.bottom = -110;
+moon.shadow.camera.left = -48; moon.shadow.camera.right = 48;
+moon.shadow.camera.top = 48; moon.shadow.camera.bottom = -48;
 moon.shadow.bias = -0.0003; moon.shadow.normalBias = 0.22;
 moon.shadow.camera.updateProjectionMatrix();
 scene.add(moon); scene.add(moon.target);
@@ -539,8 +539,8 @@ const sunset = new THREE.DirectionalLight(0xffd2a6, 0.30);
 sunset.position.copy(SUN_DIR).multiplyScalar(600);
 scene.add(sunset);
 
-scene.add(new THREE.HemisphereLight(0x3f5480, 0x8a6f4e, 0.85));
-scene.add(new THREE.AmbientLight(0x3f3d42, 0.44));
+scene.add(new THREE.HemisphereLight(0x3f5480, 0x8a6f4e, 0.95));
+scene.add(new THREE.AmbientLight(0x3f3d42, 0.56));
 const fill = new THREE.DirectionalLight(0xa8b6d6, 0.62);
 fill.position.set(0.72, 0.30, -0.42).multiplyScalar(600);
 scene.add(fill);
@@ -631,10 +631,10 @@ function buildTerrain() {
         vec3 d1 = texture2D(detailMap, vWPos.xz * 0.30).rgb;
         vec3 d2 = texture2D(detailMap, vWPos.xz * 0.074 + 0.37).rgb;
         float far = length(vViewPosition);
-        float near = 1.0 - smoothstep(8.0, 55.0, far);
-        float mid = 1.0 - smoothstep(40.0, 160.0, far);
-        diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.0), d1 * 1.55, 0.62), near);
-        diffuseColor.rgb *= mix(vec3(1.0), d2 * 1.25, mid * 0.35);
+        float near = 1.0 - smoothstep(7.0, 42.0, far);
+        float mid = 1.0 - smoothstep(26.0, 88.0, far);
+        diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.0), d1 * 1.42, 0.60), near);
+        diffuseColor.rgb *= mix(vec3(1.0), d2 * 1.18, mid * 0.16);
       }`);
   };
   const mesh = new THREE.Mesh(geo, groundMat);
@@ -642,6 +642,22 @@ function buildTerrain() {
   scene.add(mesh);
   terrainMesh = mesh;
   layFootprints();
+  // ظل تلامس ناعم تحت الرجل: الظل الحقيقي طويل لأن القمر واطي،
+  // البقعة دي بتخلي الجسم يبان واقف على الأرض
+  {
+    const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(S / 2, S / 2, 3, S / 2, S / 2, S / 2);
+    grd.addColorStop(0, 'rgba(18,12,7,0.50)');
+    grd.addColorStop(0.55, 'rgba(18,12,7,0.26)');
+    grd.addColorStop(1, 'rgba(18,12,7,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, S, S);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    window.__contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.5 }));
+    window.__contactShadow.rotation.x = -Math.PI / 2;
+    window.__contactShadow.renderOrder = 3;
+    scene.add(window.__contactShadow);
+  }
 }
 // the rendered ground is a 8.3 m grid, so terrainH() and the surface you actually see can
 // differ by tens of centimetres. Anything that lies flat on the ground is placed with a
@@ -922,8 +938,8 @@ function rockGeo(seed) {
 }
 function scatterRocks() {
   const geo = rockGeo(3.7);
-  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xcabb9c, roughness: 1 });
-  const N = 1500, inst = new THREE.InstancedMesh(geo, mat, N);
+  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xcfc2a6, roughness: 1 });
+  const N = 820, inst = new THREE.InstancedMesh(geo, mat, N);
   inst.castShadow = inst.receiveShadow = true;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
   const centres = [[-1200, 220, 150], [-1255, 150, 90], [-150, -140, 150], [120, -60, 170], [-330, 200, 150], [-560, 600, 140], [-700, 380, 200], [-170, -170, 90], [-95, -205, 70], [-215, -60, 80]];
@@ -965,15 +981,15 @@ function wornTrack() {
 // حصى صغير فعلي حوالين اللاعب وعلى مسار الباب: حجر بيتحرك ظله، مش نقط في التكستشر
 function scatterPebbles() {
   const geo = rockGeo(2.3);
-  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xc6b696, roughness: 1 });
-  const N = 950, inst = new THREE.InstancedMesh(geo, mat, N);
+  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xd2c5a6, roughness: 1 });
+  const N = 420, inst = new THREE.InstancedMesh(geo, mat, N);
   inst.castShadow = true; inst.receiveShadow = true;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
   for (let i = 0; i < N; i++) {
     const t = rnd();
-    const px = 6 + Math.sin(t * 2.4) * 9 + t * 26 + (rnd() - 0.5) * 52;
-    const pz = -119 - t * 74 + Math.sin(t * 3.1) * 5 + (rnd() - 0.5) * 52;
-    const s = 0.055 + Math.pow(rnd(), 2.0) * 0.19;
+    const px = 6 + Math.sin(t * 2.4) * 9 + t * 26 + (rnd() - 0.5) * 40;
+    const pz = -119 - t * 74 + Math.sin(t * 3.1) * 5 + (rnd() - 0.5) * 40;
+    const s = 0.06 + Math.pow(rnd(), 2.4) * 0.2;
     pos.set(px, gridY(px, pz) - s * 0.35, pz);
     q.setFromEuler(new THREE.Euler(rnd() * 0.5, rnd() * 6.28, rnd() * 0.5));
     sc.set(s * (0.9 + rnd() * 0.7), s * (0.45 + rnd() * 0.4), s * (0.9 + rnd() * 0.7));
@@ -983,6 +999,27 @@ function scatterPebbles() {
 }
 scatterPebbles();
 scatterRocks();
+// عراقيب صخرية في المسافة: كتل عالية مكسّرة بتقطع رتابة الرمل
+function scatterOutcrops() {
+  const geo = rockGeo(4.2);
+  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xaea084, roughness: 1 });
+  const N = 140, inst = new THREE.InstancedMesh(geo, mat, N);
+  inst.castShadow = inst.receiveShadow = true;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+  for (let i = 0; i < N; i++) {
+    const cl = (i / 5) | 0;
+    const ang = (cl * 2.399) % 6.283, rad = 235 + ((cl * 97) % 360);
+    const x = Math.cos(ang) * rad + (rnd() - 0.5) * 16;
+    const z = Math.sin(ang) * rad + (rnd() - 0.5) * 16;
+    const s = 1.6 + Math.pow(rnd(), 1.5) * 4.6;
+    pos.set(x, gridY(x, z) - s * 0.45, z);
+    q.setFromEuler(new THREE.Euler((rnd() - .5) * 0.5, rnd() * 6.28, (rnd() - .5) * 0.5));
+    sc.set(s * (0.8 + rnd() * 0.8), s * (0.7 + rnd() * 1.1), s * (0.8 + rnd() * 0.8));
+    m.compose(pos, q, sc); inst.setMatrixAt(i, m);
+  }
+  inst.instanceMatrix.needsUpdate = true; scene.add(inst);
+}
+scatterOutcrops();
 // bedrock pavement: wide flat limestone sheets breaking through the surface
 {
   const g = new THREE.CylinderGeometry(1, 1.04, 1, 7, 1);
@@ -1904,6 +1941,7 @@ function frame(now) {
     moon.position.set(player.pos.x + MOON_DIR.x * 500, player.pos.y + MOON_DIR.y * 500, player.pos.z + MOON_DIR.z * 500);
     moon.target.position.set(player.pos.x, player.pos.y, player.pos.z);
     moon.target.updateMatrixWorld();
+    if (window.__contactShadow) window.__contactShadow.position.set(player.pos.x, player.pos.y + 0.03, player.pos.z);
     // headlamp
     if (lampOn) {
       const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
