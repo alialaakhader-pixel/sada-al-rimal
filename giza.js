@@ -41,6 +41,9 @@ function baseTerrain(x, z) {
   let h = 11 + fbm(x * 0.0013, z * 0.0013, 4) * 5.5 + fbm(z * 0.0019 + 31, x * 0.0019 - 17, 3) * 3.2 + fbm(x * 0.011, z * 0.011, 2) * 0.9;
   // تموجات رمل متوسطة الحجم تكسر خط الأفق المسطح
   h += (fbm(x * 0.0062 + 11, z * 0.0054 - 7, 3) - 0.5) * 4.6;
+  // كدس رمل بعرض ٨٠-١٠٠ متر: بيكسر استواء المسافة المتوسطة
+  h += (fbm(x * 0.0115 + 3, z * 0.0102 - 5, 2) - 0.5) * 3.8;
+  h += (fbm(x * 0.0062 - 22, z * 0.0068 + 13, 2) - 0.5) * 4.2;
   // نتوءات صغيرة (٣٠ متر تقريبًا) عشان الأرض تحت رجل اللاعب تبقى مش مستوية
   h += (fbm(x * 0.033 - 9, z * 0.029 + 4, 2) - 0.5) * 1.1;
   h -= smoothstep(120, 620, x) * 44;                    // eastern escarpment down toward the valley
@@ -609,7 +612,7 @@ function buildTerrain() {
     // exposed limestone dominates; sand gathers in hollows and along the low ground
     const rockN = vnoise(x * 0.013, z * 0.013) * 0.6 + vnoise(x * 0.05, z * 0.05) * 0.4;
     const sandN = vnoise(x * 0.004 + 60, z * 0.004 - 30);
-    const rockAmt = Math.min(1, Math.max(0, 0.30 + rockN * 0.85 - sandN * 0.45 + slope * 0.5));
+    const rockAmt = Math.min(1, Math.max(0, 0.16 + (rockN - 0.35) * 1.7 - sandN * 0.55 + slope * 0.6));
     const c = cSand.clone().lerp(cRock, rockAmt).lerp(cPale, (1 - slope) * 0.35 * vnoise(x * 0.007, z * 0.007));
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
@@ -999,23 +1002,30 @@ function scatterPebbles() {
 }
 scatterPebbles();
 scatterRocks();
-// عراقيب صخرية في المسافة: كتل عالية مكسّرة بتقطع رتابة الرمل
+// عراقيب صخرية في المسافة: حِلَل صخرية ممدودة بتبان كشرائح bedrock
+// داخلة في الرمل، مش حجر مبعوت في الفراغ — عشان المسافة تبقى رمل/صخر مش بلان واحد
 function scatterOutcrops() {
   const geo = rockGeo(4.2);
-  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xaea084, roughness: 1 });
-  const N = 140, inst = new THREE.InstancedMesh(geo, mat, N);
+  const mat = new THREE.MeshStandardMaterial({ map: texLime, color: 0xa8997c, roughness: 1 });
+  const CL = 22, PER = 7, N = CL * PER;
+  const inst = new THREE.InstancedMesh(geo, mat, N);
   inst.castShadow = inst.receiveShadow = true;
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
-  for (let i = 0; i < N; i++) {
-    const cl = (i / 5) | 0;
-    const ang = (cl * 2.399) % 6.283, rad = 235 + ((cl * 97) % 360);
-    const x = Math.cos(ang) * rad + (rnd() - 0.5) * 16;
-    const z = Math.sin(ang) * rad + (rnd() - 0.5) * 16;
-    const s = 1.6 + Math.pow(rnd(), 1.5) * 4.6;
-    pos.set(x, gridY(x, z) - s * 0.45, z);
-    q.setFromEuler(new THREE.Euler((rnd() - .5) * 0.5, rnd() * 6.28, (rnd() - .5) * 0.5));
-    sc.set(s * (0.8 + rnd() * 0.8), s * (0.7 + rnd() * 1.1), s * (0.8 + rnd() * 0.8));
-    m.compose(pos, q, sc); inst.setMatrixAt(i, m);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), e = new THREE.Euler();
+  for (let c = 0; c < CL; c++) {
+    const ang = (c * 2.399) % 6.283, rad = 195 + ((c * 83) % 330);
+    const bx = Math.cos(ang) * rad, bz = Math.sin(ang) * rad;
+    const along = ang + 1.2;                       // الحِلّة ممدودة في اتجاه واحد
+    for (let k = 0; k < PER; k++) {
+      const t = (k / (PER - 1) - 0.5) * 34;
+      const x = bx + Math.cos(along) * t + (rnd() - 0.5) * 7;
+      const z = bz + Math.sin(along) * t + (rnd() - 0.5) * 7;
+      const s = 1.5 + Math.pow(rnd(), 1.3) * 3.4;
+      pos.set(x, gridY(x, z) - s * 0.75, z);
+      e.set((rnd() - .5) * 0.22, along + (rnd() - .5) * 0.5, (rnd() - .5) * 0.22);
+      q.setFromEuler(e);
+      sc.set(s * (1.5 + rnd() * 1.3), s * (0.95 + rnd() * 0.75), s * (0.85 + rnd() * 0.6));
+      m.compose(pos, q, sc); inst.setMatrixAt(c * PER + k, m);
+    }
   }
   inst.instanceMatrix.needsUpdate = true; scene.add(inst);
 }
@@ -1044,9 +1054,9 @@ scatterOutcrops();
     if (dW < 165) { const k = 165 / (dW || 1); x = x * k; z = -120 + (z + 120) * k; }
     const sz = 5 + Math.pow(rnd(), 1.8) * 26;
     // sit on the rendered mesh, not the smooth height function, or the sheets float as plates
-    pos.set(x, gridY(x, z) - 1.35 + rnd() * 0.2, z);
+    pos.set(x, gridY(x, z) - (0.55 + rnd() * 0.7) * 0.95 - 0.45, z);
     q.setFromEuler(new THREE.Euler((rnd() - .5) * 0.05, rnd() * 6.28, (rnd() - .5) * 0.05));
-    sc.set(sz * (0.7 + rnd() * 0.6), 0.55 + rnd() * 0.7, sz * (0.7 + rnd() * 0.6));
+    sc.set(sz * (0.7 + rnd() * 0.6), 0.75 + rnd() * 0.9, sz * (0.7 + rnd() * 0.6));
     m.compose(pos, q, sc); inst.setMatrixAt(i, m);
   }
   inst.instanceMatrix.needsUpdate = true; scene.add(inst);
