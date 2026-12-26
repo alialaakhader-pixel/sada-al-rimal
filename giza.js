@@ -974,6 +974,12 @@ function loadBody() {
     scene.add(root);
     captureRest(m);
     const bones = logicalBones(m);
+    // A dim cool lamp that rides with the body, so the character still reads when
+    // he walks through the pyramid's long moon shadow. It only reaches 4.5 m, so
+    // the monument faces keep their own light.
+    const rim = new THREE.PointLight(0x9fb4d8, .55, 4.5, 2);
+    rim.position.set(0, 1.15, -.55);
+    root.add(rim);
     BODY.root = root; BODY.mesh = m; BODY.bones = bones;
     BODY.flex = flexAxes(bones, THREE);
     BODY.mixer = new THREE.AnimationMixer(m);

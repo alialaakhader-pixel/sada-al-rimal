@@ -191,3 +191,11 @@ Nearest place is tracked in `window.__nearestPoint`; measured: standing at (120,
 distances. The page's own #place label still owns the HUD text, so the two do not fight.
 Known: the north side of the plateau is very dark at night - the player is barely lit there.
 That is the next lighting fix before the world gets populated further.
+
+### 2026-12-26 12:50 — the dark north side was the pyramid's own shadow
+Checked before changing the scene lighting: at (0,-120) the ground is dark because the moon comes
+from the west-south-west, so Khufu throws a long shadow to the north-east and the player was
+standing inside it. That is correct, so the scene lights stay as they are.
+The character alone gets a dim cool point light that rides with him (0x9fb4d8, 0.55, range 4.5 m,
+at chest height, half a metre behind). He now reads inside the shadow; the monument faces keep
+their own light because the lamp does not reach them.
