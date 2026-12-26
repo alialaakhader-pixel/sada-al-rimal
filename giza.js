@@ -222,6 +222,70 @@ function sandTex() {
 }
 
 
+// open ground: fine grain and soft blotches, no straight lines anywhere, so the tiling
+// never shows up as a grid the way the old coursed limestone did
+function groundTex() {
+  const S = 1024;
+  return canvasTex(S, (g) => {
+    g.fillStyle = '#dccfae'; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 260; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 18 + rnd() * 90, warm = rnd() > .5;
+      wrapped(S, (dx, dy) => {
+        const grd = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+        grd.addColorStop(0, warm ? 'rgba(228,214,180,.20)' : 'rgba(158,140,110,.17)');
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grd; g.beginPath(); g.arc(x + dx, y + dy, r, 0, 6.283); g.fill();
+      });
+    }
+    for (let i = 0; i < 2400; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 2 + rnd() * 11, warm = rnd() > .5;
+      wrapped(S, (dx, dy) => {
+        const grd = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+        grd.addColorStop(0, warm ? 'rgba(236,224,194,.24)' : 'rgba(150,132,102,.20)');
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grd; g.beginPath(); g.arc(x + dx, y + dy, r, 0, 6.283); g.fill();
+      });
+    }
+    speckle(g, S, 26000, ['rgba(110,98,78,.16)', 'rgba(240,232,208,.16)', 'rgba(160,144,114,.13)'], .9);
+  });
+}
+
+// fire: a soft teardrop of light, white-hot core fading to orange, torn at the top so it
+// does not read as a clean circle
+function fireTex() {
+  const S = 128;
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(S * .5, S * .64, 2, S * .5, S * .58, S * .46);
+  grd.addColorStop(0, 'rgba(255,255,238,0.98)');
+  grd.addColorStop(.18, 'rgba(255,241,176,0.92)');
+  grd.addColorStop(.42, 'rgba(255,182,72,0.60)');
+  grd.addColorStop(.72, 'rgba(238,92,22,0.24)');
+  grd.addColorStop(1, 'rgba(120,30,0,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, S, S);
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 30; i++) {
+    const x = rnd() * S, y = rnd() * S * .55, r = 4 + rnd() * 24;
+    const gg = g.createRadialGradient(x, y, 0, x, y, r);
+    gg.addColorStop(0, 'rgba(0,0,0,' + (.22 + rnd() * .5).toFixed(2) + ')');
+    gg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gg; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function sparkTex() {
+  const S = 32;
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  grd.addColorStop(0, 'rgba(255,246,214,1)');
+  grd.addColorStop(.35, 'rgba(255,176,74,.8)');
+  grd.addColorStop(1, 'rgba(255,120,20,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, S, S);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 function jointBumpTex() {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');
@@ -425,6 +489,7 @@ const texPyrBump = courseTex(false);
 const texGran = graniteTex();
 const texSphinx = sphinxTex();
 const texSand = sandTex(); texSand.repeat.set(120, 120);
+const texGround = groundTex(); texGround.repeat.set(42, 42);
 const texPave = pavementTex(true); texPave.repeat.set(26, 26);
 const texPaveBump = pavementTex(false); texPaveBump.repeat.set(26, 26);
 const texPaveFine = limestoneTex(); texPaveFine.repeat.set(90, 90);
@@ -437,7 +502,7 @@ const texGroundBump = canvasTex(256, (g, sz) => {
     g.beginPath(); g.arc(rnd() * sz, rnd() * sz, r, 0, 6.283); g.fill();
   }
 }, 1);
-texGroundBump.repeat.set(430, 430);
+texGroundBump.repeat.set(480, 480);
 
 const texJoint = jointBumpTex();
 const texMasonry = masonryTex();
@@ -473,7 +538,7 @@ function buildTerrain() {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: texPaveFine, bumpMap: texPaveBump, bumpScale: 0.06, vertexColors: true, roughness: 1, metalness: 0 }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: texGround, bumpMap: texGroundBump, bumpScale: 0.06, vertexColors: true, roughness: 1, metalness: 0 }));
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
@@ -520,6 +585,20 @@ function courseGeo(wBot, wTop, ch, t0, t1) {
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
+// the moon rakes one corner, so the faces of a pyramid are never the same tone. The fill
+// light in the scene is soft enough that the difference washes out at a few hundred metres,
+// so the same falloff is baked into the geometry: faces turned to the moon keep their tone,
+// faces turned away sit a step darker, and the corner between them reads as a real edge.
+function bakeFaceTone(geo, away = 0.86, gain = 0.22) {
+  const n = geo.attributes.normal, cnt = n.count, col = new Float32Array(cnt * 3);
+  for (let i = 0; i < cnt; i++) {
+    const d = n.getX(i) * MOON_DIR.x + n.getY(i) * MOON_DIR.y + n.getZ(i) * MOON_DIR.z;
+    const k = away + gain * Math.max(0, d);
+    col[i * 3] = k; col[i * 3 + 1] = k; col[i * 3 + 2] = k;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+}
+
 function pyramidGeoms(p) {
   const topW = p === SITE.khufu ? 10 : 6;
   return [courseGeo(p.base, topW, p.h, 0, 1)];
@@ -530,9 +609,11 @@ function addPyramid(p) {
   const geoms = pyramidGeoms(p);
   const mat = new THREE.MeshStandardMaterial({
     map: texPyrPhoto, color: 0xf6e6c6, roughness: 0.96, metalness: 0,
-    bumpMap: texPyrPhoto, bumpScale: 0.22, side: THREE.DoubleSide,
+    bumpMap: texPyrPhoto, bumpScale: 0.22, side: THREE.DoubleSide, vertexColors: true,
   });
-  const m = new THREE.Mesh(mergeGeometries(geoms), mat);
+  const merged = mergeGeometries(geoms);
+  bakeFaceTone(merged);
+  const m = new THREE.Mesh(merged, mat);
   m.castShadow = true; m.receiveShadow = true; g.add(m);
   const capW = p === SITE.khufu ? 10 : 6;
   const cap = new THREE.Mesh(new THREE.PlaneGeometry(capW * 1.04, capW * 1.04),
@@ -992,21 +1073,56 @@ function buildLure() {
     leg.rotation.z = Math.cos(a) * .12; leg.rotation.x = -Math.sin(a) * .12;
     g.add(leg);
   }
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(.22, .55, 8), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: .9 }));
-  flame.position.y = 1.18; g.add(flame);
+  // fire: four additive layers of the same soft teardrop, each with its own scale,
+  // offset and flicker phase, so the silhouette keeps changing instead of sitting still
+  const ft = fireTex();
+  const fire = [];
+  for (let i = 0; i < 4; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ft, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .8, fog: false }));
+    const k = .58 + i * .15;
+    sp.scale.set(k, k * 1.5, 1);
+    sp.position.set(0, 1.2, 0);
+    sp.userData = { k, ph: i * 1.9 + rnd() * 6.283, ox: (rnd() - .5) * .1, oz: (rnd() - .5) * .1 };
+    g.add(sp); fire.push(sp);
+  }
+  // sparks: real points rising off the flame and dying out above it
+  const NS = 56, spPos = new Float32Array(NS * 3), spV = new Float32Array(NS);
+  for (let i = 0; i < NS; i++) {
+    spPos[i * 3] = (rnd() - .5) * .2; spPos[i * 3 + 1] = 1.1 + rnd() * 1.1; spPos[i * 3 + 2] = (rnd() - .5) * .2;
+    spV[i] = .45 + rnd() * 1.1;
+  }
+  const spGeo = new THREE.BufferGeometry();
+  spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+  const sparks = new THREE.Points(spGeo, new THREE.PointsMaterial({ map: sparkTex(), color: 0xffc27a, size: .07, sizeAttenuation: true, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  g.add(sparks);
   const light = new THREE.PointLight(0xffa445, 3.2, 26, 2);
   light.position.y = 1.35; g.add(light);
   scene.add(g);
   window.__lure = { x: +x.toFixed(1), z: +z.toFixed(1), distFromStart: 150 };
-  LURE = { group: g, flame, light, base: 3.2 };
+  LURE = { group: g, fire, sparks, sparkV: spV, ns: NS, light, base: 3.2 };
 }
 let LURE = null;
 function lureTick(t) {
   if (!LURE) return;
+  const dt = Math.min(.05, Math.max(.001, t - (LURE.t === undefined ? t : LURE.t)));
+  LURE.t = t;
   const f = .82 + Math.sin(t * 11.3) * .1 + Math.sin(t * 27.1 + 1.2) * .07;
   LURE.light.intensity = LURE.base * f;
-  LURE.flame.scale.set(.9 + f * .12, .85 + f * .3, .9 + f * .12);
-  LURE.flame.material.opacity = .72 + f * .22;
+  LURE.fire.forEach((sp, i) => {
+    const u = sp.userData;
+    const w = Math.sin(t * (6.2 + i * 1.7) + u.ph) * .5 + .5;
+    const h = .82 + w * .62;
+    sp.scale.set(u.k * (1.02 + w * .16), u.k * 1.5 * h, 1);
+    sp.position.set(u.ox + Math.sin(t * 4.3 + u.ph) * .03, 1.16 + h * .26, u.oz + Math.cos(t * 3.4 + u.ph) * .03);
+    sp.material.opacity = .55 + w * .35;
+  });
+  const a = LURE.sparks.geometry.attributes.position, arr = a.array;
+  for (let i = 0; i < LURE.ns; i++) {
+    arr[i * 3 + 1] += LURE.sparkV[i] * dt;
+    arr[i * 3] += Math.sin(t * 3.1 + i) * .06 * dt;
+    if (arr[i * 3 + 1] > 2.5) { arr[i * 3 + 1] = 1.08 + rnd() * .12; arr[i * 3] = (rnd() - .5) * .18; arr[i * 3 + 2] = (rnd() - .5) * .18; }
+  }
+  a.needsUpdate = true;
 }
 
 let pointTick = 0;

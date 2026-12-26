@@ -213,3 +213,23 @@ Verified in a real frame: the player stands with his back to the camera, the bra
 of him, the trail cairns on the ground, and two pyramids in the sky behind (Khafre labelled بدر,
 Khufu at 729 m). Known: the near ground texture is stretched and soft up close - that is the next
 ground pass, not this one.
+
+### 2026-12-26 13:15 — real fire, clean ground, and the pyramid's corner reads
+Three things the owner called out on the last frame, all fixed and checked in a fresh render.
+**Fire.** The flame was a single cone: a flat yellow triangle. It is now four additive billboard
+layers of the same soft teardrop (white-hot core, yellow, orange, fading to nothing), each with its
+own scale, offset and flicker phase, plus 56 spark points that rise off it and die out above it.
+The teardrop is torn at the top with punched holes so it never reads as a circle. The brazier's
+point light pulses with the same noise. Measured in the render: the flame now has a white core, an
+orange edge and a spark plume ~1 m above the bowl.
+**Ground.** The plain was mapped with the coursed limestone tile at 33 m a repeat, and its bedding
+lines read as a square grid across the whole plateau. The plain now uses a new ground tile (fine
+grain, soft blotches, no straight lines at all) at 42 repeats, with the coarse grain bump over it,
+so nothing repeats as a grid. Checked in a render: the grid is gone at 5 m and at 700 m.
+**Pyramid.** Verified it was never a billboard: each pyramid is one merged mesh of 3300 vertices /
+6144 triangles, four faces of a 24x32 grid with face normals at (0.8,0.6,0) (0,0.6,0.8)
+(-0.8,0.6,0) (0,0.6,-0.8), which is a 53-degree slope, lit by the scene's own moon. What made it
+look flat was the soft fill: at 700 m the two visible faces came out within a few percent of each
+other. The moon's falloff is now baked into the geometry as a vertex tone (0.86 on the faces turned
+away, up to 1.08 on the faces turned to the moon), so the corner between two faces reads as an edge
+at any distance. The photographed face and its bump are untouched.
