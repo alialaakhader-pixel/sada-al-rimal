@@ -6228,6 +6228,42 @@ function buildNightDesert() {
     if (i % 4 === 1) pyrBox(x + 4.5, .35, 13.2, 3.4, .7, 1.4, pyrStoneMat, true);
   }
   for (const x of [X0 + 10, X0 + 30, X0 + 50, X0 + 68]) torch(x, -10);
+  // The chase needs somewhere to happen: dunes along the flanks, boulders to
+  // break line of sight, broken mud-brick runs and bare trees. All of it is
+  // off the centre line so the run east stays clear.
+  const duneMat = new THREE.MeshStandardMaterial({ map: sandTex, color: 0x6a6472, roughness: 1 });
+  const duneGeo = new THREE.SphereGeometry(1, 14, 10);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < 26; i++) {
+    const dx = rnd(X0 + 4, X1 - 6), dz = rnd(-20, 20);
+    if (Math.abs(dz) < 6) continue;
+    const d = new THREE.Mesh(duneGeo, duneMat);
+    d.scale.set(rnd(4, 9), rnd(.7, 1.5), rnd(3.5, 7));
+    d.position.set(dx, -.35, dz); d.receiveShadow = !isTouch; scene.add(d);
+  }
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x4d4a45, roughness: 1, flatShading: true });
+  for (let i = 0; i < 22; i++) {
+    const bx = rnd(X0 + 5, X1 - 8), bz = rnd(-19, 19);
+    if (Math.abs(bz) < 3.4) continue;
+    const sz = rnd(.7, 1.9);
+    const r = new THREE.Mesh(new THREE.DodecahedronGeometry(sz, 0), rockMat);
+    r.position.set(bx, sz * .45, bz); r.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
+    r.castShadow = !isTouch; r.receiveShadow = !isTouch; scene.add(r);
+    if (sz > 1.25) walls.push({ minX: bx - sz * .7, maxX: bx + sz * .7, minZ: bz - sz * .7, maxZ: bz + sz * .7, id: 'rock', lvl: 0 });
+  }
+  const mudMat = new THREE.MeshStandardMaterial({ color: 0x6b5a45, roughness: 1, map: wallTex, bumpMap: wallTex, bumpScale: .9 });
+  for (const [wx, wz, ww, wh, wd] of [[258, -9, 9, 1.5, .8], [272, 8.5, 7, 1.9, .8], [288, -7.5, 11, 1.2, .8], [300, 7.5, 6, 1.6, .8], [262, 4.5, 4.5, 1.0, .8]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, wd), mudMat);
+    m.position.set(wx, wh / 2, wz); m.castShadow = !isTouch; m.receiveShadow = !isTouch; scene.add(m);
+    walls.push({ minX: wx - ww / 2, maxX: wx + ww / 2, minZ: wz - wd / 2, maxZ: wz + wd / 2, id: 'mudwall', lvl: 0 });
+    for (let k = 0; k < 4; k++) {
+      const br = new THREE.Mesh(new THREE.BoxGeometry(.42, .18, .3), mudMat);
+      br.position.set(wx - ww / 2 + rnd(.4, ww - .4), .09, wz + rnd(-1.6, 1.6)); br.rotation.y = rnd(0, 3); scene.add(br);
+    }
+  }
+  for (const [tx, tz, th] of [[250, -14, 4.6], [280, 14.5, 3.9], [306, -13.5, 4.2], [266, 12.5, 3.4]]) {
+    placeModel('assets/props/umbrella-acacia.glb', { size: th, along: 'y', x: tx, y: 0, z: tz, ry: rnd(0, 6.2), solid: .5, name: 'deadTree' + tx });
+  }
   pyrBox(X1 - 2.2, 3, -4.4, 2.2, 6, 2.2, pyrStoneMat, true);
   pyrBox(X1 - 2.2, 3, 4.4, 2.2, 6, 2.2, pyrStoneMat, true);
   pyrBox(X1 - 2.2, 6.2, 0, 2.6, 1.2, 11, pyrStoneMat, false);
@@ -6287,7 +6323,34 @@ function buildBuriedTemple() {
   fl.rotation.x = -Math.PI / 2; fl.position.set((X0 + X1) / 2, .02, 0); fl.receiveShadow = !isTouch; scene.add(fl);
   pyrBox((X0 + X1) / 2, 3.6, -12.2, X1 - X0 + 4, 7.2, 1, pyrStoneMat, true);
   pyrBox((X0 + X1) / 2, 3.6, 12.2, X1 - X0 + 4, 7.2, 1, pyrStoneMat, true);
-  pyrBox(X0 - 1.5, 3.6, 0, 1, 7.2, 25, pyrStoneMat, true);
+  // The west end is a doorway, not a wall: two jambs with a lintel over the gap,
+  // so the player walks into the temple instead of facing a flat slab.
+  pyrBox(X0 - 1.5, 3.6, -7.4, 1, 7.2, 10.2, pyrStoneMat, true);
+  pyrBox(X0 - 1.5, 3.6, 7.4, 1, 7.2, 10.2, pyrStoneMat, true);
+  pyrBox(X0 - 1.5, 6.0, 0, 1.1, 2.4, 5.4, pyrStoneMat, false);
+  pyrBox(X0 - 1.5, 7.3, 0, 1.5, .5, 6.2, pyrGoldMat, false);
+  // battered pylons either side of the entrance, built in courses so the face
+  // steps back like real pylon masonry rather than one tall box
+  for (const pz of [-1, 1]) {
+    for (let c = 0; c < 5; c++) {
+      const w = 3.2 - c * .22, hh = 1.35;
+      pyrBox(X0 - 3.4 - c * .18, .675 + c * hh, pz * 7.6, w, hh, 5.2 - c * .2, pyrStoneMat, c === 0);
+    }
+  }
+  // a paved forecourt and two rows of columns on the approach
+  const fore = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshStandardMaterial({ map: floorTex, color: 0x8d8069, roughness: 1 }));
+  fore.rotation.x = -Math.PI / 2; fore.position.set(X0 - 11, .03, 0); fore.receiveShadow = !isTouch; scene.add(fore);
+  // the desert floor is sunk indoors, so the approach needs its own sand or the
+  // doorway opens onto the sky
+  const approach = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ map: sandTex, color: 0x8a8070, roughness: 1 }));
+  approach.rotation.x = -Math.PI / 2; approach.position.set(X0 - 45, .01, 0); approach.receiveShadow = !isTouch; scene.add(approach);
+  for (const cx of [X0 - 16.5, X0 - 11]) for (const cz of [-8.5, -5.2, 5.2, 8.5]) {
+    placeModel('assets/props/weathered-doric-column.glb', { size: 5.4, along: 'y', x: cx, y: 0, z: cz, ry: (cx + cz) * .07, solid: .55, name: 'tfCol' + Math.round(cx) + '_' + Math.round(cz) });
+  }
+  placeModel('assets/props/fallen-doric-column.glb', { size: 4.8, x: X0 - 20, y: 0, z: -6.5, ry: 1.1, name: 'tfFallen1' });
+  placeModel('assets/props/unfinished-column-drum.glb', { size: 1.5, x: X0 - 13.5, y: 0, z: 3.2, ry: .5, name: 'tfDrum1' });
+  placeModel('assets/props/unfinished-column-drum.glb', { size: 1.3, x: X0 - 18.5, y: 0, z: 9.4, ry: 1.7, name: 'tfDrum2' });
+  obelisk(X0 - 22, -10.5, 3.2); obelisk(X0 - 22, 10.5, 3.2);
   pyrBox(X1 + 1.5, 3.6, 0, 1, 7.2, 25, pyrStoneMat, true);
   pyrBox((X0 + X1) / 2, 7.3, 0, X1 - X0 + 4, .4, 25, pyrStoneMat, false);
   for (let i = 0; i < 7; i++) {
@@ -6496,7 +6559,7 @@ function startChapter8() {
   const f = $('fade'); f.style.opacity = 1;
   setTimeout(() => {
     buildBuriedTemple(); level = 0;
-    player.position.set(344, 0, 0); player.rotation.y = Math.PI / 2;
+    player.position.set(326, 0, 0); player.rotation.y = Math.PI / 2;
     look.yaw = yaw = Math.PI / 2; look.pitch = pitch = .08; snapCam = true;
     scene.fog.color.set(0x0d0b10); scene.fog.density = .016; skyMat.uniforms.n.value = 1;
     sun.intensity = .12; hemi.intensity = .26; hemi.color.set(0x6a5a44);
