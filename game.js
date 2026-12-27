@@ -172,7 +172,10 @@ const groundGeo = new THREE.PlaneGeometry(1200, 1200, 110, 110);
     pa.setZ(i, und * flat);
   }
   groundGeo.computeVertexNormals(); }
-const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: sandFine, bumpMap: sandFine, bumpScale: 2.1, roughness: 1 }));
+const sandPh = new THREE.TextureLoader().load('assets/tex/ph/dense_sand_diff.jpg');
+sandPh.wrapS = sandPh.wrapT = THREE.RepeatWrapping; sandPh.colorSpace = THREE.SRGBColorSpace;
+sandPh.repeat.set(300, 300); sandPh.anisotropy = 4;
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: sandPh, bumpMap: sandFine, bumpScale: 2.1, roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 let duneOverlay = null;
 { const ov = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ map: duneTex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }));
@@ -2947,6 +2950,15 @@ function buildVillage() {
   placeModel('assets/props/unfinished-column-drum.glb', { size: 1.5, x: 52.4, y: 0, z: 35.8, ry: .4, name: 'vDrum1' });
   placeModel('assets/props/weathered-doric-column.glb', { size: 4.4, along: 'y', x: 69.6, y: 0, z: 26.4, ry: .5, name: 'vCol2' });
   ruin(46, 20, 6, 5, 'adobe-house'); ruin(74, 20, 6, 5, 'village-house'); ruin(46, 42, 7, 5, 'adobe-house');
+  // Poly Haven street furniture (CC0): a lamp every few metres down the street,
+  // so the walk from the arch to the guard's house is lit by real fixtures.
+  for (const [lx, lz, lr] of [[44, 29.8, .3], [53, 22.2, -.25], [62, 30.4, .12], [70.4, 23.4, -.1]]) {
+    placeModel('assets/props/ph/street_lamp_01/street_lamp_01_2k.gltf', { size: 4.3, along: 'y', x: lx, y: 0, z: lz, ry: lr, solid: .35, name: 'phLamp' + lx });
+    const pl = new THREE.PointLight(0xffb066, isTouch ? 1.5 : 2.4, 17, 1.7); pl.position.set(lx, 3.7, lz); scene.add(pl);
+  }
+  placeModel('assets/props/ph/large_iron_gate/large_iron_gate_2k.gltf', { size: 3.2, along: 'y', x: 78.8, y: 0, z: 26, ry: -Math.PI / 2, name: 'phGate' });
+  placeModel('assets/props/ph/brass_diya_lantern/brass_diya_lantern_2k.gltf', { size: .55, x: 69.6, y: 2.5, z: 45.9, name: 'phLantern' });
+  placeModel('assets/props/ph/jug_01/jug_01_2k.gltf', { size: .62, along: 'y', x: 75.3, y: 0, z: 45.4, name: 'phJug' });
   // the guard's house: built the same way as the street houses instead of a dropped-in box
   {
     const hb = [wall(68, 41, 76, 41), wall(68, 41, 68, 47), wall(76, 41, 76, 47), wall(68, 47, 71.2, 47), wall(72.8, 47, 76, 47)];
@@ -5014,7 +5026,7 @@ function buildPyramidChapter() {
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,18.4),new THREE.MeshStandardMaterial({color:0xffffff,map:floorMap,normalMap:floorNor,roughnessMap:floorRgh,roughness:1}));
   floor.rotation.x=-Math.PI/2; floor.position.set(124,.025,0); floor.receiveShadow=!isTouch; scene.add(floor);
   const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(40,18.4),new THREE.MeshStandardMaterial({color:0x6a5c48,map:pbrTex('assets/tex/wall_diff.jpg',true,8,4),normalMap:pbrTex('assets/tex/wall_nor.jpg',false,8,4),roughness:1,side:THREE.DoubleSide}));
-  ceiling.rotation.x=Math.PI/2; ceiling.position.set(124,4.35,0); scene.add(ceiling);
+  ceiling.rotation.x=Math.PI/2; ceiling.position.set(124,4.08,0); scene.add(ceiling);
   pyrBox(124,2.05,-9.35,40,4.1,.5,pyrStoneMat,true);
   pyrBox(124,2.05,9.35,40,4.1,.5,pyrStoneMat,true);
   pyrBox(103.75,2.05,0,.5,4.1,18.4,pyrStoneMat,true);
