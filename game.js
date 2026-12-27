@@ -5051,7 +5051,9 @@ function buildPyramidChapter() {
   for(let i=0;i<3;i++){
     const stone=new THREE.Mesh(new THREE.BoxGeometry(.72,.28,1.18),pyrStoneMat);
     stone.position.set(113.65+i*.82,.13,(i-1)*1.75); stone.castShadow=!isTouch; scene.add(stone);
-    stone.material.visible = false;
+    // hide only this box: pyrStoneMat is shared by every stone wall in the game,
+    // so flipping its .visible blanked the pyramid hall and the village walls too.
+    stone.material = new THREE.MeshStandardMaterial({ visible: false });
     { const sg = new THREE.Group(); sg.position.y = -.13; stone.add(sg);
       propModel(i % 2 ? 'granite-stepping-stone-2' : 'granite-stepping-stone-1', sg, 1.0, 1.35); }
     pyramidStones.push({mesh:stone,baseZ:stone.position.z,phase:i*1.9});
