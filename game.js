@@ -2867,6 +2867,11 @@ function sitOnChair(c){
  sub('كريم قاعد. حرّك عصاية الحركة أو اضغط E عشان تقوم.',3000);
 }
 makeChair(1.1,4.9,0); makeChair(3.65,4.9,0); makeChair(4.9,6.25,Math.PI/2);
+// Poly Haven CC0 furniture for the living room: a real sofa along the east wall,
+// a plastic monobloc chair by the tea table, and a water jug on it.
+placeModel('assets/props/ph/Sofa_01/Sofa_01_2k.gltf', { size: 2.15, x: 7.35, y: 0, z: 5.0, ry: -Math.PI / 2, solid: .75, name: 'phSofa' });
+placeModel('assets/props/ph/plastic_monobloc_chair_01/plastic_monobloc_chair_01_2k.gltf', { size: .92, along: 'y', x: 4.6, y: 0, z: 2.95, ry: Math.PI * .95, solid: .3, name: 'phPlastic' });
+placeModel('assets/props/ph/jug_01/jug_01_2k.gltf', { size: .3, along: 'y', x: .62, y: .40, z: 3.62, name: 'phJug2' });
 
 // Working household refrigerator: hinged door, cold interior light and collectible food.
 let fridgeOpen=false,fridgeFoodTaken=false;
@@ -2970,6 +2975,8 @@ function buildVillage() {
     const gGl = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: .5, emissive: 0xffa855, emissiveIntensity: .8 });
     const gb = (m, x, y, z, w2, h2, d2) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, d2), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = !isTouch; scene.add(o); return o; };
     const cx = 72, cz = 44, w = 8, d = 6, h = 3.5, t = .34, zf = 47;
+    placeModel('assets/props/ph/WoodenTable_01/WoodenTable_01_2k.gltf', { size: 1.5, x: 72.4, y: 0, z: 43.6, ry: .2, solid: .8, name: 'phTable' });
+    placeModel('assets/props/ph/painted_wooden_chair_01/painted_wooden_chair_01_2k.gltf', { size: .95, along: 'y', x: 72.6, y: 0, z: 45.4, ry: Math.PI + .15, solid: .3, name: 'phPChair' });
     gb(gPl, cx, h / 2, 41.17, w, h, t);
     gb(gPl, 68.17, h / 2, cz, t, h, d);
     gb(gPl, 75.83, h / 2, cz, t, h, d);
