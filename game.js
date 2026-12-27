@@ -4061,7 +4061,7 @@ function torch(x, z, y = 2.3) {
   const arm = new THREE.Mesh(new THREE.CylinderGeometry(.028, .034, .34, 6), new THREE.MeshStandardMaterial({ color: 0x2f2b26, metalness: .6, roughness: .5 }));
   arm.rotation.x = Math.PI / 2; arm.position.set(0, -.14, .02); g.add(arm);
   const hd = torchHead(.85); hd.g.position.y = -.06; g.add(hd.g);
-  catLights.push({ pos: new THREE.Vector3(x, y + .2, z), flame: null, base: 7.5 });
+  catLights.push({ pos: new THREE.Vector3(x, y + .2, z), flame: null, base: 4.4 });
 }
 // Real downloaded trap models (tevy, CC0-1.0). Each loads once, then clones into
 // every trap of that kind, fitted to the collider footprint.
@@ -4253,7 +4253,7 @@ function brazier(x, z, y = 0) {
   const flame = fireGroup(.60); flame.position.y = 1.13; g.add(flame);
   g.traverse(o => { if (o.isMesh) o.castShadow = !isTouch; });
   g.position.set(x, y, z); scene.add(g);
-  catLights.push({ pos: new THREE.Vector3(x, 1.45, z), flame: null, base: 8.5 });
+  catLights.push({ pos: new THREE.Vector3(x, 1.45, z), flame: null, base: 5.4 });
   return g;
 }
 // Hieroglyph painting: canvas paths that read as Egyptian signs (eye, ankh,
@@ -4794,9 +4794,9 @@ function ceilingCornice(x0, z0, x1, z1, nx, nz) {
 }
 function buildCatacombs() {
   if (catBuilt) return; catBuilt = true;
-  for (let i = 0; i < (isTouch ? 4 : 8); i++) { const l = new THREE.PointLight(0xff9a44, 0, 11, 1.8); scene.add(l); catPool.push(l); }
+  for (let i = 0; i < (isTouch ? 4 : 8); i++) { const l = new THREE.PointLight(0xff9a44, 0, 9, 2.1); scene.add(l); catPool.push(l); }
   // floor + ceiling
-  const fm = new THREE.MeshStandardMaterial({ map: stoneFloorTex(), color: 0xcfc6b4, roughness: 1 });
+  const fm = new THREE.MeshStandardMaterial({ map: stoneFloorTex(), color: 0x9c9284, roughness: 1 });
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(CB.x1 - CB.x0, CB.z1 - CB.z0), fm); fl.rotation.x = -Math.PI / 2; fl.position.set((CB.x0 + CB.x1) / 2, .03, 0); fl.receiveShadow = !isTouch; scene.add(fl);
   const ce = new THREE.Mesh(new THREE.PlaneGeometry(CB.x1 - CB.x0, CB.z1 - CB.z0), new THREE.MeshStandardMaterial({ color: 0x2a251e, roughness: 1, side: THREE.DoubleSide })); ce.rotation.x = Math.PI / 2; ce.position.set((CB.x0 + CB.x1) / 2, 3.35, 0); scene.add(ce);
   // outer shell
@@ -4927,7 +4927,7 @@ function enterCatacombs() {
   if (!mummyGLB && !mummyLoading) { mummyLoading = true; loader.load('assets/char/Mummy.glb', g => { if (!mummyGLB) mummyGLB = g.scene; mummyLoading = false; }, undefined, () => { mummyLoading = false; }); }
   setTimeout(() => {
     villageLights.forEach(l => l.visible = false); setOutdoorSurface(false); buildCatacombs(); level = 0; player.position.set(148.5, 0, 0); player.rotation.y = Math.PI / 2; look.yaw = yaw = Math.PI / 2; snapCam = true;
-    scene.fog.color.set(0x0b0906); scene.fog.density = .055; skyMat.uniforms.n.value = 1; sun.intensity = .04; hemi.intensity = .10; hemi.color.set(0x6a5a44); scene.environmentIntensity = .04; renderer.toneMappingExposure = 1.05;
+    scene.fog.color.set(0x0b0906); scene.fog.density = .055; skyMat.uniforms.n.value = 1; sun.intensity = .04; hemi.intensity = .10; hemi.color.set(0x6a5a44); scene.environmentIntensity = .03; renderer.toneMappingExposure = .88;
     if (!flashOn) toggleFlash();
     spawnHeal(153, 0); spawnFood(157, 4);
     if (!guardiansPlaced) { guardiansPlaced = true; spawnGuardian(200.6, 2.9); spawnGuardian(207.3, -2.9); spawnGuardian(170.5, 2.6); }
