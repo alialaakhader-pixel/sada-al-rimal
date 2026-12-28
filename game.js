@@ -6600,17 +6600,23 @@ function buildWell() {
   hole.rotation.x = -Math.PI / 2; hole.position.set(462, 1.12, 0); scene.add(hole);
   walls.push({ minX: 458.9, maxX: 465.1, minZ: -3.1, maxZ: 3.1, id: 'wellShaft', lvl: 0 });
   // the way out: a shaft of dawn light at the far end
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.4, 16, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe6b8, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false }));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.4, 16, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe6b8, transparent: true, opacity: .19, side: THREE.DoubleSide, depthWrite: false }));
   beam.position.set(489, 8, 0); scene.add(beam);
   const pool = new THREE.Mesh(new THREE.CircleGeometry(3.4, 28), new THREE.MeshBasicMaterial({ color: 0xfff0cc, transparent: true, opacity: .5 }));
   pool.rotation.x = -Math.PI / 2; pool.position.set(489, .06, 0); scene.add(pool);
-  // a rock roof over the corridor and the chamber, otherwise the open sky reads as a courtyard
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(96, 1.2, 40), pyrStoneMat);
+  // a rock roof over the chamber and a lower one over the corridor, plus a dark
+  // shell behind the columns: with nothing above, the open sky read as a courtyard
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(72, 1.2, 44), pyrStoneMat);
   roof.position.set(462, 13.6, 0); roof.receiveShadow = !isTouch; scene.add(roof);
-  for (const rx of [430, 448, 466, 484, 496]) {
+  for (const rx of [444, 462, 480]) {
     const rib = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 40), pyrStoneMat);
     rib.position.set(rx, 12.9, 0); scene.add(rib);
   }
+  const cRoof = new THREE.Mesh(new THREE.BoxGeometry(28, .8, 15.6), pyrStoneMat);
+  cRoof.position.set(432, 6.95, 0); scene.add(cRoof);
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(28, 28, 13.6, 40, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x241f19, roughness: 1, side: THREE.BackSide }));
+  shell.position.set(462, 6.8, 0); scene.add(shell);
   const dl = new THREE.PointLight(0xffe3b0, isTouch ? 3.2 : 5.0, 26, 1.5); dl.position.set(489, 6, 0); scene.add(dl);
   wellLight = dl;
   thing(488, 0, 'اطلع في النور', () => { if (S.ch === 9 && !S.ending) showFinale(); }, null, () => S.ch === 9, 0);
