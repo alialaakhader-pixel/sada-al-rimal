@@ -464,3 +464,8 @@ and the page, the slab and the footprints use it.
 - Verified: save in chapter 9 -> reload -> resume lands the player at x 423 inside the well with the approach geometry present.
 - Verified trigger reachability (interaction radius is 1.9 m): ch7 door at x 316.8 (clamp allows to 322), ch8 altar at 388.5, ch9 exit at 488 (clamp to 508), ch10 stele at 560 (clamp to 606).
 - There is no chapter 11: chapter 10 ends the game and the three endings are chosen there.
+
+## v160 (Dec 28, 23:45)
+- Shadow-pass trim: `pruneShadowCasters()` turns off castShadow for meshes whose scaled bounding radius is under 0.35 m, called after each chapter build. Chapter 10 shadow casters went from 1848 to 1295 (about 30% less work in the depth pass) with no visible change in the inspected frame.
+- Measured mesh counts for reference: ch1 2208, ch7 2368, ch9 2698, ch10 2749 (19 instanced meshes). renderer.info calls/triangles read as 1 because the read lands between frames, so mesh and caster counts are the usable numbers here.
+- Fight check: the Shadow boss takes damage through `hitEnemy` (hp 12 -> 10 after a few swings in the harness) and `onShadowDown` fires at hp<=0; setting hp=0 directly does nothing, which is expected because death is handled in `hitEnemy`, not in the tick.
