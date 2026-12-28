@@ -2581,7 +2581,9 @@ function compassWord(dx, dz) {
 }
 function objective() {
   let t;
-  if (S.ch === 9) {
+  if (S.ch === 10) {
+    t = S.ending ? 'الفصل العاشر: النهاية اتكتبت.' : 'الفصل العاشر: الفجر. قرّب من الظل عند الحجر وقرر.';
+  } else if (S.ch === 9) {
     t = S.ending ? 'الفصل التاسع: النهاية اتكتبت.' : 'الفصل التاسع: بئر الأرواح. اوصل لعمود النور في آخر البئر.';
   } else if (S.ch === 8) {
     t = S.ending ? 'الفصل الثامن: النهاية اتكتبت.' : 'الفصل الثامن: المعبد المدفون. الظل مستنيك عند المذبح.';
@@ -3683,7 +3685,7 @@ function frame(now) {
     if (jy > 0 || jv > 0) { jv -= 14 * dt; jy += jv * dt; if (jy <= 0) { jy = 0; jv = 0; landT = .34; noiseBurst(.08, 300, 1, .1); playAct(acts.JumpLand ? 'JumpLand' : 'Jump', .07); } else if (jv < .5) playAct(acts.JumpAir ? 'JumpAir' : 'Jump', .12); }
     player.position.y += jy; lastJy = jy;
     enemyTick(dt);
-    const CXMIN = (S.ch === 5 || S.ch === 6) ? 104 : (S.ch === 4 ? 104 : (S.ch === 3 ? 144 : (S.ch === 7 ? 238 : (S.ch === 8 ? 338 : (S.ch === 9 ? 408 : -100))))), CXMAX = (S.ch === 5 || S.ch === 6) ? 142 : (S.ch === 4 ? 142 : (S.ch === 3 ? 214 : (S.ch === 7 ? 322 : (S.ch === 8 ? 402 : (S.ch === 9 ? 508 : 100))))); player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
+    const CXMIN = (S.ch === 5 || S.ch === 6) ? 104 : (S.ch === 4 ? 104 : (S.ch === 3 ? 144 : (S.ch === 7 ? 238 : (S.ch === 8 ? 338 : (S.ch === 9 ? 408 : (S.ch === 10 ? 512 : -100)))))), CXMAX = (S.ch === 5 || S.ch === 6) ? 142 : (S.ch === 4 ? 142 : (S.ch === 3 ? 214 : (S.ch === 7 ? 322 : (S.ch === 8 ? 402 : (S.ch === 9 ? 508 : (S.ch === 10 ? 606 : 100)))))); player.position.x = Math.max(CXMIN, Math.min(CXMAX, player.position.x)); player.position.z = Math.max(-60, Math.min(75, player.position.z));
     // interact prompt
     near = null; let bd = 1.9;
     for (const th of things) { if (!th.cond() || (th.lvl || 0) !== level) continue; const d = Math.hypot(th.x - player.position.x, th.z - player.position.z); if (d < bd) { bd = d; near = th; } }
@@ -3767,7 +3769,7 @@ objective(); requestAnimationFrame(frame);
 const SAVE_KEY = 'sada_save_v2';
 const SAVE_FLAGS = ['done', 'ch2done', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved',
   'pyramidDone', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'artifact', 'sold', 'talked', 'ending', 'shadowDown', 'muted', 'lowQuality', 'endings', 'charm'];
-const STORY_CH = { 1: 1, 4: 2, 2: 3, 3: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9 };
+const STORY_CH = { 1: 1, 4: 2, 2: 3, 3: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10 };
 let resuming = false, jumping = false;
 function saveGame() {
   if (!started || resuming || jumping) return;
@@ -6619,7 +6621,7 @@ function buildWell() {
   shell.position.set(462, 6.8, 0); scene.add(shell);
   const dl = new THREE.PointLight(0xffe3b0, isTouch ? 3.2 : 5.0, 26, 1.5); dl.position.set(489, 6, 0); scene.add(dl);
   wellLight = dl;
-  thing(488, 0, 'اطلع في النور', () => { if (S.ch === 9 && !S.ending) showFinale(); }, null, () => S.ch === 9, 0);
+  thing(488, 0, 'اطلع في النور', () => { if (S.ch === 9 && !S.ending) startChapter10(); }, null, () => S.ch === 9, 0);
 }
 function startChapter9() {
   closePanel(); S.ch = 9;
@@ -6665,4 +6667,80 @@ function startChapter8() {
   }, 1300);
 }
 
-window.__game = { objective, dangerLevel, fearLevel: () => +fearV.toFixed(2), vibe: (ms) => vibe(ms), vibeOn: () => S.vibe !== false, panOf: (x, z) => { const r = panDist(x, z); return { pan: +r.pan.toFixed(2), d: +r.d.toFixed(1) }; }, buildCrow, get crow() { return crow; }, spawnGuardian, guardians, guardianSeen, whisperName, hbLevel: () => hbLevel, scareApparition, scareTick, saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, startChapter9, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; }, hideHero: v => { if (heroVisualRoot) heroVisualRoot.visible = !v; } };
+// ================= CHAPTER 10: dawn on the ridge =================
+// The well lets out onto open sand at first light. The Shadow is waiting at a
+// stele in a ring of standing stones, and that is where the three endings are
+// chosen. This is the only chapter lit by a rising sun instead of a moon.
+let dawnBuilt = false;
+function buildDawn() {
+  if (dawnBuilt) return; dawnBuilt = true;
+  const CX = 560;
+  // a ring of standing stones, taller on the sunrise side
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2, rr = 13.6;
+    // leave the west side open: that is where the player walks in from the well
+    if (Math.cos(a) < -.9) continue;
+    const h = 2.6 + (i % 4) * .8;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, h, 1.2), pyrStoneMat);
+    b.position.set(CX + Math.cos(a) * rr, h / 2, Math.sin(a) * rr);
+    b.rotation.y = -a; b.castShadow = !isTouch; b.receiveShadow = !isTouch; scene.add(b);
+    walls.push({ minX: b.position.x - .9, maxX: b.position.x + .9, minZ: b.position.z - .7, maxZ: b.position.z + .7, id: 'dawnStone', lvl: 0 });
+  }
+  // the stele the Shadow waits at, and a flat slab in front of it
+  const stele = new THREE.Mesh(new THREE.BoxGeometry(3.4, 4.6, 1), pyrStoneMat);
+  stele.position.set(CX + 3.4, 2.3, 0); stele.castShadow = !isTouch; stele.receiveShadow = !isTouch; scene.add(stele);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(6, .3, 6), pyrStoneMat);
+  slab.position.set(CX, .15, 0); slab.receiveShadow = !isTouch; scene.add(slab);
+  // a worn path in from the well mouth
+  for (let x = 522; x < CX - 15; x += 5.4) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(4.2, .16, 3.4), pyrStoneMat);
+    st.position.set(x + (x % 2 ? 1.1 : -1.1), .08, (x % 3 ? .8 : -1)); st.rotation.y = (x % 4) * .12;
+    st.receiveShadow = !isTouch; scene.add(st);
+  }
+  placeModel('assets/props/obelisk.glb', { size: 6.5, along: 'y', x: CX - 11, y: 0, z: -13, ry: .5, solid: .8, name: 'dawnObelisk' });
+  placeModel('assets/props/fallen-doric-column.glb', { size: 7, along: 'y', x: CX + 8, y: 0, z: 11, ry: 1.2, solid: .8, name: 'dawnFallen' });
+  placeModel('assets/props/weathered-doric-column.glb', { size: 5.4, along: 'y', x: CX - 12, y: 0, z: 12, ry: .3, solid: .6, name: 'dawnCol' });
+  placeModel('assets/props/umbrella-acacia.glb', { size: 8, along: 'y', x: CX - 20, y: 0, z: -16, ry: 1.7, solid: .7, name: 'dawnAcacia' });
+  // the Shadow, standing at the stele until the player walks up
+  if (templeShadow) {
+    templeShadow.visible = true;
+    templeShadow.position.set(CX + 2.2, 0, 0);
+    templeShadow.rotation.y = -Math.PI / 2;
+  } else {
+    // coming in without the temple having built the real Shadow (chapter skip):
+    // stand a cloaked figure at the stele so the meeting is never an empty spot
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.34, .62, 1.9, 10), new THREE.MeshStandardMaterial({ color: 0x14110e, roughness: 1 }));
+    body.position.y = .95; body.castShadow = !isTouch; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.26, 12, 10), new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 1 }));
+    head.position.y = 2.06; g.add(head);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3a1e }));
+    for (const ex of [-.1, .1]) { const e = eye.clone(); e.position.set(ex, 2.09, -.24); g.add(e); }
+    g.position.set(CX + 2.2, 0, 0); g.rotation.y = -Math.PI / 2; scene.add(g);
+  }
+  thing(CX, 0, 'واجه الظل', () => { if (S.ch === 10 && !S.ending) showFinale(); }, null, () => S.ch === 10, 0);
+}
+function startChapter10() {
+  closePanel(); S.ch = 10; S.ending = null;
+  const f = $('fade'); f.style.opacity = 1;
+  setTimeout(() => {
+    setOutdoorSurface(true); buildDawn(); level = 0;
+    ground.material.color.setHex(0xd2a672);
+    player.position.set(524, 0, 0); player.rotation.y = -Math.PI / 2;
+    look.yaw = yaw = -Math.PI / 2; look.pitch = pitch = .04;
+    camPos.set(523.2, 1.9, 0); snapCam = true;
+    scene.fog.color.set(0xd9a271); scene.fog.density = .0075; skyMat.uniforms.n.value = .06;
+    sun.color.set(0xffb877); sun.intensity = 1.15;
+    sun.position.set(700, 34, -140);
+    hemi.color.set(0xffd2a0); hemi.intensity = .55;
+    scene.environmentIntensity = .55; renderer.toneMappingExposure = 1.05;
+    if (moonLight) moonLight.intensity = 0;
+    if (nightShadow) nightShadow.visible = false;
+    curAct = null; playAct('Idle', 0);
+    spawnHeal(536, 4); spawnFood(542, -4);
+    objective(); f.style.opacity = 0;
+    sub('الفصل العاشر: الفجر. طلعت من البئر على الرمل، والشمس بتطلع، والظل مستنيك.', 7000);
+  }, 1300);
+}
+
+window.__game = { objective, dangerLevel, fearLevel: () => +fearV.toFixed(2), vibe: (ms) => vibe(ms), vibeOn: () => S.vibe !== false, panOf: (x, z) => { const r = panDist(x, z); return { pan: +r.pan.toFixed(2), d: +r.d.toFixed(1) }; }, buildCrow, get crow() { return crow; }, spawnGuardian, guardians, guardianSeen, whisperName, hbLevel: () => hbLevel, scareApparition, scareTick, saveGame, heals, spawnHeal, foods, spawnFood, foodTick, houseScare, jumpToChapter, renderChapters, mummyState: () => ({ loaded: !!mummyGLB, loading: mummyLoading }), openPause, setMuted, setQuality, isPaused: () => paused, audioLevel: () => { if (!amb || !amb.an) return 0; amb.an.getFloatTimeDomainData(amb.buf); let sum = 0; for (let i = 0; i < amb.buf.length; i++) sum += amb.buf[i] * amb.buf[i]; return +Math.sqrt(sum / amb.buf.length).toFixed(4); }, ambState: () => amb && ({ ch: ambCh, wind: +amb.windG.gain.value.toFixed(3), deep: +amb.deepG.gain.value.toFixed(3), shim: +amb.shimG.gain.value.toFixed(3), wf: Math.round(amb.windF.frequency.value) }), setAmbience, voice, fx: () => ({ puffs: puffs.length, hitStop, shakeT }), puff, flashWord, spawnShadowBoss, shadowBossTick, templeTick, unsealTemple, openTrader, startChapter7, startChapter8, startChapter9, startChapter10, showFinale, nightShadowTick, readSave, resumeGame, clearSave, startChapter5, startChapter6, sunTick, starTick, playAct, forceBusy: () => { actionBusy = true; }, dbg: () => ({ prone: isProne, cur: curAct && curAct.getClip().name, vr: heroVisualRoot && [heroVisualRoot.position.x, heroVisualRoot.position.y, heroVisualRoot.position.z, heroVisualRoot.rotation.x].map(v => +v.toFixed(2)), busy: actionBusy, started }), toggleProne, doDodge, isProne: () => isProne, adventurerNPC: () => adventurerNPC, npcTick, crawlPh: () => crawlPh, enemies, spawnEnemy, enemyTick, THREE, renderer, camera, look, models, loadModels, loadWorld, scene, bigAssets, S, player, start: () => $('go').click(), teleport: (x, z, lv = 0) => { level = lv; player.position.set(x, lv * FH, z); snapCam = true; }, startChapter2, startVillageChapter, startPyramidChapter, enterCatacombs, hurt, doJump, attack, useWhip, openDealer, equip, stealArtifact, catTick, pyramidTick, things, interact, get catDoor() { return catDoor; }, nightShadowRef: () => nightShadow, setYaw: v => { look.yaw = yaw = v; }, get pyramid() { return pyramidLoaded; }, hideHero: v => { if (heroVisualRoot) heroVisualRoot.visible = !v; } };
