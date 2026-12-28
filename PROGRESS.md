@@ -442,3 +442,11 @@ and the page, the slab and the footprints use it.
 - The dawn light shaft was outside the shell at x=489 and invisible; widening the shell to r=28 and the roof to 72 brings it inside. It is visible from the corridor now.
 - The "statue" pose was a capture artefact, not a bug: `armOverlay` and the foot-settle in `crawlOverlay` converge a slice per frame, and headless swiftshader renders ~1 fps, so a 4 s wait only gave a handful of correction frames. At 30 s of wall time the arms hang and the feet sit on the floor (heroVisualRoot.y settles at -0.04). Added `curAct=null; playAct('Idle',0)` on chapter-9 entry for a clean start.
 - Still open: a real device performance check, and whether the chamber lighting is too dark.
+
+## v155 (Dec 28, 16:13) - shipped
+- Chapter 10 «الفجر» added: the well's light shaft now leads out onto open sand at sunrise instead of straight to the ending panel. Ring of 14 standing stones with a gap on the west side for the entrance, a stele at x 563.4, a flat slab, worn path stones in from the well mouth, obelisk, fallen column, standing column and an acacia. Dawn lighting: warm fog, sun colour 0xffb877 at intensity 1.15 from a low east position, sky night-factor .06, sand recoloured 0xd2a672, moon light off.
+- The three endings are chosen at the stele in chapter 10 (`thing(CX, 'واجه الظل')` -> showFinale). Chapter 9's exit now calls startChapter10().
+- Movement clamps extended for chapter 10 (512..606); STORY_CH has 10; objective text added; `startChapter10` exported for testing.
+- If chapter 10 is entered without chapter 8 having built the real Shadow, a cloaked stand-in figure with red eyes is placed at the stele so the meeting is never an empty spot.
+- Note: `node --check game.js` does NOT validate this file (it is an ES module). Copy it to a .mjs first; two syntax breaks slipped past the plain check today.
+- Still to polish in chapter 10: the Shadow itself is hard to make out at the stele from the entrance, the fallen column reads oversized like a barrel, and the path stones look like floating tiles.
