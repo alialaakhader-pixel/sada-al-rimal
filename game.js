@@ -6604,6 +6604,13 @@ function buildWell() {
   beam.position.set(489, 8, 0); scene.add(beam);
   const pool = new THREE.Mesh(new THREE.CircleGeometry(3.4, 28), new THREE.MeshBasicMaterial({ color: 0xfff0cc, transparent: true, opacity: .5 }));
   pool.rotation.x = -Math.PI / 2; pool.position.set(489, .06, 0); scene.add(pool);
+  // a rock roof over the corridor and the chamber, otherwise the open sky reads as a courtyard
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(96, 1.2, 40), pyrStoneMat);
+  roof.position.set(462, 13.6, 0); roof.receiveShadow = !isTouch; scene.add(roof);
+  for (const rx of [430, 448, 466, 484, 496]) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 40), pyrStoneMat);
+    rib.position.set(rx, 12.9, 0); scene.add(rib);
+  }
   const dl = new THREE.PointLight(0xffe3b0, isTouch ? 3.2 : 5.0, 26, 1.5); dl.position.set(489, 6, 0); scene.add(dl);
   wellLight = dl;
   thing(488, 0, 'اطلع في النور', () => { if (S.ch === 9 && !S.ending) showFinale(); }, null, () => S.ch === 9, 0);
@@ -6619,6 +6626,7 @@ function startChapter9() {
     // the camera lerps across the map after a chapter jump, so park it behind the
     // player before the fade lifts instead of letting it fly over the desert
     camPos.set(WELL.x0 + .6, 1.9, 0); snapCam = true;
+    curAct = null; playAct('Idle', 0);
     scene.fog.color.set(0x0e0c10); scene.fog.density = .020; skyMat.uniforms.n.value = 1;
     sun.intensity = .06; hemi.intensity = .16; hemi.color.set(0x5a5040);
     scene.environmentIntensity = .06; renderer.toneMappingExposure = .95;

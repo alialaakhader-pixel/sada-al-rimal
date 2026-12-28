@@ -431,3 +431,8 @@ and the page, the slab and the footprints use it.
 - Fix: added `S.ch === 9 ? 408` / `? 508` to the clamp. Well floor now uses the stone wall texture instead of the wooden house floor. Objective text for ch 9 restored, `9: 9` back in STORY_CH, and chapter 8's altar thing now calls startChapter9() instead of showFinale().
 - Frames inspected: corridor with stone walls, torches, well ahead and the dawn light beam; chamber ring of columns visible.
 - Known gap: the round chamber has no ceiling, so the sky shows as a pale patch over it. Next job.
+
+## v154 work in progress (Dec 28, 15:51) - NOT shipped, live is v153
+- Added a rock roof + ribs over the well chamber and `curAct=null; playAct('Idle',0)` after the chapter-9 jump.
+- Roof helps at the top but the chamber is still open at the sides, so the pale sky shows as a bright band between the roof edge and the rim wall. Needs side walls / a taller rim, not just a roof.
+- The hero still holds the bind pose in chapter 9 (arms out, feet slightly above the slab) even with playAct('Idle',0) called. The idle action is probably not loaded at that moment or the mixer is not being driven for this chapter. Investigate `acts.Idle`, the mixer update path and the retargeted natural idle.
