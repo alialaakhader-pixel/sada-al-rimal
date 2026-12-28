@@ -450,3 +450,9 @@ and the page, the slab and the footprints use it.
 - If chapter 10 is entered without chapter 8 having built the real Shadow, a cloaked stand-in figure with red eyes is placed at the stele so the meeting is never an empty spot.
 - Note: `node --check game.js` does NOT validate this file (it is an ES module). Copy it to a .mjs first; two syntax breaks slipped past the plain check today.
 - Still to polish in chapter 10: the Shadow itself is hard to make out at the stele from the entrance, the fallen column reads oversized like a barrel, and the path stones look like floating tiles.
+
+## v156 (Dec 28, 16:18) - shipped
+- Chapter 10 grounded: the slab, the ring stones, the path stones and every prop are sunk about 0.12 into the sand so nothing floats. Slab is flush (y .04).
+- Removed the fallen-doric-column prop (it scaled into a barrel shape at any useful height). Two tall weathered columns now lean at different angles instead (size 7.6 and 6.4, rz .07 / -.09).
+- Stele enlarged to 4.6 x 6.4 x 1.2 so it dominates the ring; the Shadow stands just in front of it at x = CX + 1.6.
+- Verified frame: player at the stele, slab flush with the sand, leaning columns reading as columns, Shadow visible as a dark figure.
