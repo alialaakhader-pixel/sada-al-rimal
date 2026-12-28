@@ -341,6 +341,22 @@ function loadWorld() {
 // ---------- user-supplied models (all CC0 / CC-BY / CC-BY-SA, see credits.html) ----------
 const gltfCache = {};
 function getGLTF(url) { return gltfCache[url] || (gltfCache[url] = new Promise((res, rej) => loader.load(url, res, undefined, rej))); }
+// A phone renders the shadow map in a second pass, so every mesh that casts one
+// costs twice. Pebbles and small props read the same without their own shadow,
+// so they are dropped from the shadow pass after the world and each chapter build.
+let shadowPruned = 0;
+function pruneShadowCasters(minR = .35) {
+  let n = 0;
+  scene.traverse(o => {
+    if (!o.isMesh || !o.castShadow || o.isInstancedMesh) return;
+    const g = o.geometry; if (!g) return;
+    if (!g.boundingSphere) { try { g.computeBoundingSphere(); } catch (e) { return; } }
+    const r = (g.boundingSphere ? g.boundingSphere.radius : 0) * Math.max(o.scale.x, o.scale.y, o.scale.z);
+    if (r > 0 && r < minR) { o.castShadow = false; n++; }
+  });
+  shadowPruned = n;
+  return n;
+}
 function placeModel(url, { size, along = 'max', x, y = 0, z, ry = 0, rx = 0, rz = 0, solid = 0, name }) {
   getGLTF(url).then(gltf => {
     const m = gltf.scene.clone(true); m.updateMatrixWorld(true);
@@ -6321,7 +6337,7 @@ function startChapter7() {
     scene.environmentIntensity = .12; renderer.toneMappingExposure = 1.1;
     if (nightShadow) { nightShadow.position.set(240.5, 0, 0); nightShadow.visible = true; }
     spawnHeal(252, 3); spawnFood(263, -4);
-    objective(); f.style.opacity = 0;
+    pruneShadowCasters(); objective(); f.style.opacity = 0;
     sub('الفصل السابع: الصحرا بالليل. مفيش نجوم، ومفيش ريح، وفي حاجة بتمشي وراك على الرمل.', 7000);
   }, 1300);
 }
@@ -6701,7 +6717,7 @@ function startChapter9() {
     scene.environmentIntensity = .06; renderer.toneMappingExposure = .95;
     if (nightShadow) nightShadow.visible = false;
     spawnHeal(WELL.x0 + 14, 4.5); spawnFood(WELL.x0 + 20, -4);
-    objective(); f.style.opacity = 0;
+    pruneShadowCasters(); objective(); f.style.opacity = 0;
     sub('الفصل التاسع: بئر الأرواح. تحت المعبد بير قديم، وفي آخره عمود نور.', 7000);
   }, 1300);
 }
@@ -6723,7 +6739,7 @@ function startChapter8() {
     if (nightShadow) nightShadow.visible = false;
     unsealTemple();
     spawnHeal(352, 5.5); spawnHeal(370, -5.5); spawnFood(360, 6);
-    objective(); f.style.opacity = 0;
+    pruneShadowCasters(); objective(); f.style.opacity = 0;
     sub('الفصل الثامن: المعبد المدفون. الظل واقف على المذبح ومستنيك.', 6500);
   }, 1300);
 }
@@ -6799,7 +6815,7 @@ function startChapter10() {
     if (nightShadow) nightShadow.visible = false;
     curAct = null; playAct('Idle', 0);
     spawnHeal(536, 4); spawnFood(542, -4);
-    objective(); f.style.opacity = 0;
+    pruneShadowCasters(); objective(); f.style.opacity = 0;
     sub('الفصل العاشر: الفجر. طلعت من البئر على الرمل، والشمس بتطلع، والظل مستنيك.', 7000);
   }, 1300);
 }
