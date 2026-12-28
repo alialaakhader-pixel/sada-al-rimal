@@ -456,3 +456,11 @@ and the page, the slab and the footprints use it.
 - Removed the fallen-doric-column prop (it scaled into a barrel shape at any useful height). Two tall weathered columns now lean at different angles instead (size 7.6 and 6.4, rz .07 / -.09).
 - Stele enlarged to 4.6 x 6.4 x 1.2 so it dominates the ring; the Shadow stands just in front of it at x = CX + 1.6.
 - Verified frame: player at the stele, slab flush with the sand, leaning columns reading as columns, Shadow visible as a dark figure.
+
+## v157-v159 (Dec 28, 23:30-23:40)
+- v157: the three endings play an in-world beat before the card (Shadow dissolving / gold crown light / flames around the stele), then the ending card with recap and the 1-of-3 counter. "جرّب نهاية تانية" returns you to the stele in chapter 10 and restores the Shadow.
+- v158: the well rim was a closed 360-degree ring, so the player could enter the corridor but never reach the chamber or the light shaft. West and east doorways opened.
+- v159: chapters 9 and 10 added to the pause-menu chapter list with CH_PRIOR flags (shadowDown included); saves made in 9/10 now resume into the right chapter; the resume jump waits 5600 ms so the world's own load pass does not put the player back at the house; resume labels use Arabic numerals.
+- Verified: save in chapter 9 -> reload -> resume lands the player at x 423 inside the well with the approach geometry present.
+- Verified trigger reachability (interaction radius is 1.9 m): ch7 door at x 316.8 (clamp allows to 322), ch8 altar at 388.5, ch9 exit at 488 (clamp to 508), ch10 stele at 560 (clamp to 606).
+- There is no chapter 11: chapter 10 ends the game and the three endings are chosen there.
