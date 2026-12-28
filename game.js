@@ -6453,6 +6453,55 @@ function templeTick(dt) {
     sub('الظل: «تعالى بقى. خلينا نشوف آخرتها.»', 3600);
   }
 }
+// Each ending gets a short beat in the world before the card comes up: the
+// Shadow dissolving, the crown's gold light, the temple burning. The card used
+// to appear the instant you tapped a choice, which made the three endings read
+// as three paragraphs instead of three different things happening.
+let endingBeatOn = false;
+function endingBeat(kind, done) {
+  if (endingBeatOn) { done(); return; }
+  endingBeatOn = true;
+  const sh = templeShadow;
+  const mats = [];
+  if (sh) sh.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.transparent = true; mats.push(o.material); } });
+  const light = new THREE.PointLight(kind === 'crown' ? 0xffcf6a : kind === 'fire' ? 0xff7a1e : 0xbfd8ff, 0, 34, 1.6);
+  light.position.set(562, 2.4, 0); scene.add(light);
+  const flames = [];
+  if (kind === 'fire') {
+    for (let i = 0; i < 12; i++) {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(.45 + Math.random() * .5, 1.2 + Math.random() * 1.4, 7),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff8a2a : 0xffd25a, transparent: true, opacity: 0, depthWrite: false }));
+      f.position.set(556 + Math.random() * 12, .5, -7 + Math.random() * 14);
+      scene.add(f); flames.push(f);
+    }
+  }
+  const t0 = performance.now();
+  const step = () => {
+    const e = Math.min(1, (performance.now() - t0) / 1900);
+    if (kind === 'mercy') {
+      for (const m of mats) m.opacity = 1 - e;
+      light.intensity = .8 * e;
+      if (Math.random() < .25) puff(561.5 + Math.random() * 2.5, .5, (Math.random() - .5) * 2, 4, 0x9a8a68);
+    } else if (kind === 'crown') {
+      light.intensity = 7 * e;
+      if (sh) sh.scale.setScalar(1 - e * .92);
+      for (const m of mats) m.opacity = 1 - e;
+    } else {
+      light.intensity = 8 * e;
+      for (const f of flames) { f.scale.y = .35 + e * 1.5; f.material.opacity = .8 * e; }
+      for (const m of mats) m.opacity = 1 - e * .75;
+    }
+    if (e < 1) requestAnimationFrame(step);
+    else {
+      for (const f of flames) scene.remove(f);
+      scene.remove(light);
+      if (kind !== 'fire') { for (const m of mats) m.opacity = 1; if (sh) sh.scale.setScalar(1); }
+      endingBeatOn = false;
+      done();
+    }
+  };
+  requestAnimationFrame(step);
+}
 function endingPanel(kind) {
   const money = S.money || 0;
   const hasScarab = !!S.artifact;
@@ -6480,8 +6529,10 @@ function endingPanel(kind) {
   const btns = [];
   if (seen < 3) btns.push(['جرّب نهاية تانية', () => {
     S.ending = null; S.artifact = !!endingArtifact0; closePanel();
-    player.position.set(386.5, 0, 0); snapCam = true; objective();
-    sub('الظل لسه على ركبة واحدة. اختار تاني، بس المرة دي فكر الأول.', 4200);
+    if (S.ch === 10) { player.position.set(556, 0, 0); } else { player.position.set(386.5, 0, 0); }
+    snapCam = true; objective();
+    if (templeShadow) { templeShadow.visible = true; templeShadow.scale.setScalar(1); }
+    sub('الظل لسه واقف عند المسلة. اختار تاني، بس المرة دي فكر الأول.', 4200);
   }]);
   btns.push(['العب من الأول', () => { clearSave(); location.reload(); }]);
   btns.push(['اقفل', closePanel]);
@@ -6495,9 +6546,9 @@ function showFinale() {
   const h = '<h3>الظل</h3>«وصلت. أنا اللي كنت ماشي وراك من أول يوم، وأنا اللي حافظ على اللي في إيدك ده.»<br><br>' +
     'معاك <b>' + money + '</b> جنيه' + (S.artifact ? ' والجعران اللي لقيته في الهرم' : '، من غير الجعران') + '.<br><br>قرر إنت عايز تكون مين.';
   panel(h, [
-    ['سيب اللي في إيدك وامشي', () => { S.ending = 'mercy'; objective(); endingPanel('mercy'); }],
-    ['خد اللي الظل بيحرسه', () => { S.ending = 'crown'; S.artifact = true; objective(); endingPanel('crown'); }],
-    ['ولّع المعبد', () => { S.ending = 'fire'; objective(); endingPanel('fire'); }]
+    ['سيب اللي في إيدك وامشي', () => { S.ending = 'mercy'; objective(); closePanel(); endingBeat('mercy', () => endingPanel('mercy')); }],
+    ['خد اللي الظل بيحرسه', () => { S.ending = 'crown'; S.artifact = true; objective(); closePanel(); endingBeat('crown', () => endingPanel('crown')); }],
+    ['ولّع المعبد', () => { S.ending = 'fire'; objective(); closePanel(); endingBeat('fire', () => endingPanel('fire')); }]
   ]);
 }
 // The Shadow is the one real fight in the game: he walks you down, throws sand
