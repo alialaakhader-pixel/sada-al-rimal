@@ -6634,6 +6634,9 @@ function buildWell() {
   }
   for (let i = 0; i < 40; i++) {
     const a = (i / 40) * Math.PI * 2, rr = WELL.r + .6;
+    // leave a doorway on the west (in from the corridor) and on the east (out to
+    // the light shaft): a full ring sealed the player out of his own chapter
+    if (Math.cos(a) < -.94 || Math.cos(a) > .94) continue;
     const seg = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2 + (i % 3) * .5, .8), pyrStoneMat);
     seg.position.set(462 + Math.cos(a) * rr, 1.1 + (i % 3) * .25, Math.sin(a) * rr);
     seg.rotation.y = -a; seg.castShadow = !isTouch; seg.receiveShadow = !isTouch; scene.add(seg);
