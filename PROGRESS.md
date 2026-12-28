@@ -418,3 +418,10 @@ and the page, the slab and the footprints use it.
 - علي قال «سيبك من الألعاب حاليا». اتوقف أي تطوير جديد. آخر حالة محفوظة ومرفوعة: v145.
 - الريبو نضيف (مفيش تغييرات غير مرفوعة)، والسيرفر وكروم اتقفلوا، والـwake الدوري اتمسح.
 - اللي جاهز لو رجع: حلقة اللعب كاملة (ورقتين ← الباب ← فوز، ومسك، وفجر)، حفظ الليلة، خط هدف بمسافات، صوت من كل مدخل، واجهة موبايل، وAPK v145.
+
+## v152 (Dec 28, 15:40)
+- Living room: wooden table + painted chair next to the sofa and rug (house frame inspected, good).
+- Chapter 9 «بئر الأرواح» was built but its geometry never renders at x 420-500: the chapter builds without errors and the objective/sky/lighting all switch, yet the player stands on desert sand with no stone floor under him and no columns in sight. Camera parking is confirmed correct (cam behind player), so the fault is in the geometry itself (built elsewhere or removed after build).
+- Chapter 9 therefore pulled OUT of the build: code moved to `ch9-pending.js` (not loaded), 9 removed from STORY_CH, from the objective text and from the __game API. Chapter 8's altar thing goes back to showFinale(). Smoke test: game starts, no page errors.
+- To restore: fix geometry placement in ch9-pending.js, merge it back into game.js, re-add `9: 9` to STORY_CH and the ch9 objective branch, and point the altar thing at startChapter9().
+- APK v152 built, pushed, raw link verified 200 + md5 match. Live deployed.
