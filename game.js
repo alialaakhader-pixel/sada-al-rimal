@@ -6806,7 +6806,7 @@ function startChapter10() {
     player.position.set(524, 0, 0); player.rotation.y = -Math.PI / 2;
     look.yaw = yaw = -Math.PI / 2; look.pitch = pitch = .04;
     camPos.set(523.2, 1.9, 0); snapCam = true;
-    scene.fog.color.set(0xd9a271); scene.fog.density = .0075; skyMat.uniforms.n.value = .06;
+    scene.fog.color.set(0xd9a271); scene.fog.density = .0042; skyMat.uniforms.n.value = .06;
     sun.color.set(0xffb877); sun.intensity = 1.15;
     sun.position.set(700, 34, -140);
     hemi.color.set(0xffd2a0); hemi.intensity = .55;
