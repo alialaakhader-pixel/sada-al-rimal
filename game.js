@@ -6682,29 +6682,29 @@ function buildDawn() {
     if (Math.cos(a) < -.9) continue;
     const h = 2.6 + (i % 4) * .8;
     const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, h, 1.2), pyrStoneMat);
-    b.position.set(CX + Math.cos(a) * rr, h / 2, Math.sin(a) * rr);
+    b.position.set(CX + Math.cos(a) * rr, h / 2 - .14, Math.sin(a) * rr);
     b.rotation.y = -a; b.castShadow = !isTouch; b.receiveShadow = !isTouch; scene.add(b);
     walls.push({ minX: b.position.x - .9, maxX: b.position.x + .9, minZ: b.position.z - .7, maxZ: b.position.z + .7, id: 'dawnStone', lvl: 0 });
   }
   // the stele the Shadow waits at, and a flat slab in front of it
-  const stele = new THREE.Mesh(new THREE.BoxGeometry(3.4, 4.6, 1), pyrStoneMat);
-  stele.position.set(CX + 3.4, 2.3, 0); stele.castShadow = !isTouch; stele.receiveShadow = !isTouch; scene.add(stele);
+  const stele = new THREE.Mesh(new THREE.BoxGeometry(4.6, 6.4, 1.2), pyrStoneMat);
+  stele.position.set(CX + 3.6, 3.06, 0); stele.castShadow = !isTouch; stele.receiveShadow = !isTouch; scene.add(stele);
   const slab = new THREE.Mesh(new THREE.BoxGeometry(6, .3, 6), pyrStoneMat);
-  slab.position.set(CX, .15, 0); slab.receiveShadow = !isTouch; scene.add(slab);
+  slab.position.set(CX, .04, 0); slab.receiveShadow = !isTouch; scene.add(slab);
   // a worn path in from the well mouth
   for (let x = 522; x < CX - 15; x += 5.4) {
     const st = new THREE.Mesh(new THREE.BoxGeometry(4.2, .16, 3.4), pyrStoneMat);
-    st.position.set(x + (x % 2 ? 1.1 : -1.1), .08, (x % 3 ? .8 : -1)); st.rotation.y = (x % 4) * .12;
+    st.position.set(x + (x % 2 ? 1.1 : -1.1), -.02, (x % 3 ? .8 : -1)); st.rotation.y = (x % 4) * .12;
     st.receiveShadow = !isTouch; scene.add(st);
   }
-  placeModel('assets/props/obelisk.glb', { size: 6.5, along: 'y', x: CX - 11, y: 0, z: -13, ry: .5, solid: .8, name: 'dawnObelisk' });
-  placeModel('assets/props/fallen-doric-column.glb', { size: 7, along: 'y', x: CX + 8, y: 0, z: 11, ry: 1.2, solid: .8, name: 'dawnFallen' });
-  placeModel('assets/props/weathered-doric-column.glb', { size: 5.4, along: 'y', x: CX - 12, y: 0, z: 12, ry: .3, solid: .6, name: 'dawnCol' });
-  placeModel('assets/props/umbrella-acacia.glb', { size: 8, along: 'y', x: CX - 20, y: 0, z: -16, ry: 1.7, solid: .7, name: 'dawnAcacia' });
+  placeModel('assets/props/obelisk.glb', { size: 8.2, along: 'y', x: CX - 11, y: -.12, z: -13, ry: .5, solid: .8, name: 'dawnObelisk' });
+  placeModel('assets/props/weathered-doric-column.glb', { size: 7.6, along: 'y', x: CX - 12, y: -.12, z: 12, ry: .3, rz: .07, solid: .6, name: 'dawnCol' });
+  placeModel('assets/props/weathered-doric-column.glb', { size: 6.4, along: 'y', x: CX + 9, y: -.12, z: 11, ry: 1.1, rz: -.09, solid: .6, name: 'dawnCol2' });
+  placeModel('assets/props/umbrella-acacia.glb', { size: 8, along: 'y', x: CX - 20, y: -.12, z: -16, ry: 1.7, solid: .7, name: 'dawnAcacia' });
   // the Shadow, standing at the stele until the player walks up
   if (templeShadow) {
     templeShadow.visible = true;
-    templeShadow.position.set(CX + 2.2, 0, 0);
+    templeShadow.position.set(CX + 1.6, 0, 0);
     templeShadow.rotation.y = -Math.PI / 2;
   } else {
     // coming in without the temple having built the real Shadow (chapter skip):
@@ -6716,7 +6716,7 @@ function buildDawn() {
     head.position.y = 2.06; g.add(head);
     const eye = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3a1e }));
     for (const ex of [-.1, .1]) { const e = eye.clone(); e.position.set(ex, 2.09, -.24); g.add(e); }
-    g.position.set(CX + 2.2, 0, 0); g.rotation.y = -Math.PI / 2; scene.add(g);
+    g.position.set(CX + 1.6, 0, 0); g.rotation.y = -Math.PI / 2; scene.add(g);
   }
   thing(CX, 0, 'واجه الظل', () => { if (S.ch === 10 && !S.ending) showFinale(); }, null, () => S.ch === 10, 0);
 }
