@@ -469,3 +469,8 @@ and the page, the slab and the footprints use it.
 - Shadow-pass trim: `pruneShadowCasters()` turns off castShadow for meshes whose scaled bounding radius is under 0.35 m, called after each chapter build. Chapter 10 shadow casters went from 1848 to 1295 (about 30% less work in the depth pass) with no visible change in the inspected frame.
 - Measured mesh counts for reference: ch1 2208, ch7 2368, ch9 2698, ch10 2749 (19 instanced meshes). renderer.info calls/triangles read as 1 because the read lands between frames, so mesh and caster counts are the usable numbers here.
 - Fight check: the Shadow boss takes damage through `hitEnemy` (hp 12 -> 10 after a few swings in the harness) and `onShadowDown` fires at hp<=0; setting hp=0 directly does nothing, which is expected because death is handled in `hitEnemy`, not in the tick.
+
+## v161 (Dec 28, 23:50) - current live
+- Chapter 10 fog thinned from .0075 to .0042 so the horizon keeps some contrast at dawn. Frame re-inspected, the scene reads cleaner without changing anything else.
+- Tried three distant pyramids on the horizon for the Egypt payoff. They came out as pale cardboard in the haze at every colour I tried, so they were pulled back out. If this is wanted later, they need to be closer (under ~150 m) with less fog, or baked as a painted skybox band.
+- Morning package for Ali is scheduled: wake at 08:00 (Dec 29) sends the parent the live link, the APK link for the then-current version, and inspected frames for chapter 9, chapter 10 and an ending card, plus a plain-language list of what changed since v156.
