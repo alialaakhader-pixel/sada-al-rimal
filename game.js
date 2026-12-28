@@ -3805,9 +3805,12 @@ function resumeGame() {
   if (!s) return false;
   try { applySave(s); } catch (e) { console.warn('apply failed', e); }
   resuming = false;
-  const go = { 4: startChapter2, 2: startVillageChapter, 3: enterCatacombs, 5: startChapter5, 6: startChapter6, 7: startChapter7, 8: startChapter8 }[s.ch];
-  if (go) setTimeout(() => { try { go(); } catch (e) { console.warn('resume failed', e); } }, 2600);
-  sub('رجعنا من حيث ما وقفت: الفصل ' + (STORY_CH[s.ch] || 1), 4200);
+  const go = { 4: startChapter2, 2: startVillageChapter, 3: enterCatacombs, 5: startChapter5, 6: startChapter6, 7: startChapter7, 8: startChapter8, 9: startChapter9, 10: startChapter10 }[s.ch];
+  // the world keeps loading for a few seconds after the click and its finishing
+  // pass puts the player back at the house; jumping into a chapter before that
+  // landed him at x 0, where the chapter clamp dragged him to the chapter edge.
+  if (go) setTimeout(() => { try { go(); } catch (e) { console.warn('resume failed', e); } }, 5600);
+  sub('رجعنا من حيث ما وقفت: الفصل ' + String(STORY_CH[s.ch] || 1).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]), 4200);
   return true;
 }
 window.addEventListener('pagehide', saveGame);
@@ -3817,7 +3820,7 @@ $('go').textContent = 'ابدأ اللعب'; window.__ready = true;
 {
   const sv = readSave();
   if (sv && STORY_CH[sv.ch]) {
-    $('go').textContent = 'كمّل من الفصل ' + STORY_CH[sv.ch];
+    $('go').textContent = 'كمّل من الفصل ' + String(STORY_CH[sv.ch]).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
     $('go').dataset.resume = '1';
     const fresh = document.createElement('button');
     fresh.textContent = 'من الأول';
@@ -5843,7 +5846,9 @@ const CHAPTER_MENU = [
   [5, 'الفصل ٥: الهضبة'],
   [6, 'الفصل ٦: معبد الشمس'],
   [7, 'الفصل ٧: الصحرا بالليل'],
-  [8, 'الفصل ٨: المعبد المدفون']
+  [8, 'الفصل ٨: المعبد المدفون'],
+  [9, 'الفصل ٩: بئر الأرواح'],
+  [10, 'الفصل ١٠: الفجر']
 ];
 const CH_PRIOR = {
   4: ['done'],
@@ -5852,7 +5857,9 @@ const CH_PRIOR = {
   5: ['done', 'ch2done', 'pyramidDone', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved'],
   6: ['done', 'ch2done', 'pyramidDone', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved', 'starSolved', 'starDone'],
   7: ['done', 'ch2done', 'pyramidDone', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved', 'starSolved', 'starDone', 'sunSolved', 'sunDone'],
-  8: ['done', 'ch2done', 'pyramidDone', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved', 'starSolved', 'starDone', 'sunSolved', 'sunDone']
+  8: ['done', 'ch2done', 'pyramidDone', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved', 'starSolved', 'starDone', 'sunSolved', 'sunDone'],
+  9: ['done', 'ch2done', 'pyramidDone', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'shadowDown'],
+  10: ['done', 'ch2done', 'pyramidDone', 'catdone', 'pitCleared', 'sphinxSeen', 'mirrorSolved', 'starSolved', 'starDone', 'sunSolved', 'sunDone', 'shadowDown']
 };
 function renderChapters() {
   const btns = CHAPTER_MENU.map(([ch, label]) => [label, () => jumpToChapter(ch)]);
