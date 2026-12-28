@@ -436,3 +436,9 @@ and the page, the slab and the footprints use it.
 - Added a rock roof + ribs over the well chamber and `curAct=null; playAct('Idle',0)` after the chapter-9 jump.
 - Roof helps at the top but the chamber is still open at the sides, so the pale sky shows as a bright band between the roof edge and the rim wall. Needs side walls / a taller rim, not just a roof.
 - The hero still holds the bind pose in chapter 9 (arms out, feet slightly above the slab) even with playAct('Idle',0) called. The idle action is probably not loaded at that moment or the mixer is not being driven for this chapter. Investigate `acts.Idle`, the mixer update path and the retargeted natural idle.
+
+## v154 (Dec 28, 16:03) - shipped
+- Chapter 9 chamber is sealed: rock roofs over the corridor (y 6.95) and the chamber (y 13.6), plus a dark cave shell (cylinder r=28, BackSide) behind the columns, so the open sky no longer shows as a pale band.
+- The dawn light shaft was outside the shell at x=489 and invisible; widening the shell to r=28 and the roof to 72 brings it inside. It is visible from the corridor now.
+- The "statue" pose was a capture artefact, not a bug: `armOverlay` and the foot-settle in `crawlOverlay` converge a slice per frame, and headless swiftshader renders ~1 fps, so a 4 s wait only gave a handful of correction frames. At 30 s of wall time the arms hang and the feet sit on the floor (heroVisualRoot.y settles at -0.04). Added `curAct=null; playAct('Idle',0)` on chapter-9 entry for a clean start.
+- Still open: a real device performance check, and whether the chamber lighting is too dark.
