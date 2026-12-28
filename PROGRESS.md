@@ -425,3 +425,9 @@ and the page, the slab and the footprints use it.
 - Chapter 9 therefore pulled OUT of the build: code moved to `ch9-pending.js` (not loaded), 9 removed from STORY_CH, from the objective text and from the __game API. Chapter 8's altar thing goes back to showFinale(). Smoke test: game starts, no page errors.
 - To restore: fix geometry placement in ch9-pending.js, merge it back into game.js, re-add `9: 9` to STORY_CH and the ch9 objective branch, and point the altar thing at startChapter9().
 - APK v152 built, pushed, raw link verified 200 + md5 match. Live deployed.
+
+## v153 (Dec 28, 15:49)
+- Chapter 9 «بئر الأرواح» is back in the build and works. Root cause found: the per-chapter movement clamp (CXMIN/CXMAX in the movement tick) defaulted to -100..100 for any chapter not listed, so the player placed at x=423 was yanked to x=100 on the first frame. The well geometry was built and visible the whole time, 320 m away from where the player actually stood.
+- Fix: added `S.ch === 9 ? 408` / `? 508` to the clamp. Well floor now uses the stone wall texture instead of the wooden house floor. Objective text for ch 9 restored, `9: 9` back in STORY_CH, and chapter 8's altar thing now calls startChapter9() instead of showFinale().
+- Frames inspected: corridor with stone walls, torches, well ahead and the dawn light beam; chamber ring of columns visible.
+- Known gap: the round chamber has no ceiling, so the sky shows as a pale patch over it. Next job.
