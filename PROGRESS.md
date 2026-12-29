@@ -474,3 +474,8 @@ and the page, the slab and the footprints use it.
 - Chapter 10 fog thinned from .0075 to .0042 so the horizon keeps some contrast at dawn. Frame re-inspected, the scene reads cleaner without changing anything else.
 - Tried three distant pyramids on the horizon for the Egypt payoff. They came out as pale cardboard in the haze at every colour I tried, so they were pulled back out. If this is wanted later, they need to be closer (under ~150 m) with less fog, or baked as a painted skybox band.
 - Morning package for Ali is scheduled: wake at 08:00 (Dec 29) sends the parent the live link, the APK link for the then-current version, and inspected frames for chapter 9, chapter 10 and an ending card, plus a plain-language list of what changed since v156.
+
+## Dec 29 morning
+- Morning package sent to the parent: live link, APK v161 (raw link downloaded and md5-matched), and four inspected frames (chapter 9 corridor, chapter 9 chamber, chapter 10 stele, fire ending card). Live game.js md5 matched the repo file byte for byte.
+- Chapter sweep with no page errors: ch7 -> ch=7 px 244, ch8 -> ch=8 px 338, ch9 -> ch=9 px 423, ch10 -> ch=10 px 524. Mesh counts 2358 / 2592 / 2839 / 2930.
+- Tried adding a stone well mouth behind the chapter-10 spawn (the hole the player just climbed out of). At rim height it read as a pile of blocks and the dark opening was never visible from a walking camera, so it was reverted. If wanted later it needs a real open shaft below ground level, not a rim on flat sand.
